@@ -26,8 +26,9 @@ Run the SQL files in the Supabase SQL Editor for the project configured by
 3. `supabase/migrations/clinical_records_and_assessments.sql`
 4. `supabase/migrations/enhance_lead_capture_attribution.sql`
 5. `supabase/migrations/controlled_referral_workflow.sql`
-6. `supabase/mindease-site-settings.sql`
-7. `supabase/grant-saeed-admin.sql`
+6. `supabase/migrations/referral_online_sessions.sql`
+7. `supabase/mindease-site-settings.sql`
+8. `supabase/grant-saeed-admin.sql`
 
 The site settings migration creates and seeds `public.site_settings`, then
 reloads the PostgREST schema cache so the admin settings screen can use it
@@ -43,6 +44,12 @@ operates before using these features with real clients.
 The controlled referral migration adds limited-data therapist review, explicit
 client consent, secure coordinator messages, reassignment, and access history.
 Apply it before opening the new Referral pipeline or therapist Referral inbox.
+
+The online sessions migration lets the coordinator add phone/WhatsApp clients
+manually, book an online session for a consented referral, and share a private
+`/session/<token>` join page. The video-room address is only released from 15
+minutes before the start, every release is logged, and the therapist starts the
+room from their Referral inbox.
 
 This starter does not use `wrangler.jsonc`.
 

@@ -13,8 +13,12 @@ export async function GET(request: Request) {
   const referrals = await getRows("client_referrals", `therapist_id=eq.${encodeURIComponent(therapistId)}&status=not.in.(transferred,closed)&select=*&order=updated_at.desc&limit=100`);
   const messages = await getRows("referral_messages", `referral_id=in.(${referrals.map((item) => item.id).filter(Boolean).join(",") || "00000000-0000-0000-0000-000000000000"})&select=*&order=created_at.asc&limit=500`);
   const consentedLeadIds = referrals.filter((item) => ["client_consented", "ready_to_book", "booked"].includes(String(item.status))).map((item) => item.lead_id).filter(Boolean);
-  const leads = consentedLeadIds.length ? await getRows("leads", `id=in.(${consentedLeadIds.join(",")})&select=id,name,contact_method,contact_value,city`) : [];
-  return json({ referrals, messages, leads });
+  const leads = consentedLeadIds.length ? await getRows("leads", `id=in.(${consentedLeadIds.join(",")})&select=id,name,contact_method,contact_value,city,timezone`) : [];
+  const bookedIds = referrals.filter((item) => String(item.status) === "booked").map((item) => item.id).filter(Boolean);
+  const sessions = bookedIds.length
+    ? await getRows("appointments", `referral_id=in.(${bookedIds.join(",")})&therapist_id=eq.${encodeURIComponent(therapistId)}&status=not.in.(cancelled)&select=id,referral_id,scheduled_at,duration_minutes,status,meeting_url,meeting_provider,client_timezone&order=scheduled_at.asc`)
+    : [];
+  return json({ referrals, messages, leads, sessions });
 }
 
 export async function PATCH(request: Request) {

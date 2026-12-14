@@ -1,4 +1,5 @@
 import { getRows, json, requireAdmin, serviceFetch, SUPABASE_SERVICE_ROLE_KEY, writeAuditLog } from "../../_utils/mindease";
+import { guessFromPhone, isValidTimezone, normalizePhone } from "../../../session-utils";
 
 export const runtime = "nodejs";
 
@@ -26,6 +27,40 @@ export async function GET(request: Request) {
   }));
 
   return json({ leads });
+}
+
+// Coordinator adds a client who reached the clinic by phone, WhatsApp, email or referral.
+export async function POST(request: Request) {
+  if (!SUPABASE_SERVICE_ROLE_KEY) return json({ error: "Lead management is not configured." }, 500);
+  const admin = await requireAdmin(request);
+  if (!admin) return json({ error: "Unauthorized" }, 401);
+  const body = await request.json();
+  const name = String(body.name ?? "").trim().slice(0, 120);
+  const contactMethod = body.contactMethod === "email" ? "email" : "whatsapp";
+  const rawContact = String(body.contactValue ?? "").trim();
+  const contactValue = contactMethod === "email" ? rawContact.toLowerCase().slice(0, 200) : normalizePhone(rawContact);
+  if (!name) return json({ error: "Add a client name or reference code (e.g. AB1)." }, 400);
+  if (contactMethod === "email" && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contactValue)) return json({ error: "Enter a valid email address." }, 400);
+  if (contactMethod === "whatsapp" && !contactValue) return json({ error: "Enter the phone number in international format, starting with + and the country code (e.g. +81 90 1234 5678)." }, 400);
+  const guess = contactMethod === "whatsapp" ? guessFromPhone(contactValue) : null;
+  const timezone = isValidTimezone(String(body.timezone ?? "")) ? String(body.timezone) : guess?.timezone ?? "";
+
+  const existing = await getRows("leads", `contact_value=eq.${encodeURIComponent(contactValue)}&select=id,name&limit=1`);
+  if (existing.length) return json({ error: `This contact already exists as "${String(existing[0].name || "an existing lead")}". Choose it from the lead list instead.`, leadId: existing[0].id }, 409);
+
+  const payload = {
+    name, contact_method: contactMethod, contact_value: contactValue, source: "coordinator_manual",
+    city: String(body.city ?? "").trim().slice(0, 120) || null,
+    country_code: String(body.countryCode ?? guess?.countryCode ?? "").trim().toUpperCase().slice(0, 2) || null,
+    timezone: timezone || null, lead_status: "qualified", lead_score: 80,
+    notes: String(body.notes ?? "").trim().slice(0, 2000), last_contacted_at: new Date().toISOString(), created_by: admin.id,
+  };
+  const response = await serviceFetch("/rest/v1/leads", { method: "POST", headers: { prefer: "return=representation" }, body: JSON.stringify(payload) });
+  const result = await response.json();
+  if (!response.ok) return json({ error: result?.message ?? "Could not add client." }, response.status);
+  const lead = Array.isArray(result) ? result[0] : result;
+  await writeAuditLog({ actorId: admin.id, action: "lead_created_manually", subjectTable: "leads", subjectId: String(lead.id), details: { contactMethod } });
+  return json({ lead }, 201);
 }
 
 export async function PATCH(request: Request) {

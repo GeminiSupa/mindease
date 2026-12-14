@@ -1,14 +1,57 @@
 "use client";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { formatInZone, JOIN_OPENS_MINUTES_BEFORE } from "../../session-utils";
+
 type Row = Record<string, unknown>;
 const label = (value: unknown) => String(value ?? "").replaceAll("_", " ");
+const text = (value: unknown, fallback = "") => (value === null || value === undefined || value === "" ? fallback : String(value));
+
+function SessionCard({ session, now }: { session: Row; now: number }) {
+  const startsAt = new Date(text(session.scheduled_at)).getTime();
+  const minutesAway = Math.round((startsAt - now) / 60000);
+  const soon = minutesAway <= JOIN_OPENS_MINUTES_BEFORE + 15;
+  const clientZone = text(session.client_timezone);
+  return <div className={`session-box booked ${soon ? "soon" : ""}`}>
+    <div className="session-box-head">
+      <span>Online session</span>
+      <strong>{formatInZone(text(session.scheduled_at))}</strong>
+      <small>{text(session.duration_minutes, "50")} min{clientZone ? ` · Client's time: ${formatInZone(text(session.scheduled_at), clientZone)}` : ""}</small>
+    </div>
+    <div className="share-row">
+      <a className="whatsapp-share video" href={text(session.meeting_url)} rel="noopener noreferrer" target="_blank">Start video session</a>
+    </div>
+    <small className="session-hint">{session.meeting_provider === "jitsi" ? "Join a few minutes early. You open the private room, so sign in when the video page asks, then admit the client from the lobby." : "Join a few minutes early and admit the client from the waiting room."} Never share this link; the client has their own secure join page.</small>
+  </div>;
+}
+
 export default function ReferralInbox({ token }: { token?: string }) {
-  const [data, setData] = useState<{ referrals: Row[]; messages: Row[]; leads: Row[] }>({ referrals: [], messages: [], leads: [] }); const [error, setError] = useState(""); const [busy, setBusy] = useState(false);
+  const [data, setData] = useState<{ referrals: Row[]; messages: Row[]; leads: Row[]; sessions: Row[] }>({ referrals: [], messages: [], leads: [], sessions: [] }); const [error, setError] = useState(""); const [busy, setBusy] = useState(false); const [now, setNow] = useState(0);
   const headers = useMemo(() => ({ "content-type": "application/json", ...(token ? { authorization: `Bearer ${token}` } : {}) }), [token]);
-  const load = useCallback(async () => { const response = await fetch("/api/therapist/referrals", { headers, cache: "no-store" }); const body = await response.json(); if (!response.ok) throw new Error(body.error); setData(body); }, [headers]);
+  const load = useCallback(async () => { const response = await fetch("/api/therapist/referrals", { headers, cache: "no-store" }); const body = await response.json(); if (!response.ok) throw new Error(body.error); setData({ sessions: [], ...body }); setNow(Date.now()); }, [headers]);
   // Initial server synchronization is intentionally performed after hydration.
   // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { void load().catch((reason) => setError(reason.message)); }, [load]);
   async function act(id: unknown, action: string, note = "") { setBusy(true); const response = await fetch("/api/therapist/referrals", { method: "PATCH", headers, body: JSON.stringify({ id, action, note, message: note }) }); const body = await response.json(); setBusy(false); if (!response.ok) return setError(body.error); await load(); }
-  return <article className="admin-panel wide referral-workspace" id="referrals"><div className="admin-panel-head"><div><span>Private matching</span><h2>Referral inbox</h2></div><b>{data.referrals.filter((item) => item.status === "therapist_review").length} to review</b></div><p className="referral-intro">Review only the minimum information needed to decide fit. Client contact details appear after explicit consent.</p>{error ? <p className="admin-error">{error}</p> : null}<section className="referral-card-list">{data.referrals.map((item) => { const lead = data.leads.find((row) => row.id === item.lead_id); const thread = data.messages.filter((row) => row.referral_id === item.id); return <article className="referral-card" key={String(item.id)}><div className="referral-card-top"><div><span>{label(item.status)}</span><h3>{String(item.client_display_name || "New client")}</h3><p>{String(item.presenting_concern)}</p></div><div className={`risk-chip risk-${String(item.risk_level)}`}>{label(item.risk_level)}</div></div><p>{String(item.limited_summary)}</p><dl><div><dt>Language</dt><dd>{String(item.preferred_language || "—")}</dd></div><div><dt>Format</dt><dd>{String(item.preferred_format || "—")}</dd></div><div><dt>Timing</dt><dd>{String(item.preferred_times || "Flexible")}</dd></div></dl>{lead ? <div className="consented-contact"><span>Client consent recorded</span><strong>{String(lead.name)}</strong><a href={lead.contact_method === "email" ? `mailto:${lead.contact_value}` : `tel:${lead.contact_value}`}>{String(lead.contact_value)}</a><small>{String(lead.city || "Location not provided")}</small></div> : <p className="privacy-hold">🔒 Contact details held until client consent.</p>}<details><summary>Match reason and secure messages</summary><p>{String(item.match_reason || "Coordinator matched for stated needs and preferences.")}</p>{thread.map((message) => <blockquote key={String(message.id)}><b>{label(message.sender_role)}</b> {String(message.message)}</blockquote>)}</details>{item.status === "therapist_review" ? <div className="referral-actions"><button disabled={busy} onClick={() => { const note = prompt("Optional note for coordinator") ?? ""; void act(item.id, "accept", note); }} type="button">Accept fit</button><button className="secondary" disabled={busy} onClick={() => { const note = prompt("Brief reason so the coordinator can rematch safely"); if (note) void act(item.id, "decline", note); }} type="button">Decline / rematch</button></div> : <div className="referral-actions"><button disabled={busy} onClick={() => { const note = prompt("Secure message to coordinator"); if (note) void act(item.id, "message", note); }} type="button">Message coordinator</button></div>}</article>; })}{data.referrals.length === 0 ? <div className="empty-state compact"><strong>No referrals waiting.</strong><p>New matching requests will appear here without exposing unnecessary client details.</p></div> : null}</section></article>;
+  const upcoming = data.sessions.filter((row) => new Date(text(row.scheduled_at)).getTime() > now - 2 * 3600000).length;
+
+  return <article className="admin-panel wide referral-workspace" id="referrals">
+    <div className="admin-panel-head"><div><span>Private matching</span><h2>Referral inbox</h2></div><b>{data.referrals.filter((item) => item.status === "therapist_review").length} to review{upcoming ? ` · ${upcoming} session${upcoming > 1 ? "s" : ""}` : ""}</b></div>
+    <p className="referral-intro">Review only the minimum information needed to decide fit. Client contact details appear after explicit consent. Booked online sessions show a Start video session button here.</p>
+    {error ? <p className="admin-error">{error}</p> : null}
+    <section className="referral-card-list">{data.referrals.map((item) => {
+      const lead = data.leads.find((row) => row.id === item.lead_id); const thread = data.messages.filter((row) => row.referral_id === item.id);
+      const session = data.sessions.find((row) => row.referral_id === item.id);
+      return <article className="referral-card" key={String(item.id)}>
+        <div className="referral-card-top"><div><span>{label(item.status)}</span><h3>{text(item.client_display_name, "New client")}</h3><p>{text(item.presenting_concern)}</p></div><div className={`risk-chip risk-${text(item.risk_level)}`}>{label(item.risk_level)}</div></div>
+        <p>{text(item.limited_summary)}</p>
+        <dl><div><dt>Language</dt><dd>{text(item.preferred_language, "—")}</dd></div><div><dt>Format</dt><dd>{text(item.preferred_format, "—")}</dd></div><div><dt>Timing</dt><dd>{text(item.preferred_times, "Flexible")}</dd></div></dl>
+        {session ? <SessionCard now={now} session={session} /> : null}
+        {lead ? <div className="consented-contact"><span>Client consent recorded</span><strong>{text(lead.name)}</strong><a href={lead.contact_method === "email" ? `mailto:${text(lead.contact_value)}` : `tel:${text(lead.contact_value)}`}>{text(lead.contact_value)}</a><small>{text(lead.city, "Location not provided")}{lead.timezone ? ` · ${text(lead.timezone)}` : ""}</small></div> : <p className="privacy-hold">🔒 Contact details held until client consent.</p>}
+        <details><summary>Match reason and secure messages</summary><p>{text(item.match_reason, "Coordinator matched for stated needs and preferences.")}</p>{thread.map((message) => <blockquote key={String(message.id)}><b>{label(message.sender_role)}</b> {text(message.message)}</blockquote>)}</details>
+        {item.status === "therapist_review"
+          ? <div className="referral-actions"><button disabled={busy} onClick={() => { const note = prompt("Optional note for coordinator") ?? ""; void act(item.id, "accept", note); }} type="button">Accept fit</button><button className="secondary" disabled={busy} onClick={() => { const note = prompt("Brief reason so the coordinator can rematch safely"); if (note) void act(item.id, "decline", note); }} type="button">Decline / rematch</button></div>
+          : <div className="referral-actions"><button disabled={busy} onClick={() => { const note = prompt("Secure message to coordinator"); if (note) void act(item.id, "message", note); }} type="button">Message coordinator</button></div>}
+      </article>;
+    })}{data.referrals.length === 0 ? <div className="empty-state compact"><strong>No referrals waiting.</strong><p>New matching requests will appear here without exposing unnecessary client details.</p></div> : null}</section>
+  </article>;
 }
