@@ -36,7 +36,7 @@ function cookieValue(request: Request, name: string) {
   return match ? decodeURIComponent(match.slice(name.length + 1)) : "";
 }
 
-function requestToken(request: Request, cookieName: string) {
+export function requestToken(request: Request, cookieName: string) {
   const bearer = request.headers.get("authorization")?.replace(/^Bearer\s+/i, "").trim();
   return bearer || cookieValue(request, cookieName);
 }
@@ -226,6 +226,26 @@ export async function requireTherapist(request: Request) {
 
   const therapist = await getTherapistForUser(user);
   return therapist ? { user, therapist } : null;
+}
+
+export const CLIENT_ACCESS_COOKIE = "mindease-client-access";
+export const CLIENT_REFRESH_COOKIE = "mindease-client-refresh";
+
+export function isClientUser(user: SupabaseUser) {
+  const role = user.app_metadata?.role ?? user.app_metadata?.user_role;
+  return role === "client";
+}
+
+/** A signed-in client and the coordinator record (lead) linked to their account. */
+export async function requireClient(request: Request) {
+  const token = requestToken(request, CLIENT_ACCESS_COOKIE);
+  if (!token || !SUPABASE_SERVICE_ROLE_KEY) return null;
+
+  const user = await getUser(token);
+  if (!user || !isClientUser(user)) return null;
+
+  const [lead] = await getRows("leads", `client_user_id=eq.${encodeURIComponent(user.id)}&select=*&limit=1`);
+  return { user, lead: lead ?? null, token };
 }
 
 export async function writeAuditLog(input: {

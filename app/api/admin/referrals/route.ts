@@ -134,9 +134,10 @@ async function scheduleSession(id: string, adminId: string, body: Record<string,
   }
 
   const [therapist] = await getRows("therapists", `id=eq.${encodeURIComponent(value(referral, ["therapist_id"]))}&select=id,full_name,session_fee,currency&limit=1`);
-  const [lead] = referral.lead_id ? await getRows("leads", `id=eq.${encodeURIComponent(String(referral.lead_id))}&select=id,name,contact_method,contact_value&limit=1`) : [];
+  const [lead] = referral.lead_id ? await getRows("leads", `id=eq.${encodeURIComponent(String(referral.lead_id))}&select=*&limit=1`) : [];
   const appointment = {
     referral_id: id, lead_id: referral.lead_id ?? null, therapist_id: referral.therapist_id,
+    ...(lead?.client_user_id ? { client_id: lead.client_user_id } : {}),
     therapist_name: value(therapist ?? {}, ["full_name"], "Therapist"),
     client_name: value(lead ?? {}, ["name"], value(referral, ["client_display_name"], "Client")),
     client_phone: lead?.contact_method === "email" ? null : lead?.contact_value ?? null,

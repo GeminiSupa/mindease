@@ -27,8 +27,9 @@ Run the SQL files in the Supabase SQL Editor for the project configured by
 4. `supabase/migrations/enhance_lead_capture_attribution.sql`
 5. `supabase/migrations/controlled_referral_workflow.sql`
 6. `supabase/migrations/referral_online_sessions.sql`
-7. `supabase/mindease-site-settings.sql`
-8. `supabase/grant-saeed-admin.sql`
+7. `supabase/migrations/client_portal_accounts.sql`
+8. `supabase/mindease-site-settings.sql`
+9. `supabase/grant-saeed-admin.sql`
 
 The site settings migration creates and seeds `public.site_settings`, then
 reloads the PostgREST schema cache so the admin settings screen can use it
@@ -50,6 +51,22 @@ manually, book an online session for a consented referral, and share a private
 `/session/<token>` join page. The video-room address is only released from 15
 minutes before the start, every release is logged, and the therapist starts the
 room from their Referral inbox.
+
+The client portal migration adds client sign-ins and editable client records:
+
+- Admin → Clients: edit a client's name, contact, city and timezone (upcoming
+  sessions update too), and create, suspend or remove their portal sign-in,
+  change its email, set a temporary password or email a reset link.
+- Admin → Therapists → Edit profile & login: change a therapist's sign-in
+  email, set a temporary password, email a reset link or suspend sign-in.
+- Therapist → Account & security: change own email (confirmed by email) and
+  password; both need the current password.
+- Therapist → Clinical records: edit the client's chart details and case
+  status, and choose which goals and documents the client can see.
+- Clients sign in at `/client/login` and see sessions with join pages,
+  questionnaires and scores, shared goals and documents, fees, consents, their
+  own details, and can send requests that arrive in Client inquiries.
+  Clinical notes, formulation and risk records are never shown to clients.
 
 This starter does not use `wrangler.jsonc`.
 

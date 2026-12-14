@@ -47,3 +47,22 @@ export async function POST(request: Request) {
   await writeAuditLog({ actorId: session.user.id, action: "clinical_document_uploaded", subjectTable: "clinical_documents", subjectId: document?.id, details: { caseId, category } });
   return json({ document }, 201);
 }
+
+/** Share a document with the client portal, or stop sharing it. */
+export async function PATCH(request: Request) {
+  if (!SUPABASE_SERVICE_ROLE_KEY) return json({ error: "Clinical documents are not configured." }, 500);
+  const session = await requireTherapist(request);
+  if (!session) return json({ error: "Therapist access required." }, 403);
+  const body = (await request.json()) as Record<string, unknown>;
+  const id = typeof body.id === "string" ? body.id : "";
+  const shared = body.shared === true;
+  const [document] = await getRows("clinical_documents", `id=eq.${encodeURIComponent(id)}&select=id,case_id&limit=1`);
+  if (!document || !(await ownsCase(value(session.therapist, ["id"]), value(document, ["case_id"])))) return json({ error: "Document not found." }, 404);
+  const response = await serviceFetch(`/rest/v1/clinical_documents?id=eq.${encodeURIComponent(id)}`, {
+    method: "PATCH", headers: { prefer: "return=minimal" },
+    body: JSON.stringify({ shared_with_client: shared, shared_at: shared ? new Date().toISOString() : null }),
+  });
+  if (!response.ok) return json({ error: "Could not change sharing. Has the client_portal_accounts migration been applied?" }, response.status);
+  await writeAuditLog({ actorId: session.user.id, action: shared ? "clinical_document_shared_with_client" : "clinical_document_unshared", subjectTable: "clinical_documents", subjectId: id });
+  return json({ shared });
+}

@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
+import AccountAccess from "./AccountAccess";
+import ClientManager from "./ClientManager";
 import ReferralConsole from "./ReferralConsole";
 import { THERAPIST_COUNTRIES, countryFlag } from "../countries";
 
@@ -40,6 +42,7 @@ type AdminTherapist = {
   bio: string;
   countryOfOrigin: string;
   countryCode: string;
+  userId?: string;
 };
 
 type ContactSettingsForm = {
@@ -132,7 +135,7 @@ type Overview = {
     name: string; city: string; inferredCity: string; region: string; countryCode: string; ipPrefix: string; ipHash: string;
     referrer: string; landingPage: string; utmSource: string; utmMedium: string; utmCampaign: string;
     browserLanguage: string; timezone: string; deviceType: string;
-    consentAccepted: boolean; leadStatus: string; leadScore: number; notes: string; converted: boolean;
+    consentAccepted: boolean; leadStatus: string; leadScore: number; notes: string; converted: boolean; hasPortal?: boolean;
   }>;
   contactSettings?: ContactSettingsForm;
   contactSettingsError?: string;
@@ -273,11 +276,12 @@ function confirmAction(message: string, action: () => void) {
   if (window.confirm(message)) action();
 }
 
-type AdminSection = "overview" | "leads" | "referrals" | "messages" | "create-therapist" | "approvals" | "profile-changes" | "therapists" | "appointments" | "availability" | "site-settings" | "blog";
+type AdminSection = "overview" | "leads" | "clients" | "referrals" | "messages" | "create-therapist" | "approvals" | "profile-changes" | "therapists" | "appointments" | "availability" | "site-settings" | "blog";
 
 const adminSections: Array<{ id: AdminSection; label: string; shortLabel: string }> = [
   { id: "overview", label: "Overview", shortLabel: "Overview" },
   { id: "leads", label: "Captured leads", shortLabel: "Leads" },
+  { id: "clients", label: "Client records & portal", shortLabel: "Clients" },
   { id: "referrals", label: "Referral pipeline", shortLabel: "Referrals" },
   { id: "messages", label: "Client inquiries", shortLabel: "Inquiries" },
   { id: "appointments", label: "Appointments", shortLabel: "Appointments" },
@@ -310,6 +314,7 @@ export function AdminConsole() {
   const [leadsFilter, setLeadsFilter] = useState<"all" | "email" | "whatsapp">("all");
   const [leadStatusFilter, setLeadStatusFilter] = useState("all");
   const [leadSearch, setLeadSearch] = useState("");
+  const [selectedClientId, setSelectedClientId] = useState("");
   const [leadDrafts, setLeadDrafts] = useState<Record<string, { leadStatus: string; notes: string }>>({});
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -618,6 +623,7 @@ export function AdminConsole() {
     if (editingTherapistId !== therapist.id) return null;
 
     return (
+      <>
       <form
         className="admin-form-grid admin-therapist-editor"
         onSubmit={(event) => {
@@ -757,6 +763,8 @@ export function AdminConsole() {
           </button>
         </div>
       </form>
+      <AccountAccess id={therapist.id} kind="therapist" name={therapist.name} token={session?.access_token} />
+      </>
     );
   }
 
@@ -1180,6 +1188,7 @@ export function AdminConsole() {
         <section className="admin-grid">
 
           <ReferralConsole token={session?.access_token} />
+          <ClientManager leads={leads} onSaved={() => loadOverview()} onSelect={setSelectedClientId} selectedId={selectedClientId} token={session?.access_token} />
 
           {/* ── LEADS PANEL ── */}
           <article className="admin-panel wide" id="leads">
@@ -1234,7 +1243,7 @@ export function AdminConsole() {
                         <td><strong>{[lead.city, lead.region, lead.countryCode].filter(Boolean).join(', ') || 'Unknown'}</strong><small>{lead.inferredCity && lead.inferredCity !== lead.city ? `Network suggests ${lead.inferredCity}` : lead.timezone || 'Timezone unknown'} · {lead.deviceType || 'Device unknown'}</small><small title={lead.ipHash}>{lead.ipPrefix ? `Network ${lead.ipPrefix}` : 'Network unavailable'}</small></td>
                         <td><strong>{friendlyLabel(lead.source)}</strong><small>{lead.utmCampaign ? `Campaign: ${lead.utmCampaign}` : lead.utmSource ? `Source: ${lead.utmSource}` : 'Direct / untagged'}</small><details><summary>Attribution</summary><small>{lead.landingPage || 'No landing page'}</small><small>{lead.referrer || 'No referrer'}</small></details></td>
                         <td><strong>{lead.leadScore}/100</strong><small>{lead.leadScore >= 70 ? 'High intent' : lead.leadScore >= 50 ? 'Warm' : 'Early stage'}</small></td>
-                        <td><select value={leadDrafts[lead.id]?.leadStatus ?? lead.leadStatus} onChange={(event) => setLeadDrafts((current) => ({ ...current, [lead.id]: { leadStatus: event.target.value, notes: current[lead.id]?.notes ?? lead.notes } }))}><option value="new">New</option><option value="contacted">Contacted</option><option value="qualified">Qualified</option><option value="booked">Booked</option><option value="not_interested">Not interested</option></select><textarea value={leadDrafts[lead.id]?.notes ?? lead.notes} onChange={(event) => setLeadDrafts((current) => ({ ...current, [lead.id]: { leadStatus: current[lead.id]?.leadStatus ?? lead.leadStatus, notes: event.target.value } }))} placeholder="Follow-up notes" /><button disabled={saving} onClick={() => void updateLead(lead.id, lead.leadStatus, lead.notes)} type="button">Save</button></td>
+                        <td><select value={leadDrafts[lead.id]?.leadStatus ?? lead.leadStatus} onChange={(event) => setLeadDrafts((current) => ({ ...current, [lead.id]: { leadStatus: event.target.value, notes: current[lead.id]?.notes ?? lead.notes } }))}><option value="new">New</option><option value="contacted">Contacted</option><option value="qualified">Qualified</option><option value="booked">Booked</option><option value="not_interested">Not interested</option></select><textarea value={leadDrafts[lead.id]?.notes ?? lead.notes} onChange={(event) => setLeadDrafts((current) => ({ ...current, [lead.id]: { leadStatus: current[lead.id]?.leadStatus ?? lead.leadStatus, notes: event.target.value } }))} placeholder="Follow-up notes" /><button disabled={saving} onClick={() => void updateLead(lead.id, lead.leadStatus, lead.notes)} type="button">Save</button><button className="admin-secondary-action" onClick={() => { setSelectedClientId(lead.id); setActiveSection("clients"); window.scrollTo({ top: 0, behavior: "smooth" }); }} type="button">{lead.hasPortal ? "Edit / portal ✓" : "Edit details & portal"}</button></td>
                       </tr>
                     ))}
                   </tbody>
@@ -1430,7 +1439,7 @@ export function AdminConsole() {
                   <em>{therapist.approvalStatus}</em>
                   <div className="admin-actions">
                     <button disabled={saving} onClick={() => startTherapistEdit(therapist)} type="button">
-                      Edit profile
+                      Edit profile &amp; login
                     </button>
                     <button
                       disabled={saving}
@@ -1616,7 +1625,7 @@ export function AdminConsole() {
                   <em>{therapist.status}</em>
                   <div className="admin-actions">
                     <button disabled={saving} onClick={() => startTherapistEdit(therapist)} type="button">
-                      Edit profile
+                      Edit profile &amp; login
                     </button>
                     <button
                       className="danger-link"

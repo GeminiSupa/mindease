@@ -3,10 +3,21 @@
 import { useEffect, useState } from "react";
 
 type Appointment = { id: string; client: string; time: string; concern: string };
-type CaseSummary = { id: string; appointment_id: string; client_name: string; status: string; risk_level: string; goals?: string; formulation?: string; treatment_plan?: string; risk_plan?: string };
-type CaseDetail = { clinicalCase: CaseSummary; intake?: Record<string, string> | null; notes?: Array<Record<string, string>>; assessments?: Array<Record<string, unknown>>; documents?: Array<Record<string, unknown>> };
+type CaseSummary = {
+  id: string; appointment_id: string; client_id?: string | null; client_name: string; status: string; risk_level: string; goals?: string; formulation?: string; treatment_plan?: string; risk_plan?: string;
+  share_goals_with_client?: boolean; preferred_name?: string | null; pronouns?: string | null; client_email?: string | null; client_phone?: string | null; date_of_birth?: string | null;
+  emergency_contact_name?: string | null; emergency_contact_relationship?: string | null; emergency_contact_phone?: string | null;
+};
+type CaseDetail = { clinicalCase: CaseSummary; intake?: Record<string, string> | null; notes?: Array<Record<string, string>>; assessments?: Array<Record<string, unknown>>; documents?: Array<Record<string, unknown>>; portalLinked?: boolean };
 
 const emptyIntake = { currentSymptoms: "", symptomOnset: "", previousTreatment: "", medicalHistory: "", medications: "", substanceUse: "", familyHistory: "", socialContext: "", strengthsResources: "", riskAssessment: "", protectiveFactors: "" };
+const emptyClient = { clientName: "", preferredName: "", pronouns: "", clientEmail: "", clientPhone: "", dateOfBirth: "", emergencyContactName: "", emergencyContactRelationship: "", emergencyContactPhone: "", status: "active" };
+const clientFields: Array<[keyof typeof emptyClient, string, string]> = [
+  ["clientName", "Legal / full name", "text"], ["preferredName", "Preferred name", "text"], ["pronouns", "Pronouns", "text"], ["dateOfBirth", "Date of birth", "date"],
+  ["clientEmail", "Email", "email"], ["clientPhone", "Phone / WhatsApp", "tel"], ["emergencyContactName", "Emergency contact", "text"],
+  ["emergencyContactRelationship", "Relationship", "text"], ["emergencyContactPhone", "Emergency contact phone", "tel"],
+];
+const documentCategories = ["intake", "assessment", "referral", "medical", "consent", "homework", "other"];
 const emptyNote = { noteType: "progress", format: "DAP", subjective: "", objective: "", assessment: "", plan: "", interventions: "", clientResponse: "", riskLevel: "low" };
 
 export default function ClinicalWorkspace({ appointments }: { appointments: Appointment[] }) {
@@ -19,7 +30,9 @@ export default function ClinicalWorkspace({ appointments }: { appointments: Appo
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [consentConfirmed, setConsentConfirmed] = useState(false);
-  const [plan, setPlan] = useState({ goals: "", formulation: "", treatmentPlan: "", riskLevel: "not_assessed", riskPlan: "" });
+  const [plan, setPlan] = useState({ goals: "", formulation: "", treatmentPlan: "", riskLevel: "not_assessed", riskPlan: "", shareGoalsWithClient: false });
+  const [client, setClient] = useState(emptyClient);
+  const [uploadCategory, setUploadCategory] = useState("other");
 
   async function request(body: Record<string, unknown>) {
     const response = await fetch("/api/therapist/clinical", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
@@ -38,7 +51,9 @@ export default function ClinicalWorkspace({ appointments }: { appointments: Appo
     const body = await response.json();
     if (!response.ok) return setError(body.error ?? "Could not load case.");
     setDetail(body);
-    setPlan({ goals: body.clinicalCase.goals ?? "", formulation: body.clinicalCase.formulation ?? "", treatmentPlan: body.clinicalCase.treatment_plan ?? "", riskLevel: body.clinicalCase.risk_level ?? "not_assessed", riskPlan: body.clinicalCase.risk_plan ?? "" });
+    const record = body.clinicalCase as CaseSummary;
+    setPlan({ goals: record.goals ?? "", formulation: record.formulation ?? "", treatmentPlan: record.treatment_plan ?? "", riskLevel: record.risk_level ?? "not_assessed", riskPlan: record.risk_plan ?? "", shareGoalsWithClient: record.share_goals_with_client === true });
+    setClient({ clientName: record.client_name ?? "", preferredName: record.preferred_name ?? "", pronouns: record.pronouns ?? "", clientEmail: record.client_email ?? "", clientPhone: record.client_phone ?? "", dateOfBirth: record.date_of_birth ?? "", emergencyContactName: record.emergency_contact_name ?? "", emergencyContactRelationship: record.emergency_contact_relationship ?? "", emergencyContactPhone: record.emergency_contact_phone ?? "", status: record.status ?? "active" });
     if (body.intake) setIntake((current) => Object.fromEntries(Object.keys(current).map((key) => [key, body.intake[key.replace(/[A-Z]/g, (letter: string) => `_${letter.toLowerCase()}`)] ?? ""])) as typeof emptyIntake);
   }
   useEffect(() => { queueMicrotask(() => void loadCases()); }, []);
@@ -60,6 +75,11 @@ export default function ClinicalWorkspace({ appointments }: { appointments: Appo
     try { const response = await fetch("/api/therapist/clinical-documents", { method: "POST", body: form }); const body = await response.json(); if (!response.ok) throw new Error(body.error); setNotice("Private document uploaded."); await loadCase(caseId); }
     catch (err) { setError(err instanceof Error ? err.message : "Upload failed."); } finally { setBusy(false); }
   }
+  async function shareDocument(id: string, shared: boolean) {
+    setBusy(true); setError(""); setNotice("");
+    try { const response = await fetch("/api/therapist/clinical-documents", { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ id, shared }) }); const body = await response.json(); if (!response.ok) throw new Error(body.error); setNotice(shared ? "Document shared. The client can open it in their portal." : "Document is private again."); await loadCase(caseId); }
+    catch (err) { setError(err instanceof Error ? err.message : "Could not change sharing."); } finally { setBusy(false); }
+  }
   async function openDocument(id: string) {
     const response = await fetch(`/api/therapist/clinical-documents?id=${encodeURIComponent(id)}`); const body = await response.json();
     if (!response.ok) return setError(body.error ?? "Could not open document."); window.open(body.url, "_blank", "noopener,noreferrer");
@@ -74,6 +94,13 @@ export default function ClinicalWorkspace({ appointments }: { appointments: Appo
       <section><span className="clinical-step">Continue working</span><label>Current case<select value={caseId} onChange={(event) => void loadCase(event.target.value)}><option value="">Choose an existing case…</option>{cases.map((item) => <option key={item.id} value={item.id}>{item.client_name} — {item.status}</option>)}</select></label><small>{cases.length ? `${cases.length} clinical ${cases.length === 1 ? "case" : "cases"} available` : "No clinical cases have been opened yet."}</small></section>
     </div>
     {detail ? <div className="admin-grid clinical-case-grid">
+      <section className="admin-panel wide"><h3>Client details</h3>
+        <p className="clinical-portal-status">{detail.portalLinked ? "● Client portal active: the client sees sessions, questionnaires, and only the goals and documents you share." : "○ No client portal linked. The clinic coordinator can create one from Client records."}</p>
+        <form className="admin-form-grid" onSubmit={(event) => { event.preventDefault(); void save("update_client", client); }}>
+          {clientFields.map(([key, labelText, type]) => <label key={key}>{labelText}<input required={key === "clientName"} type={type} value={client[key]} onChange={(event) => setClient((current) => ({ ...current, [key]: event.target.value }))} /></label>)}
+          <label>Case status<select value={client.status} onChange={(event) => setClient((current) => ({ ...current, status: event.target.value }))}><option value="active">Active</option><option value="paused">Paused</option><option value="discharged">Discharged</option><option value="transferred">Transferred</option></select></label>
+          <button disabled={busy} type="submit">Save client details</button>
+        </form></section>
       <section className="admin-panel"><h3>Initial history</h3><form className="admin-form-grid single" onSubmit={(event) => { event.preventDefault(); void save("save_intake", intake); }}>
         {Object.entries(intake).map(([key, value]) => <label key={key}>{key.replace(/[A-Z]/g, (letter) => ` ${letter}`).replace(/^./, (letter) => letter.toUpperCase())}<textarea value={value} onChange={(event) => setIntake((current) => ({ ...current, [key]: event.target.value }))} /></label>)}
         <button disabled={busy} type="submit">Save intake history</button></form></section>
@@ -89,10 +116,11 @@ export default function ClinicalWorkspace({ appointments }: { appointments: Appo
         <label>Treatment plan<textarea value={plan.treatmentPlan} onChange={(event) => setPlan((current) => ({ ...current, treatmentPlan: event.target.value }))} /></label>
         <label>Current risk level<select value={plan.riskLevel} onChange={(event) => setPlan((current) => ({ ...current, riskLevel: event.target.value }))}><option value="not_assessed">Not assessed</option><option value="low">Low</option><option value="moderate">Moderate</option><option value="high">High</option><option value="imminent">Imminent</option></select></label>
         <label>Safety/risk plan<textarea value={plan.riskPlan} onChange={(event) => setPlan((current) => ({ ...current, riskPlan: event.target.value }))} /></label>
+        <label className="clinical-consent"><input checked={plan.shareGoalsWithClient} onChange={(event) => setPlan((current) => ({ ...current, shareGoalsWithClient: event.target.checked }))} type="checkbox" /><span><strong>Show collaborative goals in the client portal</strong><small>Only the goals are shown. Formulation, risk plan and notes stay private.</small></span></label>
         <button disabled={busy} type="submit">Save treatment plan</button></form></section>
       <section className="admin-panel"><h3>Measurement-based care</h3><p>Send validated screeners as decision-support, never as a stand-alone diagnosis.</p><div className="admin-form-grid single"><button disabled={busy} onClick={() => void save("assign_assessment", { instrument: "PHQ-9" })} type="button">Create PHQ-9 link</button><button disabled={busy} onClick={() => void save("assign_assessment", { instrument: "GAD-7" })} type="button">Create GAD-7 link</button></div>
         <div className="admin-list compact">{(detail.assessments ?? []).map((item) => <div key={String(item.id)}><strong>{String(item.instrument)}</strong><p>{String(item.status)} · {item.completed_at ? new Date(String(item.completed_at)).toLocaleString("en-GB") : "Awaiting client"}</p>{Array.isArray(item.assessment_responses) && item.assessment_responses[0] ? <small>Score {String((item.assessment_responses[0] as Record<string, unknown>).total_score)} · {String((item.assessment_responses[0] as Record<string, unknown>).severity)}{(item.assessment_responses[0] as Record<string, unknown>).risk_flag ? " · RISK FLAG—review promptly" : ""}</small> : null}</div>)}</div></section>
-      <section className="admin-panel"><h3>Private documents</h3><label>Upload PDF, DOCX or image<input accept="application/pdf,.docx,image/jpeg,image/png,image/webp" disabled={busy} onChange={(event) => { const file = event.target.files?.[0]; if (file) void upload(file, "other"); }} type="file" /></label><div className="admin-list compact">{(detail.documents ?? []).map((item) => <div key={String(item.id)}><strong>{String(item.file_name)}</strong><small>{String(item.category)} · {Math.ceil(Number(item.file_size) / 1024)} KB</small><button onClick={() => void openDocument(String(item.id))} type="button">Open securely</button></div>)}</div></section>
+      <section className="admin-panel"><h3>Private documents</h3><p>Documents are private by default. Share homework, worksheets or consent forms with the client portal when appropriate.</p><label>Category<select value={uploadCategory} onChange={(event) => setUploadCategory(event.target.value)}>{documentCategories.map((item) => <option key={item} value={item}>{item.charAt(0).toUpperCase() + item.slice(1)}</option>)}</select></label><label>Upload PDF, DOCX or image<input accept="application/pdf,.docx,image/jpeg,image/png,image/webp" disabled={busy} onChange={(event) => { const file = event.target.files?.[0]; if (file) void upload(file, uploadCategory); event.target.value = ""; }} type="file" /></label><div className="admin-list compact">{(detail.documents ?? []).map((item) => <div key={String(item.id)}><strong>{String(item.file_name)}</strong><small>{String(item.category)} · {Math.ceil(Number(item.file_size) / 1024)} KB · {item.shared_with_client ? "Shared with client" : "Private"}</small><button onClick={() => void openDocument(String(item.id))} type="button">Open securely</button><button className="secondary" disabled={busy} onClick={() => void shareDocument(String(item.id), !item.shared_with_client)} type="button">{item.shared_with_client ? "Stop sharing" : "Share with client"}</button></div>)}</div></section>
       <section className="admin-panel wide"><h3>Case timeline</h3><div className="admin-list">{(detail.notes ?? []).map((item) => <div key={item.id}><strong>{item.note_type} · {item.format}</strong><p>{item.assessment || item.subjective || "Clinical note"}</p><small>{new Date(item.created_at).toLocaleString("en-GB")} · {item.signed_at ? "Signed" : "Draft"}</small></div>)}</div></section>
     </div> : <div className="empty-state compact"><strong>Select or open a case.</strong><p>Consent should be confirmed before creating the clinical record.</p></div>}
   </article>;

@@ -35,10 +35,11 @@ export async function GET(request: Request) {
     getRows("clinical_intakes", `case_id=eq.${encodeURIComponent(caseId)}&select=*&limit=1`),
     getRows("clinical_notes", `case_id=eq.${encodeURIComponent(caseId)}&select=*&order=created_at.desc&limit=100`),
     getRows("assessment_assignments", `case_id=eq.${encodeURIComponent(caseId)}&select=*,assessment_responses(*)&order=created_at.desc&limit=100`),
-    getRows("clinical_documents", `case_id=eq.${encodeURIComponent(caseId)}&select=id,file_name,mime_type,file_size,category,created_at&order=created_at.desc&limit=100`),
+    getRows("clinical_documents", `case_id=eq.${encodeURIComponent(caseId)}&select=*&order=created_at.desc&limit=100`),
   ]);
   const visibleNotes = notes.filter((note) => note.note_type !== "psychotherapy" || note.author_id === session.user.id);
-  return json({ clinicalCase, intake: intakes[0] ?? null, notes: visibleNotes, assessments: assignments, documents });
+  const safeDocuments = documents.map((document) => ({ id: document.id, file_name: document.file_name, mime_type: document.mime_type, file_size: document.file_size, category: document.category, created_at: document.created_at, shared_with_client: document.shared_with_client === true }));
+  return json({ clinicalCase, intake: intakes[0] ?? null, notes: visibleNotes, assessments: assignments, documents: safeDocuments, portalLinked: Boolean(clinicalCase.client_id) });
 }
 
 export async function POST(request: Request) {
@@ -95,10 +96,13 @@ export async function POST(request: Request) {
     const instrument = body.instrument === "GAD-7" ? "GAD-7" : "PHQ-9";
     endpoint = "assessment_assignments";
     payload = { case_id: caseId, therapist_id: therapistId, instrument };
+  } else if (action === "update_client") {
+    return updateClientDetails(caseId, session.user.id, body);
   } else if (action === "update_plan") {
     const response = await serviceFetch(`/rest/v1/clinical_cases?id=eq.${encodeURIComponent(caseId)}`, {
       method: "PATCH", headers: { prefer: "return=representation" }, body: JSON.stringify({ goals: body.goals, formulation: body.formulation,
-        treatment_plan: body.treatmentPlan, risk_level: body.riskLevel || "not_assessed", risk_plan: body.riskPlan, updated_at: new Date().toISOString() }),
+        treatment_plan: body.treatmentPlan, risk_level: body.riskLevel || "not_assessed", risk_plan: body.riskPlan, updated_at: new Date().toISOString(),
+        ...(typeof body.shareGoalsWithClient === "boolean" ? { share_goals_with_client: body.shareGoalsWithClient } : {}) }),
     });
     const result = await response.json();
     if (!response.ok) return json({ error: result?.message ?? "Could not update treatment plan." }, response.status);
@@ -113,4 +117,37 @@ export async function POST(request: Request) {
   const record = Array.isArray(result) ? result[0] : result;
   await writeAuditLog({ actorId: session.user.id, action: `clinical_${action}`, subjectTable: endpoint, subjectId: record?.id, details: { caseId } });
   return json({ record, assessmentUrl: action === "assign_assessment" && record?.token ? `/assessment/${record.token}` : undefined }, 201);
+}
+
+const CASE_STATUSES = ["active", "paused", "discharged", "transferred"];
+
+function field(body: Record<string, unknown>, key: string, max: number) {
+  return typeof body[key] === "string" ? String(body[key]).trim().slice(0, max) : "";
+}
+
+// The therapist's chart copy of the client's details. It does not change the
+// coordinator record or the client's own portal profile.
+async function updateClientDetails(caseId: string, actorId: string, body: Record<string, unknown>) {
+  const clientName = field(body, "clientName", 120);
+  if (!clientName) return json({ error: "Client name is required." }, 400);
+  const clientEmail = field(body, "clientEmail", 200).toLowerCase();
+  if (clientEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(clientEmail)) return json({ error: "Enter a valid client email or leave it empty." }, 400);
+  const dateOfBirth = field(body, "dateOfBirth", 10);
+  if (dateOfBirth && (!/^\d{4}-\d{2}-\d{2}$/.test(dateOfBirth) || Number.isNaN(new Date(dateOfBirth).getTime()) || new Date(dateOfBirth).getTime() > Date.now())) {
+    return json({ error: "Enter a valid date of birth." }, 400);
+  }
+  const status = CASE_STATUSES.includes(String(body.status)) ? String(body.status) : "active";
+  const update = {
+    client_name: clientName, preferred_name: field(body, "preferredName", 80) || null, pronouns: field(body, "pronouns", 40) || null,
+    client_email: clientEmail || null, client_phone: field(body, "clientPhone", 40) || null, date_of_birth: dateOfBirth || null,
+    emergency_contact_name: field(body, "emergencyContactName", 120) || null,
+    emergency_contact_relationship: field(body, "emergencyContactRelationship", 60) || null,
+    emergency_contact_phone: field(body, "emergencyContactPhone", 40) || null,
+    status, updated_at: new Date().toISOString(),
+  };
+  const response = await serviceFetch(`/rest/v1/clinical_cases?id=eq.${encodeURIComponent(caseId)}`, { method: "PATCH", headers: { prefer: "return=representation" }, body: JSON.stringify(update) });
+  const result = await response.json();
+  if (!response.ok) return json({ error: result?.message ?? "Could not save client details. Has the client_portal_accounts migration been applied?" }, response.status);
+  await writeAuditLog({ actorId, action: "clinical_client_details_updated", subjectTable: "clinical_cases", subjectId: caseId, details: { status } });
+  return json({ clinicalCase: Array.isArray(result) ? result[0] : result });
 }

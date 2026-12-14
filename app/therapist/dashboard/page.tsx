@@ -92,7 +92,7 @@ const therapistSections: Array<{ id: TherapistSection; label: string }> = [
   { id: "referrals", label: "Referral inbox" },
   { id: "reviews", label: "Review queue" },
   { id: "clinical-records", label: "Clinical records" },
-  { id: "security", label: "Security" },
+  { id: "security", label: "Account & security" },
 ];
 
 function isTherapistSection(value: string): value is TherapistSection {
@@ -147,6 +147,10 @@ export default function TherapistDashboard() {
   const [timeZone, setTimeZone] = useState("your local timezone");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
+  const [currentPassword, setCurrentPassword] = useState("");
+  const [emailPassword, setEmailPassword] = useState("");
+  const [newEmail, setNewEmail] = useState("");
+  const [account, setAccount] = useState<{ email: string; pendingEmail: string; lastSignInAt: string } | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -369,29 +373,54 @@ export default function TherapistDashboard() {
     }
   }
 
-  async function changePassword(event: React.FormEvent) {
-    event.preventDefault();
-    if (newPassword.length < 8) return setError("Password must be at least 8 characters.");
-    if (newPassword !== confirmPassword) return setError("Passwords do not match.");
+  const loadAccount = useCallback(async () => {
+    const response = await fetch("/api/therapist/account", { cache: "no-store" });
+    if (response.ok) setAccount(await response.json());
+  }, []);
+
+  useEffect(() => {
+    if (activeSection === "security" && session) queueMicrotask(() => void loadAccount());
+  }, [activeSection, loadAccount, session]);
+
+  async function changeAccount(payload: Record<string, unknown>, reset: () => void) {
     setSaving(true);
     setError("");
     setNotice("");
     try {
-      const response = await fetch("/api/therapist/password", {
+      const response = await fetch("/api/therapist/account", {
         method: "PATCH",
         headers: apiHeaders(session?.access_token, true),
-        body: JSON.stringify({ password: newPassword }),
+        body: JSON.stringify(payload),
       });
-      const body = (await response.json()) as { error?: string };
-      if (!response.ok) throw new Error(body.error ?? "Could not change password.");
-      setNewPassword("");
-      setConfirmPassword("");
-      setNotice("Password changed successfully.");
+      const body = (await response.json()) as { error?: string; message?: string };
+      if (!response.ok) throw new Error(body.error ?? "Could not update your account.");
+      reset();
+      setNotice(body.message ?? "Account updated.");
+      await loadAccount();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not change password.");
+      setError(err instanceof Error ? err.message : "Could not update your account.");
     } finally {
       setSaving(false);
     }
+  }
+
+  async function changePassword(event: React.FormEvent) {
+    event.preventDefault();
+    if (newPassword.length < 8) return setError("Password must be at least 8 characters.");
+    if (newPassword !== confirmPassword) return setError("Passwords do not match.");
+    await changeAccount({ action: "change_password", currentPassword, newPassword }, () => {
+      setNewPassword("");
+      setConfirmPassword("");
+      setCurrentPassword("");
+    });
+  }
+
+  async function changeEmail(event: React.FormEvent) {
+    event.preventDefault();
+    await changeAccount({ action: "change_email", currentPassword: emailPassword, newEmail }, () => {
+      setNewEmail("");
+      setEmailPassword("");
+    });
   }
 
   function signOut() {
@@ -745,14 +774,37 @@ export default function TherapistDashboard() {
             </div>
           </article>
 
-          <article className="admin-panel" id="security">
+          <article className="admin-panel wide" id="security">
             <div className="admin-panel-head">
               <div>
                 <span>Account security</span>
-                <h2>Change password</h2>
+                <h2>Sign-in email and password</h2>
               </div>
             </div>
+            <dl className="account-facts">
+              <div><dt>Sign-in email</dt><dd>{account?.email ?? session?.user?.email ?? "—"}{account?.pendingEmail ? <small>Waiting for confirmation: {account.pendingEmail}</small> : null}</dd></div>
+              <div><dt>Last sign-in</dt><dd>{account?.lastSignInAt ? new Date(account.lastSignInAt).toLocaleString("en-GB") : "—"}</dd></div>
+            </dl>
+            <div className="account-security-grid">
+            <form className="admin-form-grid single" onSubmit={changeEmail}>
+              <h3>Change sign-in email</h3>
+              <label>
+                New email
+                <input autoComplete="email" onChange={(event) => setNewEmail(event.target.value)} required type="email" value={newEmail} />
+              </label>
+              <label>
+                Current password
+                <input autoComplete="current-password" onChange={(event) => setEmailPassword(event.target.value)} required type="password" value={emailPassword} />
+                <small>We send a confirmation link to the new address. The change applies after you open it.</small>
+              </label>
+              <button disabled={saving || !newEmail || !emailPassword} type="submit">{saving ? "Saving..." : "Change email"}</button>
+            </form>
             <form className="admin-form-grid single" onSubmit={changePassword}>
+              <h3>Change password</h3>
+              <label>
+                Current password
+                <input autoComplete="current-password" onChange={(event) => setCurrentPassword(event.target.value)} required type="password" value={currentPassword} />
+              </label>
               <label>
                 New password
                 <input autoComplete="new-password" minLength={8} onChange={(event) => setNewPassword(event.target.value)} required type="password" value={newPassword} />
@@ -762,7 +814,9 @@ export default function TherapistDashboard() {
                 <input autoComplete="new-password" minLength={8} onChange={(event) => setConfirmPassword(event.target.value)} required type="password" value={confirmPassword} />
               </label>
               <button disabled={saving} type="submit">{saving ? "Saving..." : "Change password"}</button>
+              <small>At least 8 characters, with a letter and a number. Forgot it? Sign out and use “Forgot password?”.</small>
             </form>
+            </div>
           </article>
         </section>
       </section>

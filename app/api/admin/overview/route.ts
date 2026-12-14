@@ -240,6 +240,7 @@ export async function GET(request: Request) {
     bio: value(row, ["bio"], ""),
     countryOfOrigin: value(row, ["country_of_origin"], "Pakistan"),
     countryCode: value(row, ["country_code"], "PK"),
+    userId: value(row, ["user_id"], ""),
   }));
   const activeTherapists = therapists.filter((therapist) => therapist.isActive);
   const pendingTherapists = therapists.filter(
@@ -343,7 +344,7 @@ export async function GET(request: Request) {
     utmSource: value(row, ["utm_source"], ""), utmMedium: value(row, ["utm_medium"], ""), utmCampaign: value(row, ["utm_campaign"], ""),
     browserLanguage: value(row, ["browser_language"], ""), timezone: value(row, ["timezone"], ""), deviceType: value(row, ["device_type"], ""),
     consentAccepted: row.consent_accepted === true, leadStatus: value(row, ["lead_status"], "new"), leadScore: Number(row.lead_score) || 0,
-    notes: value(row, ["notes"], ""), converted: row.converted === true,
+    notes: value(row, ["notes"], ""), converted: row.converted === true, hasPortal: Boolean(row.client_user_id),
   }));
 
   return json({
