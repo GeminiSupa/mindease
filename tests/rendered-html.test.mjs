@@ -107,9 +107,10 @@ test("rejects unauthenticated public contact setting updates", async () => {
 });
 
 test("surfaces therapist credentials, dashboard access, availability, and device uploads", async () => {
-  const [admin, therapistDashboard, therapistRoute, uploadRoute] = await Promise.all([
+  const [admin, therapistDashboard, availability, therapistRoute, uploadRoute] = await Promise.all([
     readFile(new URL("../app/admin/AdminConsole.tsx", import.meta.url), "utf8"),
     readFile(new URL("../app/therapist/dashboard/page.tsx", import.meta.url), "utf8"),
+    readFile(new URL("../app/therapist/dashboard/AvailabilityPanel.tsx", import.meta.url), "utf8"),
     readFile(new URL("../app/api/admin/therapists/route.ts", import.meta.url), "utf8"),
     readFile(new URL("../app/api/uploads/route.ts", import.meta.url), "utf8"),
   ]);
@@ -121,7 +122,7 @@ test("surfaces therapist credentials, dashboard access, availability, and device
   assert.match(admin, /Open therapist sign in/);
   assert.match(admin, /Edit profile/);
   assert.match(admin, /Save profile changes/);
-  assert.match(therapistDashboard, /Submit availability/);
+  assert.match(availability, /Send slot for approval/);
   assert.match(therapistDashboard, /Profile photo from device/);
   assert.match(therapistRoute, /loginUrl:\s*"\/therapist\/login"/);
   assert.match(therapistRoute, /action === "edit"/);
@@ -143,15 +144,20 @@ test("keeps therapist applications separate from client appointment inquiries", 
 });
 
 test("does not persist privileged access tokens in browser storage", async () => {
-  const [admin, therapistLogin, therapistDashboard, loginRoute] = await Promise.all([
+  const [admin, therapistLogin, therapistDashboard, loginRoute, sessions] = await Promise.all([
     readFile(new URL("../app/admin/AdminConsole.tsx", import.meta.url), "utf8"),
     readFile(new URL("../app/therapist/login/page.tsx", import.meta.url), "utf8"),
     readFile(new URL("../app/therapist/dashboard/page.tsx", import.meta.url), "utf8"),
     readFile(new URL("../app/api/admin/login/route.ts", import.meta.url), "utf8"),
+    readFile(new URL("../app/api/_utils/session.ts", import.meta.url), "utf8"),
   ]);
 
   assert.doesNotMatch(admin, /localStorage|sessionStorage/);
   assert.doesNotMatch(therapistLogin, /localStorage|sessionStorage/);
   assert.doesNotMatch(therapistDashboard, /localStorage|sessionStorage/);
-  assert.match(loginRoute, /httpOnly:\s*true/);
+  assert.match(sessions, /httpOnly:\s*true/);
+  // Only admins get an admin session, and no token is sent to the browser's code.
+  assert.ok(loginRoute.indexOf("isAdminUser(") < loginRoute.indexOf('startSession("admin"'));
+  assert.match(therapistLogin, /\/api\/therapist\/login/);
+  assert.doesNotMatch(therapistLogin, /\/api\/admin\//);
 });

@@ -11,6 +11,9 @@ export async function GET(_request: Request, context: { params: Promise<{ token:
   const { token } = await context.params;
   const referral = await findReferral(token);
   if (!referral) return json({ error: "This consent link is not valid." }, 404);
+  if (String(referral.status) === "awaiting_client_consent" && new Date(String(referral.client_consent_expires_at)).getTime() < Date.now()) {
+    return json({ error: "This link has expired. Ask the coordinator for a new one." }, 410);
+  }
   const [therapist] = await getRows("therapists", `id=eq.${encodeURIComponent(value(referral, ["therapist_id"]))}&select=full_name,title,qualifications,profile_image_url,specialization,languages&limit=1`);
   return json({
     referral: { status: referral.status, expiresAt: referral.client_consent_expires_at, presentingConcern: referral.presenting_concern, preferredFormat: referral.preferred_format },

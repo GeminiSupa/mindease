@@ -7,10 +7,10 @@ import {
   value,
   writeAuditLog,
 } from "../../_utils/mindease";
+import { claimSlot, releaseSlot } from "../../_utils/slots";
 
-const DEFAULT_PAYMENT_INSTRUCTIONS =
-  process.env.MINDEASE_PAYMENT_INSTRUCTIONS ??
-  "Payment integration is not configured yet. Admin must share approved manual payment instructions before confirmation.";
+// Clients always see the JazzCash steps. This note is extra and may be empty.
+const DEFAULT_PAYMENT_INSTRUCTIONS = process.env.MINDEASE_PAYMENT_INSTRUCTIONS ?? null;
 
 function notificationPayload(kind: string, details: Record<string, unknown>) {
   return {
@@ -81,6 +81,13 @@ export async function PATCH(request: Request) {
   const message = messages[0];
   if (!message) return json({ error: "Inquiry not found." }, 404);
 
+  const appointmentId = value(message, ["appointment_id"], "");
+  const [current] = appointmentId ? await getRows("appointments", `id=eq.${encodeURIComponent(appointmentId)}&select=id,status,therapist_id,availability_slot_id,payment_recorded_at&limit=1`) : [];
+  // A booked or paid session must not go back to "requested" because someone saved a note here.
+  // Messages sent from the client portal are about an existing session, so they never change one either.
+  const canPlan = !value(message, ["request_type"]) && (!current || (["requested", "cancelled"].includes(value(current, ["status"])) && !current.payment_recorded_at));
+  const heldSlot = value(current ?? {}, ["availability_slot_id"]);
+
   let assignedTo: string | null = null;
   let therapistName = "";
   let amount = 0;
@@ -107,13 +114,18 @@ export async function PATCH(request: Request) {
       `id=eq.${encodeURIComponent(slotId)}&select=*&limit=1`,
     );
     const slot = slots[0];
-    if (!slot || slot.is_booked === true || slot.approval_status !== "approved" || slot.slot_type === "blocked") {
+    if (!slot || (slot.is_booked === true && slotId !== heldSlot) || slot.approval_status !== "approved" || slot.slot_type === "blocked") {
       return json({ error: "Selected slot is unavailable." }, 400);
     }
     if (suggestedTherapistId && value(slot, ["therapist_id"]) !== suggestedTherapistId) {
       return json({ error: "Selected slot does not belong to the suggested therapist." }, 400);
     }
     scheduledAt = value(slot, ["starts_at"], "");
+  }
+  if (slotId && !canPlan) return json({ error: "This client already has a booked session. Change its time in Referrals or Appointments." }, 409);
+  if (slotId && scheduledAt && suggestedTherapistId && slotId !== heldSlot) {
+    const slotError = await claimSlot(slotId, suggestedTherapistId, new Date(scheduledAt));
+    if (slotError) return json({ error: slotError }, 409);
   }
 
   const contactResponse = await serviceFetch(
@@ -135,15 +147,16 @@ export async function PATCH(request: Request) {
     return json({ error: contactResult?.message ?? "Could not update inquiry." }, contactResponse.status);
   }
 
-  const appointmentId = value(message, ["appointment_id"], "");
   let appointment = null;
 
-  if (suggestedTherapistId) {
+  if (suggestedTherapistId && canPlan) {
+    const changedTherapist = value(current ?? {}, ["therapist_id"]) !== suggestedTherapistId;
     const appointmentPayload = {
       therapist_id: suggestedTherapistId,
       therapist_name: therapistName,
-      availability_slot_id: slotId,
-      scheduled_at: scheduledAt,
+      // Saving a note without choosing a slot keeps the time that was already planned.
+      ...(slotId || changedTherapist ? { availability_slot_id: slotId, scheduled_at: scheduledAt } : {}),
+      ...(changedTherapist ? { client_confirmation_status: "pending" } : {}),
       amount,
       payment_instructions: paymentInstructions,
       lifecycle_stage: "therapist_suggested",
@@ -176,6 +189,7 @@ export async function PATCH(request: Request) {
       return json({ error: appointmentResult?.message ?? "Could not update appointment." }, appointmentResponse.status);
     }
     appointment = Array.isArray(appointmentResult) ? appointmentResult[0] : appointmentResult;
+    if (heldSlot && value(appointment ?? {}, ["availability_slot_id"]) !== heldSlot) await releaseSlot(heldSlot, appointmentId);
 
     if (!appointmentId && appointment?.id) {
       await serviceFetch(`/rest/v1/contact_messages?id=eq.${encodeURIComponent(id)}`, {

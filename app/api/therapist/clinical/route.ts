@@ -2,6 +2,7 @@ import {
   getRows,
   json,
   requireTherapist,
+  type RecordLike,
   serviceFetch,
   SUPABASE_SERVICE_ROLE_KEY,
   value,
@@ -9,8 +10,23 @@ import {
 } from "../../_utils/mindease";
 
 async function ownedAppointment(therapistId: string, appointmentId: string) {
-  const rows = await getRows("appointments", `id=eq.${encodeURIComponent(appointmentId)}&therapist_id=eq.${encodeURIComponent(therapistId)}&select=id,therapist_id,client_id,client_name,client_email,concern&limit=1`);
+  const rows = await getRows("appointments", `id=eq.${encodeURIComponent(appointmentId)}&therapist_id=eq.${encodeURIComponent(therapistId)}&select=id,therapist_id,client_id,lead_id,referral_id,client_name,client_email,concern&limit=1`);
   return rows[0];
+}
+
+/** Sessions belong to the same client when they share a referral, coordinator record or portal account. */
+function sameClient(a: RecordLike, b: RecordLike) {
+  return a.id === b.id || ["referral_id", "lead_id", "client_id"].some((key) => a[key] && a[key] === b[key]);
+}
+
+/** Adds the ids of every session that belongs to each case, oldest session last. */
+async function withSessions(therapistId: string, cases: RecordLike[]) {
+  if (!cases.length) return [];
+  const sessions = await getRows("appointments", `therapist_id=eq.${encodeURIComponent(therapistId)}&select=id,client_id,lead_id,referral_id&order=scheduled_at.desc.nullslast&limit=1000`);
+  return cases.map((item) => {
+    const first = sessions.find((row) => row.id === item.appointment_id);
+    return { ...item, session_ids: first ? sessions.filter((row) => sameClient(first, row)).map((row) => row.id) : [item.appointment_id] };
+  });
 }
 
 async function ownedCase(therapistId: string, caseId: string) {
@@ -26,7 +42,7 @@ export async function GET(request: Request) {
 
   if (!caseId) {
     const cases = await getRows("clinical_cases", `therapist_id=eq.${encodeURIComponent(therapistId)}&select=*&order=updated_at.desc&limit=100`);
-    return json({ cases });
+    return json({ cases: await withSessions(therapistId, cases) });
   }
   const clinicalCase = await ownedCase(therapistId, caseId);
   if (!clinicalCase) return json({ error: "Clinical case not found." }, 404);
@@ -55,6 +71,10 @@ export async function POST(request: Request) {
     const appointmentId = typeof body.appointmentId === "string" ? body.appointmentId : "";
     const appointment = await ownedAppointment(therapistId, appointmentId);
     if (!appointment) return json({ error: "Assigned appointment not found." }, 404);
+    // A returning client keeps one case, so their history and plan stay together.
+    const existing = (await withSessions(therapistId, await getRows("clinical_cases", `therapist_id=eq.${encodeURIComponent(therapistId)}&select=*&limit=1000`)))
+      .find((item) => item.session_ids.includes(appointmentId));
+    if (existing) return json({ clinicalCase: existing });
     const response = await serviceFetch("/rest/v1/clinical_cases?on_conflict=appointment_id", {
       method: "POST", headers: { prefer: "resolution=merge-duplicates,return=representation" },
       body: JSON.stringify({
@@ -86,8 +106,14 @@ export async function POST(request: Request) {
     };
   } else if (action === "add_note") {
     const noteType = ["progress", "psychotherapy", "risk", "consultation", "discharge"].includes(String(body.noteType)) ? body.noteType : "progress";
+    const sessionId = typeof body.appointmentId === "string" && body.appointmentId ? body.appointmentId : value(clinicalCase, ["appointment_id"]);
+    const [linked] = await withSessions(therapistId, [clinicalCase]);
+    if (!linked.session_ids.includes(sessionId)) return json({ error: "Choose one of this client's sessions." }, 400);
+    if (![body.subjective, body.objective, body.assessment, body.plan, body.interventions, body.clientResponse].some((item) => typeof item === "string" && item.trim())) {
+      return json({ error: "Write something in the note before signing it." }, 400);
+    }
     endpoint = "clinical_notes";
-    payload = { case_id: caseId, appointment_id: clinicalCase.appointment_id, author_id: session.user.id, note_type: noteType,
+    payload = { case_id: caseId, appointment_id: sessionId, author_id: session.user.id, note_type: noteType,
       format: ["DAP", "SOAP", "BIRP", "free"].includes(String(body.format)) ? body.format : "DAP",
       subjective: body.subjective, objective: body.objective, assessment: body.assessment, plan: body.plan,
       interventions: body.interventions, client_response: body.clientResponse, risk_level: body.riskLevel || null,
@@ -106,6 +132,7 @@ export async function POST(request: Request) {
     });
     const result = await response.json();
     if (!response.ok) return json({ error: result?.message ?? "Could not update treatment plan." }, response.status);
+    await writeAuditLog({ actorId: session.user.id, action: "clinical_update_plan", subjectTable: "clinical_cases", subjectId: caseId });
     return json({ clinicalCase: Array.isArray(result) ? result[0] : result });
   } else return json({ error: "Valid clinical action is required." }, 400);
 

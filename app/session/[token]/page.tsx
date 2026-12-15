@@ -3,10 +3,13 @@
 import Image from "next/image";
 import Link from "next/link";
 import { use, useEffect, useState } from "react";
+import PayWithJazzCash from "../../components/PayWithJazzCash";
+import type { PaymentStatus } from "../../payment-details";
 import { formatInZone } from "../../session-utils";
 
 type SessionData = {
   session: { scheduledAt: string; durationMinutes: number; endsAt: string; opensAt: string; phase: "upcoming" | "open" | "ended" | "cancelled"; clientTimezone: string | null; provider: string };
+  payment: { amount: number; currency: string; status: PaymentStatus; reference: string };
   therapist: { name: string; title?: string; qualifications?: string; photo?: string; languages?: string[] } | null;
 };
 
@@ -65,6 +68,14 @@ export default function SessionJoinPage({ params }: { params: Promise<{ token: s
     window.location.assign(body.meetingUrl);
   }
 
+  async function reportPayment(transactionId: string) {
+    const response = await fetch(`/api/sessions/${token}/payment`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ transactionId }) });
+    const body = (await response.json().catch(() => ({}))) as { error?: string; reference?: string };
+    if (!response.ok) return body.error ?? "Could not send your transaction ID. Please try again.";
+    setData((current) => current && { ...current, payment: { ...current.payment, status: "checking", reference: body.reference ?? transactionId } });
+    return "";
+  }
+
   return <main className="consent-page session-page" id="main-content">
     <header><Link href="/" aria-label="MindEase home"><Image src="/brand/mindease-app-icon.svg" alt="" width={44} height={44} /><strong>MindEase</strong></Link><span>🔒 Private session</span></header>
     <section className="consent-card">
@@ -89,6 +100,8 @@ export default function SessionJoinPage({ params }: { params: Promise<{ token: s
           {data.session.clientTimezone && Intl.DateTimeFormat().resolvedOptions().timeZone !== data.session.clientTimezone
             ? <p className="session-zone-note">Booked for {formatInZone(data.session.scheduledAt, data.session.clientTimezone)}.</p> : null}
 
+          {/* Once the room is open, joining comes first. */}
+          {phase !== "open" ? <PayWithJazzCash {...data.payment} onReport={reportPayment} /> : null}
           {phase === "upcoming" || phase === "open" ? <>
             <div className={`session-join ${phase}`}>
               <div><strong>{phase === "open" ? "Room open" : `Starts in ${countdown(startsAt - now)}`}</strong><small>{phase === "open" ? "Join now. Your therapist will let you in." : `The join button activates 15 minutes before the start (${formatInZone(data.session.opensAt, undefined, false)}).`}</small></div>
@@ -104,6 +117,7 @@ export default function SessionJoinPage({ params }: { params: Promise<{ token: s
               <li>Do not record the session or share this link with anyone.</li>
             </ul></div>
           </> : null}
+          {phase === "open" ? <PayWithJazzCash {...data.payment} onReport={reportPayment} /> : null}
           <p className="consent-footnote">MindEase is not an emergency service. If you or someone else is in immediate danger, contact local emergency services now.</p>
         </>}
     </section>

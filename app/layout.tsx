@@ -90,7 +90,7 @@ export default async function RootLayout({
   return (
     <html lang="en">
       <body>
-        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData) }} />
+        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData).replaceAll("<", "\\u003c") }} />
         <a className="skip-link" href="#main-content">Skip to main content</a>
         {children}
         <HelpChat whatsappNumber={contactSettings.whatsappNumber} />

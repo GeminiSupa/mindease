@@ -1,5 +1,6 @@
 import { clientScope, inList } from "../../_utils/client-scope";
 import { getRows, json, requireClient, serviceFetch, value, writeAuditLog, type RecordLike } from "../../_utils/mindease";
+import { paymentStatus } from "../../_utils/payments";
 import { isValidTimezone, normalizePhone } from "../../../session-utils";
 
 export const runtime = "nodejs";
@@ -19,11 +20,10 @@ const CLIENT_STAGE: Record<string, string> = {
   closed: "Closed",
 };
 
-function paymentStatus(row: RecordLike) {
-  if (row.payment_recorded_at || value(row, ["payment_reference"])) return "paid";
-  if (["cancelled", "no_show"].includes(value(row, ["status"]))) return "not_due";
-  if ((Number(row.amount) || 0) <= 0) return "no_charge";
-  return value(row, ["status"]) === "payment_pending" || value(row, ["lifecycle_stage"]) === "payment_pending" ? "due" : "pending";
+/** A note the coordinator wrote for this client. Older rows hold placeholder text, which is skipped. */
+function instructions(row: RecordLike) {
+  const note = value(row, ["payment_instructions"]);
+  return note.startsWith("Payment integration is not configured") ? "" : note;
 }
 
 export async function GET(request: Request) {
@@ -81,7 +81,7 @@ export async function GET(request: Request) {
         mode: value(row, ["session_mode"], "online"), joinPath: live && token ? `/session/${token}` : "",
         timezone: value(row, ["client_timezone"]), cancelledReason: value(row, ["cancelled_reason"]),
         amount: Number(row.amount) || 0, currency: value(row, ["currency"], "PKR"), paymentStatus: paymentStatus(row),
-        paymentReference: value(row, ["payment_reference"]), paymentInstructions: paymentStatus(row) === "paid" ? "" : value(row, ["payment_instructions"]),
+        paymentReference: value(row, ["payment_reference"]), paymentInstructions: paymentStatus(row) === "due" ? instructions(row) : "",
       };
     }),
     care: scope.cases.map((row) => ({

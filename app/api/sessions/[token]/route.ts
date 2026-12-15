@@ -1,4 +1,5 @@
 import { getRows, json, serviceFetch, value } from "../../_utils/mindease";
+import { paymentStatus } from "../../_utils/payments";
 import { JOIN_CLOSES_MINUTES_AFTER, JOIN_OPENS_MINUTES_BEFORE } from "../../../session-utils";
 
 export const runtime = "nodejs";
@@ -7,7 +8,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 async function findSession(token: string) {
   if (!UUID.test(token)) return null;
-  const [session] = await getRows("appointments", `join_token=eq.${encodeURIComponent(token)}&session_mode=eq.online&select=id,referral_id,therapist_id,scheduled_at,duration_minutes,status,meeting_url,meeting_provider,client_timezone&limit=1`);
+  const [session] = await getRows("appointments", `join_token=eq.${encodeURIComponent(token)}&session_mode=eq.online&select=id,referral_id,therapist_id,scheduled_at,duration_minutes,status,meeting_url,meeting_provider,client_timezone,amount,currency,payment_reference,payment_recorded_at&limit=1`);
   return session ?? null;
 }
 
@@ -35,6 +36,7 @@ export async function GET(_request: Request, context: { params: Promise<{ token:
       clientTimezone: session.client_timezone ?? null,
       provider: session.meeting_provider === "jitsi" ? "MindEase private video room" : "Secure video call",
     },
+    payment: { amount: Number(session.amount) || 0, currency: value(session, ["currency"], "PKR"), status: paymentStatus(session), reference: value(session, ["payment_reference"]) },
     therapist: therapist ? { name: therapist.full_name, title: therapist.title, qualifications: therapist.qualifications, photo: therapist.profile_image_url, languages: therapist.languages } : null,
   });
 }

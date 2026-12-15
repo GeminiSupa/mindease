@@ -139,25 +139,26 @@ export async function serviceFetch(path: string, init: RequestInit = {}) {
   });
 }
 
-export async function requireAdmin(request: Request) {
-  const token = requestToken(request, "mindease-admin-access");
-  if (!token) return null;
-
-  const user = await getUser(token);
-  if (!user) return null;
-
+/** The one place that decides who is an admin. Used at sign-in and by every admin route. */
+export async function isAdminUser(user: SupabaseUser) {
   const email = user.email?.toLowerCase();
   const appRole = user.app_metadata?.role ?? user.app_metadata?.user_role;
 
-  if (appRole === "admin") return user;
-  if (ADMIN_USER_IDS.includes(user.id)) return user;
-  if (email && ADMIN_EMAILS.includes(email)) return user;
+  if (appRole === "admin") return true;
+  if (ADMIN_USER_IDS.includes(user.id)) return true;
+  if (email && ADMIN_EMAILS.includes(email)) return true;
 
   const adminUsers = await getRows(
     "admin_users",
     `user_id=eq.${encodeURIComponent(user.id)}&select=user_id&limit=1`,
   );
-  return adminUsers.length > 0 ? user : null;
+  return adminUsers.length > 0;
+}
+
+export async function requireAdmin(request: Request) {
+  const token = requestToken(request, "mindease-admin-access");
+  const user = token ? await getUser(token) : null;
+  return user && (await isAdminUser(user)) ? user : null;
 }
 
 /**
@@ -182,9 +183,8 @@ export async function getTherapistForUser(user: SupabaseUser) {
   const profileRole = accountProfile?.role;
   if (appRole !== "therapist" && profileRole !== "therapist") return null;
 
-  const profileName = value(accountProfile ?? {}, ["full_name"]);
-  const metadataName = value(user.user_metadata ?? {}, ["full_name", "name"]);
-  const fullName = profileName || metadataName;
+  // Never use user_metadata here: people can change their own.
+  const fullName = value(accountProfile ?? {}, ["full_name"]);
   if (!fullName) return null;
 
   const unlinkedTherapists = await getRows(
@@ -229,7 +229,6 @@ export async function requireTherapist(request: Request) {
 }
 
 export const CLIENT_ACCESS_COOKIE = "mindease-client-access";
-export const CLIENT_REFRESH_COOKIE = "mindease-client-refresh";
 
 export function isClientUser(user: SupabaseUser) {
   const role = user.app_metadata?.role ?? user.app_metadata?.user_role;

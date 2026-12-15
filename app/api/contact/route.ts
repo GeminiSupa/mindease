@@ -88,8 +88,6 @@ export async function POST(request: Request) {
         client_confirmation_token: crypto.randomUUID(),
         client_confirmation_status: "pending",
         payment_provider: "manual_placeholder",
-        payment_instructions:
-          "Payment integration is not configured. Admin will share approved manual payment instructions if a session is confirmed.",
         notification_status: "not_configured",
       }),
     });

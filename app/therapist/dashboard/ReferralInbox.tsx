@@ -6,8 +6,20 @@ type Row = Record<string, unknown>;
 const label = (value: unknown) => String(value ?? "").replaceAll("_", " ").replace(/^./, (letter) => letter.toUpperCase());
 const text = (value: unknown, fallback = "") => (value === null || value === undefined || value === "" ? fallback : String(value));
 
-function SessionCard({ session, now }: { session: Row; now: number }) {
+const endOf = (session: Row) => new Date(text(session.scheduled_at)).getTime() + (Number(session.duration_minutes) || 50) * 60000;
+const isOver = (session: Row, now: number) => ["completed", "no_show"].includes(text(session.status)) || endOf(session) <= now;
+
+type Links = { onOpenSessions: () => void; onWriteNote: (appointmentId: string) => void };
+
+function SessionCard({ session, now, onOpenSessions, onWriteNote }: { session: Row; now: number } & Links) {
   const startsAt = new Date(text(session.scheduled_at)).getTime();
+  if (isOver(session, now)) return <div className="session-box">
+    <div className="session-box-head"><span>Last session</span><strong>{formatInZone(text(session.scheduled_at))}</strong><small>{session.status === "no_show" ? "The client did not attend. Message the coordinator to book a new time." : "Write your session note, then update the treatment plan. MindEase books the next session."}</small></div>
+    <div className="share-row">
+      {session.status === "no_show" ? null : <button onClick={() => onWriteNote(text(session.id))} type="button">Write session note</button>}
+      <button className="secondary" onClick={onOpenSessions} type="button">{["completed", "no_show"].includes(text(session.status)) ? "See all sessions" : "Record attendance"}</button>
+    </div>
+  </div>;
   const minutesAway = Math.round((startsAt - now) / 60000);
   const soon = minutesAway <= JOIN_OPENS_MINUTES_BEFORE + 15;
   const clientZone = text(session.client_timezone);
@@ -24,7 +36,7 @@ function SessionCard({ session, now }: { session: Row; now: number }) {
   </div>;
 }
 
-export default function ReferralInbox({ token }: { token?: string }) {
+export default function ReferralInbox({ token, onOpenSessions, onWriteNote }: { token?: string } & Links) {
   const [data, setData] = useState<{ referrals: Row[]; messages: Row[]; leads: Row[]; sessions: Row[] }>({ referrals: [], messages: [], leads: [], sessions: [] }); const [error, setError] = useState(""); const [busy, setBusy] = useState(false); const [now, setNow] = useState(0);
   const headers = useMemo(() => ({ "content-type": "application/json", ...(token ? { authorization: `Bearer ${token}` } : {}) }), [token]);
   const load = useCallback(async () => { const response = await fetch("/api/therapist/referrals", { headers, cache: "no-store" }); const body = await response.json(); if (!response.ok) throw new Error(body.error); setData({ sessions: [], ...body }); setNow(Date.now()); }, [headers]);
@@ -32,7 +44,7 @@ export default function ReferralInbox({ token }: { token?: string }) {
   // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { void load().catch((reason) => setError(reason.message)); }, [load]);
   async function act(id: unknown, action: string, note = "") { setBusy(true); const response = await fetch("/api/therapist/referrals", { method: "PATCH", headers, body: JSON.stringify({ id, action, note, message: note }) }); const body = await response.json(); setBusy(false); if (!response.ok) return setError(body.error); await load(); }
-  const upcoming = data.sessions.filter((row) => new Date(text(row.scheduled_at)).getTime() > now - 2 * 3600000).length;
+  const upcoming = data.sessions.filter((row) => !isOver(row, now)).length;
 
   return <article className="admin-panel wide referral-workspace" id="referrals">
     <div className="admin-panel-head"><div><span>Private matching</span><h2>Referral inbox</h2></div><b>{data.referrals.filter((item) => item.status === "therapist_review").length} to review{upcoming ? ` · ${upcoming} session${upcoming > 1 ? "s" : ""}` : ""}</b></div>
@@ -40,12 +52,14 @@ export default function ReferralInbox({ token }: { token?: string }) {
     {error ? <p className="admin-error">{error}</p> : null}
     <section className="referral-card-list">{data.referrals.map((item) => {
       const lead = data.leads.find((row) => row.id === item.lead_id); const thread = data.messages.filter((row) => row.referral_id === item.id);
-      const session = data.sessions.find((row) => row.referral_id === item.id);
+      // Sessions arrive oldest first: show the next one, or the latest when none is planned.
+      const sessions = data.sessions.filter((row) => row.referral_id === item.id);
+      const session = sessions.find((row) => !isOver(row, now)) ?? sessions.at(-1);
       return <article className="referral-card" key={String(item.id)}>
         <div className="referral-card-top"><div><span>{label(item.status)}</span><h3>{text(item.client_display_name, "New client")}</h3><p>{text(item.presenting_concern)}</p></div><div className={`risk-chip risk-${text(item.risk_level)}`}>{label(item.risk_level)}</div></div>
         <p>{text(item.limited_summary)}</p>
         <dl><div><dt>Language</dt><dd>{text(item.preferred_language, "—")}</dd></div><div><dt>Format</dt><dd>{text(item.preferred_format, "—")}</dd></div><div><dt>Timing</dt><dd>{text(item.preferred_times, "Flexible")}</dd></div></dl>
-        {session ? <SessionCard now={now} session={session} /> : null}
+        {session ? <SessionCard now={now} onOpenSessions={onOpenSessions} onWriteNote={onWriteNote} session={session} /> : null}
         {lead ? <div className="consented-contact"><span>Client consent recorded</span><strong>{text(lead.name)}</strong><a href={lead.contact_method === "email" ? `mailto:${text(lead.contact_value)}` : `tel:${text(lead.contact_value)}`}>{text(lead.contact_value)}</a><small>{text(lead.city, "Location not provided")}{lead.timezone ? ` · ${text(lead.timezone)}` : ""}</small></div> : <p className="privacy-hold">🔒 Contact details held until client consent.</p>}
         <details><summary>Match reason and secure messages</summary><p>{text(item.match_reason, "Coordinator matched for stated needs and preferences.")}</p>{thread.map((message) => <blockquote key={String(message.id)}><b>{label(message.sender_role)}</b> {text(message.message)}</blockquote>)}</details>
         {item.status === "therapist_review"

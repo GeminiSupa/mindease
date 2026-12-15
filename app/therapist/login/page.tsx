@@ -4,16 +4,6 @@ import { useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 
-type AuthSession = {
-  access_token: string;
-  refresh_token?: string;
-  expires_at?: number;
-  user?: {
-    id?: string;
-    email?: string;
-  };
-};
-
 export default function TherapistLogin() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -40,16 +30,16 @@ export default function TherapistLogin() {
     setError("");
 
     try {
-      const response = await fetch("/api/admin/login", {
+      const response = await fetch("/api/therapist/login", {
         method: "POST",
         headers: {
           "content-type": "application/json",
         },
         body: JSON.stringify({ email, password }),
       });
-      const body = (await response.json()) as AuthSession & { error?: string };
+      const body = (await response.json()) as { error?: string };
 
-      if (!response.ok || !body.access_token) {
+      if (!response.ok) {
         throw new Error(body.error ?? "Login failed.");
       }
 

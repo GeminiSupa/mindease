@@ -1,4 +1,5 @@
 import { getRows, json, requireAdmin, serviceFetch, SUPABASE_SERVICE_ROLE_KEY, value, writeAuditLog } from "../../_utils/mindease";
+import { claimSlot, releaseSlot } from "../../_utils/slots";
 import { isValidTimezone } from "../../../session-utils";
 
 export const runtime = "nodejs";
@@ -12,14 +13,15 @@ async function logReferral(referralId: string, actorId: string, event: string, d
 export async function GET(request: Request) {
   const admin = await requireAdmin(request);
   if (!admin) return json({ error: "Unauthorized" }, 401);
-  const [referrals, therapists, leads, messages, sessions] = await Promise.all([
+  const [referrals, therapists, leads, messages, sessions, slots] = await Promise.all([
     getRows("client_referrals", "select=*&order=updated_at.desc&limit=300"),
     getRows("therapists", "select=id,full_name,title,specialization,languages,session_fee,currency,availability_status,approval_status,is_active,country_code&order=full_name.asc"),
     getRows("leads", "select=id,name,contact_method,contact_value,city,country_code,timezone,lead_status,created_at&order=created_at.desc&limit=500"),
     getRows("referral_messages", "select=*&order=created_at.asc&limit=1000"),
-    getRows("appointments", "referral_id=not.is.null&select=id,referral_id,scheduled_at,duration_minutes,status,lifecycle_stage,meeting_url,meeting_provider,join_token,client_timezone,cancelled_reason&order=scheduled_at.desc&limit=300"),
+    getRows("appointments", "referral_id=not.is.null&select=id,referral_id,scheduled_at,duration_minutes,status,lifecycle_stage,meeting_url,meeting_provider,join_token,client_timezone,cancelled_reason,amount,currency,payment_recorded_at,payment_reference&order=scheduled_at.desc&limit=300"),
+    getRows("availability_slots", `starts_at=gte.${encodeURIComponent(new Date().toISOString())}&is_booked=eq.false&slot_type=eq.available&approval_status=eq.approved&select=id,therapist_id,starts_at,ends_at&order=starts_at.asc&limit=1000`),
   ]);
-  return json({ referrals, therapists, leads, messages, sessions });
+  return json({ referrals, therapists, leads, messages, sessions, slots });
 }
 
 export async function POST(request: Request) {
@@ -123,7 +125,7 @@ async function scheduleSession(id: string, adminId: string, body: Record<string,
   const duration = [30, 45, 50, 60, 75, 90].includes(Number(body.durationMinutes)) ? Number(body.durationMinutes) : 50;
   const clientTimezone = isValidTimezone(String(body.clientTimezone ?? "")) ? String(body.clientTimezone) : "Asia/Karachi";
   const provider = body.provider === "custom" ? "custom" : "jitsi";
-  const [existing] = await getRows("appointments", `referral_id=eq.${encodeURIComponent(id)}&status=not.in.(cancelled,completed)&select=id,meeting_url,meeting_provider&order=created_at.desc&limit=1`);
+  const [existing] = await getRows("appointments", `referral_id=eq.${encodeURIComponent(id)}&status=not.in.(cancelled,completed,no_show)&select=id,meeting_url,meeting_provider,availability_slot_id,scheduled_at&order=created_at.desc&limit=1`);
 
   let meetingUrl = "";
   if (provider === "custom") {
@@ -149,12 +151,26 @@ async function scheduleSession(id: string, adminId: string, body: Record<string,
     amount: Number(therapist?.session_fee) || 0, currency: value(therapist ?? {}, ["currency"], "PKR"), cancelled_reason: null,
   };
 
+  // Booking one of the therapist's free slots takes it off the list. Keeping the same slot needs no new claim.
+  const slotId = typeof body.slotId === "string" ? body.slotId : "";
+  const sameTime = Boolean(existing) && new Date(value(existing, ["scheduled_at"])).getTime() === startsAt.getTime();
+  const keptSlot = !slotId && sameTime ? value(existing, ["availability_slot_id"]) : "";
+  const newSlot = slotId && slotId !== value(existing ?? {}, ["availability_slot_id"]) ? slotId : "";
+  if (newSlot) {
+    const slotError = await claimSlot(newSlot, value(referral, ["therapist_id"]), startsAt);
+    if (slotError) return json({ error: slotError }, 409);
+  }
+  const bookedSlot = slotId || keptSlot || null;
+  Object.assign(appointment, { availability_slot_id: bookedSlot });
+
   const response = existing
     ? await serviceFetch(`/rest/v1/appointments?id=eq.${encodeURIComponent(String(existing.id))}`, { method: "PATCH", headers: { prefer: "return=representation" }, body: JSON.stringify(appointment) })
     : await serviceFetch("/rest/v1/appointments", { method: "POST", headers: { prefer: "return=representation" }, body: JSON.stringify(appointment) });
   const result = await response.json();
+  if (!response.ok && newSlot) await releaseSlot(newSlot);
   if (!response.ok) return json({ error: result?.message ?? "Could not save the session. Has the referral_online_sessions migration been applied?" }, response.status);
   const session = Array.isArray(result) ? result[0] : result;
+  if (existing?.availability_slot_id && existing.availability_slot_id !== bookedSlot) await releaseSlot(existing.availability_slot_id, String(existing.id));
 
   await serviceFetch(`/rest/v1/client_referrals?id=eq.${encodeURIComponent(id)}`, { method: "PATCH", headers: { prefer: "return=minimal" }, body: JSON.stringify({ status: "booked", updated_at: new Date().toISOString() }) });
   if (referral.lead_id) {
@@ -168,11 +184,13 @@ async function scheduleSession(id: string, adminId: string, body: Record<string,
 async function cancelSession(id: string, adminId: string, body: Record<string, unknown>) {
   const reason = String(body.reason ?? "").trim().slice(0, 500);
   if (!reason) return json({ error: "Add a short reason for cancelling." }, 400);
-  const response = await serviceFetch(`/rest/v1/appointments?referral_id=eq.${encodeURIComponent(id)}&status=not.in.(cancelled,completed)`, {
+  const response = await serviceFetch(`/rest/v1/appointments?referral_id=eq.${encodeURIComponent(id)}&status=not.in.(cancelled,completed,no_show)`, {
     method: "PATCH", headers: { prefer: "return=representation" },
     body: JSON.stringify({ status: "cancelled", lifecycle_stage: "cancelled", cancelled_reason: reason }),
   });
   if (!response.ok) return json({ error: "Could not cancel the session." }, response.status);
+  const cancelled = await response.json();
+  if (Array.isArray(cancelled)) for (const row of cancelled) await releaseSlot(row.availability_slot_id, String(row.id));
   await serviceFetch(`/rest/v1/client_referrals?id=eq.${encodeURIComponent(id)}`, { method: "PATCH", headers: { prefer: "return=minimal" }, body: JSON.stringify({ status: "ready_to_book", updated_at: new Date().toISOString() }) });
   await logReferral(id, adminId, "session_cancelled", { reason });
   return json({ ok: true });

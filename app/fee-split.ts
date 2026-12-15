@@ -12,3 +12,11 @@ export function splitFee(fee: number) {
 export function feeLabel(amount: number, currency = "PKR") {
   return `${currency} ${amount.toLocaleString("en-GB", { maximumFractionDigits: 2, minimumFractionDigits: Number.isInteger(amount) ? 0 : 2 })}`;
 }
+
+/** Adds up amounts, keeping each currency separate: "PKR 3,500 + USD 40". */
+export function feeTotal(items: Array<{ amount: number; currency: string }>, currency = "PKR") {
+  const totals = new Map<string, number>();
+  for (const item of items) totals.set(item.currency, (totals.get(item.currency) ?? 0) + Math.round(item.amount * 100));
+  if (!totals.size) return feeLabel(0, currency);
+  return [...totals].map(([code, cents]) => feeLabel(cents / 100, code)).join(" + ");
+}

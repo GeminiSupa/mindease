@@ -8,6 +8,8 @@ import {
   type SupabaseUser,
   value,
 } from "../../_utils/mindease";
+import { paymentStatus } from "../../_utils/payments";
+import type { PaymentStatus } from "../../../payment-details";
 
 type AdminOverview = {
   user: {
@@ -39,6 +41,7 @@ type AdminOverview = {
     lifecycleStage: string;
     confirmationStatus: string;
     paymentReference: string;
+    paymentStatus: PaymentStatus;
     paymentInstructions: string;
     amount: string;
   }>;
@@ -190,13 +193,13 @@ export async function GET(request: Request) {
 
   const [appointmentsRows, therapistRows, paymentRows, messageRows, changeRows, blogRows, slotRows, auditRows, settingsResult, leadRows] =
     await Promise.all([
-      getRows("appointments", "select=*&order=scheduled_at.asc&limit=20"),
+      getRows("appointments", "select=*&order=scheduled_at.desc.nullsfirst&limit=200"),
       getRows("therapists", "select=*&order=created_at.desc&limit=50"),
       getRows("payments", "select=*&order=created_at.desc&limit=50"),
       getRows("contact_messages", "select=*&order=created_at.desc&limit=20"),
       getRows("therapist_profile_change_requests", "select=*&order=created_at.desc&limit=30"),
       getRows("blog_posts", "select=*&order=created_at.desc&limit=20"),
-      getRows("availability_slots", "select=*&order=starts_at.asc&limit=50"),
+      getRows("availability_slots", `ends_at=gte.${encodeURIComponent(new Date().toISOString())}&select=*&order=starts_at.asc&limit=200`),
       getRows("admin_audit_logs", "select=*&order=created_at.desc&limit=30"),
       getRowsResult("site_settings", "id=eq.clinic&select=*&limit=1"),
       getRows("leads", "select=*&order=created_at.desc&limit=500"),
@@ -214,6 +217,7 @@ export async function GET(request: Request) {
     lifecycleStage: value(row, ["lifecycle_stage"], "inquiry_received"),
     confirmationStatus: value(row, ["client_confirmation_status"], "pending"),
     paymentReference: value(row, ["payment_reference"], ""),
+    paymentStatus: paymentStatus(row),
     paymentInstructions: value(row, ["payment_instructions"], ""),
     amount: money(row.amount ?? row.fee ?? row.price),
   }));

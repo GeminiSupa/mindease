@@ -1,15 +1,18 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { feeLabel } from "../fee-split";
+import { JAZZCASH } from "../payment-details";
 import { formatInZone, guessFromPhone, SESSION_TIMEZONES, timezoneForCountry, utcToZonedInput, whatsappLink, zonedTimeToUtc } from "../session-utils";
 
 type Props = { token?: string; initialLeadId?: string };
 type Row = Record<string, unknown>;
-type ConsoleData = { referrals: Row[]; therapists: Row[]; leads: Row[]; messages: Row[]; sessions: Row[] };
+type ConsoleData = { referrals: Row[]; therapists: Row[]; leads: Row[]; messages: Row[]; sessions: Row[]; slots: Row[] };
 type CallFn = (method: "POST" | "PATCH", payload: Row, success: string) => Promise<boolean>;
 
 const label = (value: unknown) => String(value ?? "").replaceAll("_", " ").replace(/^./, (letter) => letter.toUpperCase());
 const text = (value: unknown, fallback = "") => (value === null || value === undefined || value === "" ? fallback : String(value));
+const LENGTHS = [30, 45, 50, 60, 75, 90];
 const emptyClient = { name: "", contactMethod: "whatsapp", contactValue: "", city: "", timezone: "", notes: "" };
 
 function copy(value: string, onDone: (message: string) => void) {
@@ -17,7 +20,7 @@ function copy(value: string, onDone: (message: string) => void) {
 }
 
 export default function ReferralConsole({ token, initialLeadId = "" }: Props) {
-  const [data, setData] = useState<ConsoleData>({ referrals: [], therapists: [], leads: [], messages: [], sessions: [] });
+  const [data, setData] = useState<ConsoleData>({ referrals: [], therapists: [], leads: [], messages: [], sessions: [], slots: [] });
   const [form, setForm] = useState({ leadId: initialLeadId, therapistId: "", presentingConcern: "", limitedSummary: "", urgency: "routine", riskLevel: "not_assessed", preferredLanguage: "Urdu / English", preferredFormat: "Online", preferredTimes: "", budgetRange: "", matchReason: "", coordinatorNote: "" });
   const [client, setClient] = useState(emptyClient);
   const [clientOpen, setClientOpen] = useState(false);
@@ -27,7 +30,7 @@ export default function ReferralConsole({ token, initialLeadId = "" }: Props) {
   const load = useCallback(async () => {
     const response = await fetch("/api/admin/referrals", { headers, cache: "no-store" }); const body = await response.json();
     if (!response.ok) throw new Error(body.error);
-    setData({ sessions: [], ...body });
+    setData({ sessions: [], slots: [], ...body });
   }, [headers]);
   // Initial server synchronization is intentionally performed after hydration.
   // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -115,7 +118,8 @@ export default function ReferralConsole({ token, initialLeadId = "" }: Props) {
 
     <section className="referral-card-list" aria-label="Referral pipeline">{data.referrals.map((item) => {
       const therapist = data.therapists.find((row) => row.id === item.therapist_id); const lead = data.leads.find((row) => row.id === item.lead_id); const thread = data.messages.filter((row) => row.referral_id === item.id);
-      const session = data.sessions.find((row) => row.referral_id === item.id && !["cancelled", "completed"].includes(String(row.status)));
+      const session = data.sessions.find((row) => row.referral_id === item.id && !["cancelled", "completed", "no_show"].includes(String(row.status)));
+      const lastSession = data.sessions.find((row) => row.referral_id === item.id);
       const clientName = text(item.client_display_name, text(lead?.name, "Client"));
       const consentUrl = `${origin}/referral/consent/${text(item.client_consent_token)}`;
       const phone = lead && lead.contact_method !== "email" ? text(lead.contact_value) : "";
@@ -123,7 +127,7 @@ export default function ReferralConsole({ token, initialLeadId = "" }: Props) {
       return <article className="referral-card" key={String(item.id)}><div className="referral-card-top"><div><span>{label(item.status)}</span><h3>{clientName}</h3><p>{text(item.presenting_concern)}</p></div><div className={`risk-chip risk-${text(item.risk_level)}`}>{label(item.risk_level)}</div></div>
         <dl><div><dt>Therapist</dt><dd>{text(therapist?.full_name, "Not assigned")}</dd></div><div><dt>Urgency</dt><dd>{label(item.urgency)}</dd></div><div><dt>Language / format</dt><dd>{text(item.preferred_language, "—")} · {text(item.preferred_format, "—")}</dd></div></dl>
         {lead ? <p className="admin-contact-line">Client contact (coordinator only): <strong>{text(lead.contact_value)}</strong>{lead.timezone ? ` · ${text(lead.timezone)}` : ""}</p> : null}
-        <NextStep status={String(item.status)} hasSession={Boolean(session)} therapistName={text(therapist?.full_name, "The therapist")} />
+        <NextStep status={String(item.status)} hasSession={Boolean(session)} lastStatus={text(lastSession?.status)} therapistName={text(therapist?.full_name, "The therapist")} />
         <details><summary>Referral details and secure thread</summary><p>{text(item.limited_summary)}</p><p><strong>Match:</strong> {text(item.match_reason, "—")}</p>{item.therapist_response_note ? <p><strong>Therapist note:</strong> {text(item.therapist_response_note)}</p> : null}{thread.map((message) => <blockquote key={String(message.id)}><b>{label(message.sender_role)}</b> {text(message.message)}</blockquote>)}</details>
         {item.status === "awaiting_client_consent" ? <div className="consent-link"><span>Client consent link</span><code>{consentUrl}</code><div className="share-row">
           <button onClick={() => copy(consentUrl, setNotice)} type="button">Copy link</button>
@@ -131,7 +135,7 @@ export default function ReferralConsole({ token, initialLeadId = "" }: Props) {
           {lead?.contact_method === "email" ? <a className="whatsapp-share email" href={`mailto:${text(lead.contact_value)}?subject=${encodeURIComponent("Your MindEase therapist match")}&body=${encodeURIComponent(consentMessage)}`}>Send by email</a> : null}
           <button className="secondary" onClick={() => copy(consentMessage, setNotice)} type="button">Copy message</button>
         </div></div> : null}
-        {["client_consented", "ready_to_book", "booked"].includes(String(item.status)) ? <SessionPanel busy={busy} call={call} clientName={clientName} lead={lead} origin={origin} referralId={String(item.id)} session={session} setNotice={setNotice} therapist={therapist} /> : null}
+        {["client_consented", "ready_to_book", "booked"].includes(String(item.status)) ? <SessionPanel busy={busy} call={call} clientName={clientName} lead={lead} origin={origin} referralId={String(item.id)} session={session} setNotice={setNotice} slots={data.slots.filter((row) => row.therapist_id === item.therapist_id)} therapist={therapist} /> : null}
         <div className="referral-actions"><button disabled={busy} onClick={() => { const message = prompt("Secure message to therapist"); if (message) void call("PATCH", { id: item.id, action: "message", message }, "Message sent."); }} type="button">Message therapist</button>
           {!["booked", "closed"].includes(String(item.status)) ? <ReassignButton busy={busy} call={call} currentId={text(item.therapist_id)} referralId={String(item.id)} therapists={approvedTherapists} /> : null}
           {item.status !== "closed" ? <button className="secondary" disabled={busy} onClick={() => { if (confirm(`Close the referral for ${clientName}? Any scheduled session stays in Appointments.`)) void call("PATCH", { id: item.id, status: "closed" }, "Referral closed."); }} type="button">Close</button> : null}
@@ -141,14 +145,14 @@ export default function ReferralConsole({ token, initialLeadId = "" }: Props) {
   </article>;
 }
 
-function NextStep({ status, hasSession, therapistName }: { status: string; hasSession: boolean; therapistName: string }) {
+function NextStep({ status, hasSession, lastStatus, therapistName }: { status: string; hasSession: boolean; lastStatus: string; therapistName: string }) {
   const steps: Record<string, string> = {
     therapist_review: `Waiting for ${therapistName} to accept in their Referral inbox.`,
     therapist_accepted: "Therapist accepted. Send the consent link to the client.",
     awaiting_client_consent: "Send the consent link below to the client on WhatsApp or email.",
     client_consented: "Client approved. Schedule the online session below.",
     ready_to_book: "Ready to book. Schedule the online session below.",
-    booked: hasSession ? "Session booked. Share the join link with the client. The therapist sees it in their inbox." : "Booked. Add the session time below.",
+    booked: hasSession ? "Session booked. Share the join link with the client. The therapist sees it in their inbox." : lastStatus === "completed" ? "Session completed. Book the next session below." : lastStatus === "no_show" ? "The client did not attend. Contact them, then book a new time below." : "Add the session time below.",
     therapist_declined: "Therapist declined. Reassign to another therapist.",
     client_declined: "Client declined this match. Offer another therapist.",
   };
@@ -166,7 +170,7 @@ function ReassignButton({ busy, call, currentId, referralId, therapists }: { bus
   </div>;
 }
 
-function SessionPanel({ busy, call, clientName, lead, origin, referralId, session, setNotice, therapist }: { busy: boolean; call: CallFn; clientName: string; lead?: Row; origin: string; referralId: string; session?: Row; setNotice: (message: string) => void; therapist?: Row }) {
+function SessionPanel({ busy, call, clientName, lead, origin, referralId, session, setNotice, slots, therapist }: { busy: boolean; call: CallFn; clientName: string; lead?: Row; origin: string; referralId: string; session?: Row; setNotice: (message: string) => void; slots: Row[]; therapist?: Row }) {
   const defaultZone = text(session?.client_timezone, text(lead?.timezone, "Asia/Karachi"));
   const therapistZone = timezoneForCountry(therapist?.country_code);
   const [editing, setEditing] = useState(!session);
@@ -175,12 +179,29 @@ function SessionPanel({ busy, call, clientName, lead, origin, referralId, sessio
   const [duration, setDuration] = useState(text(session?.duration_minutes, "50"));
   const [provider, setProvider] = useState(text(session?.meeting_provider, "jitsi"));
   const [meetingUrl, setMeetingUrl] = useState(session?.meeting_provider === "custom" ? text(session.meeting_url) : "");
+  const [slotId, setSlotId] = useState("");
+  const slot = slots.find((row) => row.id === slotId);
+
+  function pickSlot(id: string) {
+    setSlotId(id);
+    const chosen = slots.find((row) => row.id === id);
+    if (!chosen) return;
+    const length = (new Date(text(chosen.ends_at)).getTime() - new Date(text(chosen.starts_at)).getTime()) / 60000;
+    setWhen(utcToZonedInput(text(chosen.starts_at), zone));
+    if (LENGTHS.includes(length)) setDuration(String(length));
+  }
+
+  function changeZone(next: string) {
+    setZone(next);
+    // A chosen slot is a fixed moment, so only the way it is written changes.
+    if (slot) setWhen(utcToZonedInput(text(slot.starts_at), next));
+  }
   const preview = when ? zonedTimeToUtc(when, zone) : null;
 
   async function save() {
     if (!preview) return;
-    const ok = await call("PATCH", { id: referralId, action: "schedule_session", scheduledAt: preview.toISOString(), clientTimezone: zone, durationMinutes: Number(duration), provider, meetingUrl }, session ? "Session rescheduled. Send the client the updated time; the join link stays the same." : "Session scheduled. Share the join link with the client.");
-    if (ok) setEditing(false);
+    const ok = await call("PATCH", { id: referralId, action: "schedule_session", scheduledAt: preview.toISOString(), clientTimezone: zone, durationMinutes: Number(duration), provider, meetingUrl, slotId }, session ? "Session rescheduled. Send the client the updated time; the join link stays the same." : "Session scheduled. Share the join link with the client.");
+    if (ok) { setEditing(false); setSlotId(""); }
   }
 
   if (session && !editing) {
@@ -188,10 +209,15 @@ function SessionPanel({ busy, call, clientName, lead, origin, referralId, sessio
     const clientTime = formatInZone(text(session.scheduled_at), text(session.client_timezone, defaultZone));
     const therapistTime = formatInZone(text(session.scheduled_at), therapistZone);
     const phone = lead && lead.contact_method !== "email" ? text(lead.contact_value) : "";
-    const invite = `Hello ${clientName}, your online session with ${text(therapist?.full_name, "your MindEase therapist")} is confirmed.\n\n🗓 ${clientTime}\n⏱ ${text(session.duration_minutes, "50")} minutes\n\nJoin from your private link (the room opens 15 minutes before the start):\n${joinUrl}\n\nPlease join from a quiet, private place with headphones. Do not share this link.\n\nMindEase Care Coordination`;
+    const fee = Number(session.amount) || 0;
+    const currency = text(session.currency, "PKR");
+    const payment = fee <= 0 ? "No fee" : session.payment_recorded_at ? `${feeLabel(fee, currency)}, paid` : session.payment_reference ? `${feeLabel(fee, currency)}, payment to check in Appointments` : `${feeLabel(fee, currency)}, not paid yet`;
+    const payText = fee > 0 && !session.payment_recorded_at && !session.payment_reference
+      ? `\n\n💳 Session fee: ${feeLabel(fee, currency)}${currency === "PKR" ? "" : " (we will tell you the amount in rupees)"}\nPay by JazzCash to ${JAZZCASH.internationalNumber}, ${JAZZCASH.accountName}. Then enter the transaction ID on your private link.` : "";
+    const invite = `Hello ${clientName}, your online session with ${text(therapist?.full_name, "your MindEase therapist")} is confirmed.\n\n🗓 ${clientTime}\n⏱ ${text(session.duration_minutes, "50")} minutes\n\nJoin from your private link (the room opens 15 minutes before the start):\n${joinUrl}${payText}\n\nPlease join from a quiet, private place with headphones. Do not share this link.\n\nMindEase Care Coordination`;
     const therapistNote = `Session confirmed: ${clientName}\n${therapistTime} (client time: ${clientTime})\nOpen the video room from your MindEase dashboard → Referral inbox → Start video session.`;
     return <div className="session-box booked">
-      <div className="session-box-head"><span>Online session booked</span><strong>{clientTime}</strong><small>{text(therapist?.full_name, "Therapist")}: {therapistTime} · {text(session.duration_minutes)} min · {session.meeting_provider === "jitsi" ? "MindEase private room" : "External video link"}</small></div>
+      <div className="session-box-head"><span>Online session booked</span><strong>{clientTime}</strong><small>{text(therapist?.full_name, "Therapist")}: {therapistTime} · {text(session.duration_minutes)} min · {session.meeting_provider === "jitsi" ? "MindEase private room" : "External video link"}</small><small>Fee: {payment}</small></div>
       <code>{joinUrl}</code>
       <div className="share-row">
         {phone ? <a className="whatsapp-share" href={whatsappLink(phone, invite)} rel="noopener noreferrer" target="_blank">Send invite on WhatsApp</a> : null}
@@ -210,9 +236,10 @@ function SessionPanel({ busy, call, clientName, lead, origin, referralId, sessio
   return <div className="session-box">
     <div className="session-box-head"><span>{session ? "Reschedule online session" : "Schedule online session"}</span><small>Enter the time as agreed with the client, in the client&apos;s timezone.</small></div>
     <div className="session-grid">
-      <label>Client timezone<select value={zone} onChange={(event) => setZone(event.target.value)}>{SESSION_TIMEZONES.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}</select></label>
-      <label>Date &amp; time (client&apos;s time)<input type="datetime-local" value={when} onChange={(event) => setWhen(event.target.value)} /></label>
-      <label>Duration<select value={duration} onChange={(event) => setDuration(event.target.value)}>{[30, 45, 50, 60, 75, 90].map((minutes) => <option key={minutes} value={minutes}>{minutes} minutes</option>)}</select></label>
+      <label className="wide-field">Therapist&apos;s free times<select disabled={!slots.length} onChange={(event) => pickSlot(event.target.value)} value={slot ? slotId : ""}><option value="">{slots.length ? "Choose a free time, or enter one below" : "No approved free times. Enter a time below"}</option>{slots.map((row) => <option key={String(row.id)} value={String(row.id)}>{formatInZone(text(row.starts_at), zone)}{zone === therapistZone ? "" : ` (therapist: ${formatInZone(text(row.starts_at), therapistZone)})`}</option>)}</select></label>
+      <label>Client timezone<select value={zone} onChange={(event) => changeZone(event.target.value)}>{SESSION_TIMEZONES.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}</select></label>
+      <label>Date &amp; time (client&apos;s time)<input type="datetime-local" value={when} onChange={(event) => { setWhen(event.target.value); setSlotId(""); }} /></label>
+      <label>Duration<select value={duration} onChange={(event) => setDuration(event.target.value)}>{LENGTHS.map((minutes) => <option key={minutes} value={minutes}>{minutes} minutes</option>)}</select></label>
       <label>Video room<select value={provider} onChange={(event) => setProvider(event.target.value)}><option value="jitsi">Create private MindEase room (free)</option><option value="custom">Use our Google Meet / Zoom link</option></select></label>
       {provider === "custom" ? <label className="wide-field">Meeting link<input type="url" value={meetingUrl} onChange={(event) => setMeetingUrl(event.target.value)} placeholder="https://meet.google.com/abc-defg-hij" /></label> : null}
     </div>

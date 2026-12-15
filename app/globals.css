@@ -6195,7 +6195,9 @@ html.motion-ready [data-animate].is-visible {
 }
 
 /* ── Client records, account access and client portal ── */
-.admin-shell[data-active-section="clients"] #clients { display: block; }
+.admin-shell[data-active-section="clients"] #clients,
+.admin-shell[data-active-section="treatment-plans"] #treatment-plans,
+.admin-shell[data-active-section="earnings"] #earnings { display: block; }
 .client-shell[data-active-section="overview"] #overview,
 .client-shell[data-active-section="sessions"] #sessions,
 .client-shell[data-active-section="progress"] #progress,

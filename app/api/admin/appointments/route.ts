@@ -7,6 +7,7 @@ import {
   value,
   writeAuditLog,
 } from "../../_utils/mindease";
+import { releaseSlot } from "../../_utils/slots";
 
 const actionMap = {
   mark_payment_pending: {
@@ -78,12 +79,17 @@ export async function PATCH(request: Request) {
   const appointment = appointments[0];
   if (!appointment) return json({ error: "Appointment not found." }, 404);
 
+  if (action === "record_payment" && appointment.payment_recorded_at) return json({ error: "Payment is already recorded for this session." }, 409);
+
   const paymentReference =
     typeof body.paymentReference === "string" ? body.paymentReference.trim().slice(0, 160) : "";
   const adminNotes = typeof body.adminNotes === "string" ? body.adminNotes.trim().slice(0, 1000) : "";
   const mapped = actionMap[action as keyof typeof actionMap];
+  // Recording a payment after the session must not turn it back into an upcoming one.
+  const held = ["completed", "no_show"].includes(value(appointment, ["status"])) && ["record_payment", "mark_payment_pending"].includes(action);
   const update = {
     ...mapped,
+    ...(held ? { status: appointment.status } : {}),
     notification_status: "queued",
     payment_reference: paymentReference || value(appointment, ["payment_reference"], ""),
     payment_recorded_at: action === "record_payment" ? new Date().toISOString() : appointment.payment_recorded_at ?? null,
@@ -103,14 +109,16 @@ export async function PATCH(request: Request) {
 
   const updatedAppointment = Array.isArray(result) ? result[0] : result;
 
+  if (action === "cancel") await releaseSlot(appointment.availability_slot_id, id);
+
   if (action === "record_payment") {
     await serviceFetch("/rest/v1/payments", {
       method: "POST",
       headers: { prefer: "return=minimal" },
       body: JSON.stringify({
         appointment_id: id,
-        provider: "manual_placeholder",
-        provider_payment_id: paymentReference || null,
+        provider: value(appointment, ["payment_provider"]) === "jazzcash" ? "jazzcash" : "manual",
+        provider_payment_id: value(updatedAppointment, ["payment_reference"]) || null,
         amount: Number(appointment.amount) || 0,
         currency: value(appointment, ["currency"], "PKR"),
         status: "paid",

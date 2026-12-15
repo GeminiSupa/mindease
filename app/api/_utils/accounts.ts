@@ -1,6 +1,7 @@
 // Sign-in account helpers shared by the admin, therapist and client routes.
 // Admin helpers use the service role key and must only run after an admin check.
 import { serviceHeaders, SUPABASE_ANON_KEY, SUPABASE_URL } from "./mindease";
+import { revokeToken } from "./session";
 
 export type AuthAccount = {
   id: string;
@@ -132,6 +133,8 @@ export async function updateOwnAccount(token: string, attributes: { email?: stri
   });
   const result = await response.json().catch(() => ({}));
   if (!response.ok) return { error: authError(result, "Could not update your account.") };
+  // A new password signs out every other device.
+  if (attributes.password) await revokeToken(token, "others");
   return { account: result as AuthAccount };
 }
 

@@ -670,3 +670,53 @@ html:has(.dash) { scrollbar-gutter: stable; }
 @media (prefers-reduced-motion: reduce) {
   .dash .dash-sheet[open] { animation: none; }
 }
+
+/* ── Slots, calendar, plans and payments ── */
+.dash .slot-zone { align-items: end; border-top: 1px solid var(--line); display: grid; gap: 8px 20px; grid-template-columns: minmax(0, 320px) minmax(0, 1fr); margin: 0 0 22px; padding-top: 20px; }
+.dash .slot-zone p { color: var(--muted); font-size: var(--sub); line-height: 1.5; }
+.dash .slot-preview { background: var(--accent-tint); border-radius: var(--r-row); color: var(--ink); font-size: var(--sub); line-height: 1.5; margin: 0; padding: 12px 14px; }
+.dash .slot-preview span { color: var(--ink-2); display: block; }
+.dash .calendar-link { background: var(--fill); border-radius: var(--r-row); margin-top: 20px; padding: 18px; }
+.dash .calendar-link h3 { font-size: var(--headline); margin: 0 0 2px; }
+.dash .calendar-link :is(p, small) { color: var(--muted); display: block; font-size: var(--sub); line-height: 1.5; max-width: var(--measure); }
+.dash .calendar-link small { font-size: var(--foot); margin-top: 10px; }
+.dash .whatsapp-share.plain, .dash .whatsapp-share.plain:hover { background: var(--accent-tint); color: var(--accent-deep); }
+.dash .clinical-note-text { line-height: 1.55; margin: 10px 0 0; max-width: var(--measure); overflow-wrap: anywhere; white-space: pre-wrap; }
+.dash .clinical-note-text b { display: block; font-size: var(--foot); }
+.dash .plan-view h3 { font-size: var(--title); line-height: 1.25; margin: 0; }
+.dash .plan-view h4 { font-size: var(--headline); margin: 20px 0 4px; }
+.dash .plan-view .account-facts { margin-top: 24px; }
+.dash .plan-text { font-size: var(--body); line-height: 1.6; max-width: var(--measure); overflow-wrap: anywhere; white-space: pre-wrap; }
+.dash .earnings-month { display: grid; margin-bottom: 14px; max-width: 280px; }
+.dash .payment-check { background: var(--warn-tint); border-radius: var(--r-row); color: var(--warn); font-size: var(--sub); line-height: 1.5; margin: 0 18px 14px; overflow-wrap: anywhere; padding: 12px 14px; }
+.dash .admin-panel-head > button { background: var(--accent); border: 0; border-radius: 999px; box-shadow: none; color: #fff; font-size: var(--sub); font-weight: 600; min-height: 44px; padding: 9px 18px; }
+/* The record is a long page, so its messages stay in view while the therapist scrolls. */
+.dash #clinical-records :is(.admin-notice, .admin-error) { position: sticky; top: 88px; z-index: 5; }
+.dash #clinical-note { scroll-margin-top: 88px; }
+.dash .client-pay.client-pay-checking { background: var(--accent-tint); color: var(--accent-deep); }
+.dash .pay-item { margin-bottom: 24px; }
+
+/* The pay card is also used on the private session page, outside .dash. */
+.pay-card { background: #f3f6f6; border-radius: 14px; color: #14211f; display: grid; gap: 12px; margin: 16px 0; padding: 18px; }
+.pay-card.paid { background: #e1f4ea; }
+.pay-card h3 { font-size: 1.0625rem; line-height: 1.35; margin: 0; }
+.pay-card :is(p, li) { color: #33423f; font-size: .9375rem; line-height: 1.5; margin: 0; overflow-wrap: anywhere; }
+.pay-card ol { display: grid; gap: 6px; list-style: decimal; margin: 0; max-width: 62ch; padding-left: 20px; }
+.pay-card dl { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); margin: 0; }
+.pay-card dl div { background: #fff; border-radius: 12px; padding: 12px 14px; }
+.pay-card dt { color: #53625f; font-size: .8125rem; font-weight: 500; letter-spacing: 0; text-transform: none; }
+.pay-card dd { color: #14211f; font-size: 1.0625rem; font-variant-numeric: tabular-nums; font-weight: 600; margin: 2px 0 0; }
+.pay-card form { display: grid; gap: 12px; max-width: 420px; }
+.pay-card label { color: #33423f; display: grid; font-size: .9375rem; font-weight: 500; gap: 6px; }
+.pay-card input { background: #fff; border: 1px solid #8fa19e; border-radius: 12px; color: #14211f; font: inherit; font-size: 1rem; min-height: 46px; min-width: 0; padding: 10px 13px; width: 100%; }
+.pay-card button { background: #0a716a; border: 0; border-radius: 999px; color: #fff; cursor: pointer; font: inherit; font-size: .9375rem; font-weight: 600; justify-self: start; min-height: 44px; padding: 9px 20px; }
+.pay-card button:hover { background: #075b55; }
+.pay-card button.pay-secondary { background: #e0f0ee; color: #075b55; }
+.pay-card button:focus-visible, .pay-card input:focus-visible { outline: 3px solid #0a716a; outline-offset: 2px; }
+.pay-card button:disabled { cursor: not-allowed; opacity: .5; }
+.pay-card small { color: #53625f; font-size: .8125rem; line-height: 1.5; max-width: 62ch; }
+@media (max-width: 900px) {
+  .dash #clinical-records :is(.admin-notice, .admin-error) { top: 12px; }
+  .dash #clinical-note { scroll-margin-top: 12px; }
+  .dash .slot-zone { grid-template-columns: minmax(0, 1fr); }
+}

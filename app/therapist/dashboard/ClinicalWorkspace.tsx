@@ -2,12 +2,12 @@
 
 import { useEffect, useState } from "react";
 import { whenLabel } from "../../dashboard-format";
+import type { Appointment } from "./SessionsPanel";
 
 const sentence = (value: string) => value.replaceAll("_", " ").replace(/^./, (letter) => letter.toUpperCase());
 
-type Appointment = { id: string; client: string; time: string; concern: string };
 type CaseSummary = {
-  id: string; appointment_id: string; client_id?: string | null; client_name: string; status: string; risk_level: string; goals?: string; formulation?: string; treatment_plan?: string; risk_plan?: string;
+  id: string; appointment_id: string; session_ids?: string[]; client_id?: string | null; client_name: string; status: string; risk_level: string; goals?: string; formulation?: string; treatment_plan?: string; risk_plan?: string;
   share_goals_with_client?: boolean; preferred_name?: string | null; pronouns?: string | null; client_email?: string | null; client_phone?: string | null; date_of_birth?: string | null;
   emergency_contact_name?: string | null; emergency_contact_relationship?: string | null; emergency_contact_phone?: string | null;
 };
@@ -20,10 +20,16 @@ const clientFields: Array<[keyof typeof emptyClient, string, string]> = [
   ["clientEmail", "Email", "email"], ["clientPhone", "Phone / WhatsApp", "tel"], ["emergencyContactName", "Emergency contact", "text"],
   ["emergencyContactRelationship", "Relationship", "text"], ["emergencyContactPhone", "Emergency contact phone", "tel"],
 ];
+/** Every session with the same client belongs to one case. */
+const sessionsOf = (item: CaseSummary) => item.session_ids ?? [item.appointment_id];
 const documentCategories = ["intake", "assessment", "referral", "medical", "consent", "homework", "other"];
 const emptyNote = { noteType: "progress", format: "DAP", subjective: "", objective: "", assessment: "", plan: "", interventions: "", clientResponse: "", riskLevel: "low" };
 
-export default function ClinicalWorkspace({ appointments }: { appointments: Appointment[] }) {
+const noteFields: Array<[string, string]> = [["subjective", "Subjective"], ["objective", "Objective"], ["assessment", "Assessment"], ["plan", "Plan"], ["interventions", "Interventions"], ["client_response", "Client response"]];
+
+type Props = { appointments: Appointment[]; onNoteSigned: () => void; /** A session the therapist chose to write a note for. */ target: { appointmentId: string } | null };
+
+export default function ClinicalWorkspace({ appointments, onNoteSigned, target }: Props) {
   const [cases, setCases] = useState<CaseSummary[]>([]);
   const [caseId, setCaseId] = useState("");
   const [detail, setDetail] = useState<CaseDetail | null>(null);
@@ -36,6 +42,8 @@ export default function ClinicalWorkspace({ appointments }: { appointments: Appo
   const [plan, setPlan] = useState({ goals: "", formulation: "", treatmentPlan: "", riskLevel: "not_assessed", riskPlan: "", shareGoalsWithClient: false });
   const [client, setClient] = useState(emptyClient);
   const [uploadCategory, setUploadCategory] = useState("other");
+  const [newCaseFor, setNewCaseFor] = useState("");
+  const [noteSession, setNoteSession] = useState("");
 
   async function request(body: Record<string, unknown>) {
     const response = await fetch("/api/therapist/clinical", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
@@ -45,8 +53,9 @@ export default function ClinicalWorkspace({ appointments }: { appointments: Appo
   }
   async function loadCases() {
     const response = await fetch("/api/therapist/clinical", { cache: "no-store" });
-    if (!response.ok) return;
-    const body = await response.json(); setCases(body.cases ?? []);
+    if (!response.ok) { setError("Your client cases could not be loaded. Refresh the page to try again."); return []; }
+    const body = await response.json(); const list: CaseSummary[] = body.cases ?? [];
+    setCases(list); return list;
   }
   async function loadCase(id: string) {
     setCaseId(id); if (!id) return setDetail(null);
@@ -54,22 +63,42 @@ export default function ClinicalWorkspace({ appointments }: { appointments: Appo
     const body = await response.json();
     if (!response.ok) return setError(body.error ?? "Could not load case.");
     setDetail(body);
+    // After a save the forms already match the record, and other forms may hold unsaved text.
+    if (id === caseId) return;
+    setNote(emptyNote); setNoteSession("");
     const record = body.clinicalCase as CaseSummary;
     setPlan({ goals: record.goals ?? "", formulation: record.formulation ?? "", treatmentPlan: record.treatment_plan ?? "", riskLevel: record.risk_level ?? "not_assessed", riskPlan: record.risk_plan ?? "", shareGoalsWithClient: record.share_goals_with_client === true });
     setClient({ clientName: record.client_name ?? "", preferredName: record.preferred_name ?? "", pronouns: record.pronouns ?? "", clientEmail: record.client_email ?? "", clientPhone: record.client_phone ?? "", dateOfBirth: record.date_of_birth ?? "", emergencyContactName: record.emergency_contact_name ?? "", emergencyContactRelationship: record.emergency_contact_relationship ?? "", emergencyContactPhone: record.emergency_contact_phone ?? "", status: record.status ?? "active" });
-    if (body.intake) setIntake((current) => Object.fromEntries(Object.keys(current).map((key) => [key, body.intake[key.replace(/[A-Z]/g, (letter: string) => `_${letter.toLowerCase()}`)] ?? ""])) as typeof emptyIntake);
+    setIntake(Object.fromEntries(Object.keys(emptyIntake).map((key) => [key, body.intake?.[key.replace(/[A-Z]/g, (letter: string) => `_${letter.toLowerCase()}`)] ?? ""])) as typeof emptyIntake);
   }
   useEffect(() => { queueMicrotask(() => void loadCases()); }, []);
 
-  async function createCase(appointmentId: string) {
+  async function openSession(appointmentId: string) {
+    setError(""); setNotice("");
+    const match = (await loadCases()).find((item) => sessionsOf(item).includes(appointmentId));
+    if (!match) {
+      setCaseId(""); setDetail(null); setNewCaseFor(appointmentId);
+      setNotice("This client has no case yet. Confirm their consent below, then open the case to write your note.");
+      return;
+    }
+    if (match.id !== caseId) await loadCase(match.id);
+    setNoteSession(appointmentId);
+    requestAnimationFrame(() => document.getElementById("clinical-note")?.scrollIntoView({ block: "start" }));
+  }
+  // Runs once for each session the therapist picks elsewhere in the dashboard.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { if (target) queueMicrotask(() => void openSession(target.appointmentId)); }, [target]);
+
+  async function createCase() {
+    const appointmentId = newCaseFor;
     if (!appointmentId) return;
     setBusy(true); setError("");
-    try { const result = await request({ action: "create_case", appointmentId, consent: consentConfirmed }); await loadCases(); await loadCase(result.clinicalCase.id); setConsentConfirmed(false); setNotice("Clinical case opened with consent recorded."); }
+    try { const result = await request({ action: "create_case", appointmentId, consent: consentConfirmed }); await loadCases(); await loadCase(result.clinicalCase.id); setNoteSession(appointmentId); setNewCaseFor(""); setConsentConfirmed(false); setNotice("Case opened and consent recorded. You can now write your note and treatment plan."); }
     catch (err) { setError(err instanceof Error ? err.message : "Could not open case."); } finally { setBusy(false); }
   }
   async function save(action: string, payload: Record<string, unknown>) {
     setBusy(true); setError(""); setNotice("");
-    try { const result = await request({ action, caseId, ...payload }); setNotice(action === "assign_assessment" ? `Secure link created: ${window.location.origin}${result.assessmentUrl}` : "Clinical record saved."); await loadCase(caseId); }
+    try { const result = await request({ action, caseId, ...payload }); setNotice(action === "assign_assessment" ? `Secure link created: ${window.location.origin}${result.assessmentUrl}` : action === "add_note" ? "Note signed and saved." : "Clinical record saved."); if (action === "add_note") { setNote(emptyNote); onNoteSigned(); } await loadCase(caseId); }
     catch (err) { setError(err instanceof Error ? err.message : "Could not save record."); } finally { setBusy(false); }
   }
   async function upload(file: File, category: string) {
@@ -88,13 +117,17 @@ export default function ClinicalWorkspace({ appointments }: { appointments: Appo
     if (!response.ok) return setError(body.error ?? "Could not open document."); window.open(body.url, "_blank", "noopener,noreferrer");
   }
 
-  const unlinked = appointments.filter((appointment) => !cases.some((item) => item.appointment_id === appointment.id));
+  const unlinked = appointments.filter((appointment) => appointment.status !== "cancelled" && !cases.some((item) => sessionsOf(item).includes(appointment.id)));
+  const currentCase = cases.find((item) => item.id === caseId);
+  const caseSessions = currentCase ? appointments.filter((appointment) => sessionsOf(currentCase).includes(appointment.id)) : [];
+  const sessionForNote = caseSessions.find((item) => item.id === noteSession) ?? caseSessions.find((item) => !item.noteSigned && item.status !== "cancelled") ?? caseSessions[0];
+  const sessionTimes = new Map(appointments.map((item) => [item.id, item.time]));
   return <article className="admin-panel wide clinical-workspace" id="clinical-records"><div className="admin-panel-head"><div><span>Clinical workspace</span><h2>Case history, measures and notes</h2></div></div>
-    <p className="therapist-panel-intro">Only assigned cases appear here. Progress records and private psychotherapy notes are kept separately, and every change is audited.</p>
+    <p className="therapist-panel-intro">Open one case for each client. Session notes, history and risk records stay with you. The MindEase team can read only the goals and treatment plan.</p>
     {error ? <p className="admin-error" role="alert">{error}</p> : null}{notice ? <p className="admin-notice inline" role="status">{notice}</p> : null}
     <div className="clinical-case-picker">
-      <section><span className="clinical-step">Open a new case</span><label className="clinical-consent"><input checked={consentConfirmed} onChange={(event) => setConsentConfirmed(event.target.checked)} type="checkbox" /><span><strong>Client consent confirmed</strong><small>Required for clinical records, assessments and documents.</small></span></label><label>Appointment<select disabled={busy || !consentConfirmed} defaultValue="" onChange={(event) => void createCase(event.target.value)}><option value="">Choose an assigned appointment…</option>{unlinked.map((appointment) => <option key={appointment.id} value={appointment.id}>{appointment.client} — {whenLabel(appointment.time)}</option>)}</select></label></section>
-      <section><span className="clinical-step">Continue working</span><label>Current case<select value={caseId} onChange={(event) => void loadCase(event.target.value)}><option value="">Choose an existing case…</option>{cases.map((item) => <option key={item.id} value={item.id}>{item.client_name} — {sentence(item.status)}</option>)}</select></label><small>{cases.length ? `${cases.length} clinical ${cases.length === 1 ? "case" : "cases"} available` : "No clinical cases have been opened yet."}</small></section>
+      <section><span className="clinical-step">Open a new case</span><label className="clinical-consent"><input checked={consentConfirmed} onChange={(event) => setConsentConfirmed(event.target.checked)} type="checkbox" /><span><strong>Client consent confirmed</strong><small>Required for clinical records, assessments and documents.</small></span></label><label>Client and session<select disabled={busy} onChange={(event) => setNewCaseFor(event.target.value)} value={newCaseFor}><option value="">Choose a session…</option>{unlinked.map((appointment) => <option key={appointment.id} value={appointment.id}>{appointment.client}, {whenLabel(appointment.time)}</option>)}</select></label><div className="share-row"><button disabled={busy || !consentConfirmed || !newCaseFor} onClick={() => void createCase()} type="button">Open case</button></div></section>
+      <section><span className="clinical-step">Continue working</span><label>Current case<select value={caseId} onChange={(event) => void loadCase(event.target.value)}><option value="">Choose an existing case…</option>{cases.map((item) => <option key={item.id} value={item.id}>{item.client_name} ({sentence(item.status).toLowerCase()})</option>)}</select></label><small>{cases.length ? `${cases.length} clinical ${cases.length === 1 ? "case" : "cases"} available` : "No clinical cases have been opened yet."}</small></section>
     </div>
     {detail ? <div className="admin-grid clinical-case-grid">
       <section className="admin-panel wide"><h3>Client details</h3>
@@ -107,13 +140,14 @@ export default function ClinicalWorkspace({ appointments }: { appointments: Appo
       <section className="admin-panel"><h3>Initial history</h3><form className="admin-form-grid single" onSubmit={(event) => { event.preventDefault(); void save("save_intake", intake); }}>
         {Object.entries(intake).map(([key, value]) => <label key={key}>{key.replace(/[A-Z]/g, (letter) => ` ${letter}`).replace(/^./, (letter) => letter.toUpperCase())}<textarea value={value} onChange={(event) => setIntake((current) => ({ ...current, [key]: event.target.value }))} /></label>)}
         <button disabled={busy} type="submit">Save intake history</button></form></section>
-      <section className="admin-panel"><h3>Formal clinical note</h3><form className="admin-form-grid single" onSubmit={(event) => { event.preventDefault(); void save("add_note", { ...note, sign: true }); }}>
+      <section className="admin-panel" id="clinical-note"><h3>Session note</h3><form className="admin-form-grid single" onSubmit={(event) => { event.preventDefault(); void save("add_note", { ...note, appointmentId: sessionForNote?.id, sign: true }); }}>
+        {caseSessions.length ? <label>Session<select onChange={(event) => setNoteSession(event.target.value)} value={sessionForNote?.id ?? ""}>{caseSessions.map((item) => <option key={item.id} value={item.id}>{whenLabel(item.time)}{item.noteSigned ? " (note signed)" : ""}</option>)}</select></label> : null}
         <label>Record type<select value={note.noteType} onChange={(event) => setNote((current) => ({ ...current, noteType: event.target.value }))}><option value="progress">Progress note</option><option value="psychotherapy">Private psychotherapy note</option><option value="risk">Risk review</option><option value="consultation">Consultation</option><option value="discharge">Discharge summary</option></select></label>
         <label>Format<select value={note.format} onChange={(event) => setNote((current) => ({ ...current, format: event.target.value }))}><option>DAP</option><option>SOAP</option><option>BIRP</option><option value="free">Free form</option></select></label>
         {(["subjective", "objective", "assessment", "plan", "interventions", "clientResponse"] as const).map((key) => <label key={key}>{key.replace(/[A-Z]/g, (letter) => ` ${letter}`).replace(/^./, (letter) => letter.toUpperCase())}<textarea value={note[key]} onChange={(event) => setNote((current) => ({ ...current, [key]: event.target.value }))} /></label>)}
         <label>Risk level<select value={note.riskLevel} onChange={(event) => setNote((current) => ({ ...current, riskLevel: event.target.value }))}><option value="low">Low</option><option value="moderate">Moderate</option><option value="high">High</option><option value="imminent">Imminent</option></select></label>
         <button disabled={busy} type="submit">Sign and save note</button></form></section>
-      <section className="admin-panel"><h3>Formulation and treatment plan</h3><form className="admin-form-grid single" onSubmit={(event) => { event.preventDefault(); void save("update_plan", plan); }}>
+      <section className="admin-panel"><h3>Formulation and treatment plan</h3><p>The MindEase team can read the goals and treatment plan. They cannot see the formulation, risk level or safety plan.</p><form className="admin-form-grid single" onSubmit={(event) => { event.preventDefault(); void save("update_plan", plan); }}>
         <label>Collaborative goals<textarea value={plan.goals} onChange={(event) => setPlan((current) => ({ ...current, goals: event.target.value }))} /></label>
         <label>Clinical formulation<textarea value={plan.formulation} onChange={(event) => setPlan((current) => ({ ...current, formulation: event.target.value }))} /></label>
         <label>Treatment plan<textarea value={plan.treatmentPlan} onChange={(event) => setPlan((current) => ({ ...current, treatmentPlan: event.target.value }))} /></label>
@@ -124,7 +158,7 @@ export default function ClinicalWorkspace({ appointments }: { appointments: Appo
       <section className="admin-panel"><h3>Measurement-based care</h3><p>Send validated screeners as decision-support, never as a stand-alone diagnosis.</p><div className="admin-form-grid single"><button disabled={busy} onClick={() => void save("assign_assessment", { instrument: "PHQ-9" })} type="button">Create PHQ-9 link</button><button disabled={busy} onClick={() => void save("assign_assessment", { instrument: "GAD-7" })} type="button">Create GAD-7 link</button></div>
         <div className="admin-list compact">{(detail.assessments ?? []).map((item) => <div key={String(item.id)}><strong>{String(item.instrument)}</strong><p>{sentence(String(item.status))} · {item.completed_at ? whenLabel(String(item.completed_at)) : "Awaiting client"}</p>{Array.isArray(item.assessment_responses) && item.assessment_responses[0] ? <small>Score {String((item.assessment_responses[0] as Record<string, unknown>).total_score)} · {String((item.assessment_responses[0] as Record<string, unknown>).severity)}{(item.assessment_responses[0] as Record<string, unknown>).risk_flag ? " · RISK FLAG—review promptly" : ""}</small> : null}</div>)}</div></section>
       <section className="admin-panel"><h3>Private documents</h3><p>Documents are private by default. Share homework, worksheets or consent forms with the client portal when appropriate.</p><label>Category<select value={uploadCategory} onChange={(event) => setUploadCategory(event.target.value)}>{documentCategories.map((item) => <option key={item} value={item}>{item.charAt(0).toUpperCase() + item.slice(1)}</option>)}</select></label><label>Upload PDF, DOCX or image<input accept="application/pdf,.docx,image/jpeg,image/png,image/webp" disabled={busy} onChange={(event) => { const file = event.target.files?.[0]; if (file) void upload(file, uploadCategory); event.target.value = ""; }} type="file" /></label><div className="admin-list compact">{(detail.documents ?? []).map((item) => <div key={String(item.id)}><strong>{String(item.file_name)}</strong><small>{sentence(String(item.category))} · {Math.ceil(Number(item.file_size) / 1024)} KB · {item.shared_with_client ? "Shared with client" : "Private"}</small><button onClick={() => void openDocument(String(item.id))} type="button">Open securely</button><button className="secondary" disabled={busy} onClick={() => void shareDocument(String(item.id), !item.shared_with_client)} type="button">{item.shared_with_client ? "Stop sharing" : "Share with client"}</button></div>)}</div></section>
-      <section className="admin-panel wide"><h3>Case timeline</h3><div className="admin-list">{(detail.notes ?? []).map((item) => <div key={item.id}><strong>{sentence(item.note_type)} note · {item.format}</strong><p>{item.assessment || item.subjective || "Clinical note"}</p><small>{whenLabel(item.created_at)} · {item.signed_at ? "Signed" : "Draft"}</small></div>)}</div></section>
+      <section className="admin-panel wide"><h3>Case timeline</h3><div className="admin-list">{(detail.notes ?? []).map((item) => <div key={item.id}><strong>{sentence(item.note_type)} note · {item.format}</strong><small>{sessionTimes.has(item.appointment_id) ? `Session on ${whenLabel(sessionTimes.get(item.appointment_id))}. ` : ""}{item.signed_at ? `Signed ${whenLabel(item.signed_at)}` : "Draft"}</small><details><summary>Read note</summary>{noteFields.filter(([key]) => item[key]).map(([key, name]) => <p className="clinical-note-text" key={key}><b>{name}</b>{item[key]}</p>)}</details></div>)}</div></section>
     </div> : <div className="empty-state compact"><strong>Select or open a case.</strong><p>Consent should be confirmed before creating the clinical record.</p></div>}
   </article>;
 }

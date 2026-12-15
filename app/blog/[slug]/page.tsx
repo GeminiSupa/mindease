@@ -122,7 +122,7 @@ export default async function BlogPostPage({
     <main className="blog-page" id="main-content">
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(articleSchema) }}
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(articleSchema).replaceAll("<", "\\u003c") }}
       />
       <section className="blog-hero">
         <nav className="site-nav" aria-label="Blog navigation">

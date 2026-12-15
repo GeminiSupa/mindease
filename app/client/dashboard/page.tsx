@@ -6,9 +6,12 @@ import Link from "next/link";
 import { formatInZone, SESSION_TIMEZONES } from "../../session-utils";
 import type { DashboardIconName } from "../../components/DashboardIcon";
 import { DashboardNav } from "../../components/DashboardNav";
+import PayWithJazzCash from "../../components/PayWithJazzCash";
+import { useKeepSignedIn } from "../../components/useKeepSignedIn";
+import { PAYMENT_LABEL, type PaymentStatus } from "../../payment-details";
 
 type Therapist = { id: string; name: string; title: string; qualifications: string; yearsExperience: number; specialization: string; languages: string[]; methods: string[]; photo: string; country: string };
-type Session = { id: string; therapistId: string; therapistName: string; scheduledAt: string; durationMinutes: number; status: string; mode: string; joinPath: string; timezone: string; cancelledReason: string; amount: number; currency: string; paymentStatus: string; paymentReference: string; paymentInstructions: string };
+type Session = { id: string; therapistId: string; therapistName: string; scheduledAt: string; durationMinutes: number; status: string; mode: string; joinPath: string; timezone: string; cancelledReason: string; amount: number; currency: string; paymentStatus: PaymentStatus; paymentReference: string; paymentInstructions: string };
 type Care = { id: string; therapistId: string; status: string; goals: string; consentRecordedAt: string; consentScope: string; openedAt: string };
 type Assessment = { id: string; instrument: string; status: string; assignedAt: string; dueBy: string; completedAt: string; path: string; score: number | null; severity: string };
 type SharedDocument = { id: string; name: string; type: string; size: number; category: string; sharedAt: string };
@@ -31,12 +34,14 @@ const sections: Array<{ id: Section; label: string; tabLabel?: string; icon: Das
 ];
 const isSection = (value: string): value is Section => sections.some((item) => item.id === value);
 
+/** Added by the website when a client sends a transaction ID, so it is not a choice in the form. */
+const PAYMENT_REQUEST = "payment";
 const REQUEST_TYPES: Array<[string, string]> = [
   ["message", "Message to the care team"], ["reschedule", "Reschedule a session"], ["cancel", "Cancel a session"],
   ["therapist_change", "Request a different therapist"], ["billing", "Question about fees or payment"],
   ["records", "Request a copy of my records"], ["consent", "Change or withdraw consent"], ["feedback", "Feedback"],
 ];
-const requestLabel = (type: string) => REQUEST_TYPES.find(([value]) => value === type)?.[1] ?? "Request";
+const requestLabel = (type: string) => type === PAYMENT_REQUEST ? "Payment sent" : REQUEST_TYPES.find(([value]) => value === type)?.[1] ?? "Request";
 const MAX_SCORE: Record<string, number> = { "PHQ-9": 27, "GAD-7": 21 };
 const ABOUT: Record<string, string> = { "PHQ-9": "mood and depression symptoms over the last two weeks", "GAD-7": "worry and anxiety symptoms over the last two weeks" };
 const LIVE = (status: string) => !["cancelled", "completed", "no_show"].includes(status);
@@ -126,6 +131,14 @@ export default function ClientPortal() {
     }
   }
 
+  async function reportPayment(appointmentId: string, transactionId: string) {
+    const response = await fetch("/api/client/payments", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ appointmentId, transactionId }) });
+    const body = (await response.json().catch(() => ({}))) as { error?: string };
+    if (!response.ok) return body.error ?? "Could not send your transaction ID. Please try again.";
+    await load();
+    return "";
+  }
+
   function startRequest(type: string, appointmentId = "") {
     setRequest({ type, appointmentId, message: "" });
     go("requests");
@@ -149,6 +162,8 @@ export default function ClientPortal() {
     URL.revokeObjectURL(link.href);
   }
 
+  useKeepSignedIn("/api/client/session", Boolean(data));
+
   function signOut() {
     void fetch("/api/client/logout", { method: "POST" }).finally(() => { window.location.href = "/client/login"; });
   }
@@ -163,9 +178,11 @@ export default function ClientPortal() {
   const past = data.sessions.filter((item) => !upcoming.includes(item));
   const next = upcoming[0];
   const toDo = data.assessments.filter((item) => item.status === "to_do");
+  const toPay = data.sessions.filter((item) => ["due", "checking"].includes(item.paymentStatus)).sort((a, b) => a.scheduledAt.localeCompare(b.scheduledAt));
+  const unpaid = toPay.filter((item) => item.paymentStatus === "due");
   const pendingConsent = data.referrals.filter((item) => item.consentPath);
   const firstName = (data.profile.preferredName || data.profile.fullName || "there").split(" ")[0];
-  const counts: Partial<Record<Section, number>> = { sessions: upcoming.length, progress: toDo.length, documents: data.documents.length, requests: data.requests.filter((item) => item.status === "open").length };
+  const counts: Partial<Record<Section, number>> = { sessions: upcoming.length, progress: toDo.length, documents: data.documents.length, billing: unpaid.length, requests: data.requests.filter((item) => item.status === "open").length };
   const careTeam = data.therapists;
 
   return (
@@ -210,8 +227,9 @@ export default function ClientPortal() {
                 <span>To do</span>
                 {pendingConsent.map((item) => <a className="client-todo-item" href={item.consentPath} key={item.id}><strong>Review your therapist match</strong><small>{item.stage}</small></a>)}
                 {toDo.map((item) => <a className="client-todo-item" href={item.path} key={item.id}><strong>Complete the {item.instrument} check-in</strong><small>About 3 minutes · due by {dateOnly(item.dueBy)}</small></a>)}
+                {unpaid.map((item) => <button className="client-todo-item" key={item.id} onClick={() => go("billing")} type="button"><strong>Pay {money(item.amount, item.currency)} for your session</strong><small>{item.scheduledAt ? formatInZone(item.scheduledAt, zone) : "By JazzCash"}</small></button>)}
                 {!data.profile.emergencyContactName ? <button className="client-todo-item" onClick={() => go("profile")} type="button"><strong>Add an emergency contact</strong><small>Your therapist uses it only if they are seriously worried about your safety.</small></button> : null}
-                {pendingConsent.length + toDo.length === 0 && data.profile.emergencyContactName ? <p className="account-muted">You are all caught up.</p> : null}
+                {pendingConsent.length + toDo.length + unpaid.length === 0 && data.profile.emergencyContactName ? <p className="account-muted">You are all caught up.</p> : null}
               </div>
             </div>
             <section className="admin-kpis client-kpis" aria-label="Summary">
@@ -275,9 +293,14 @@ export default function ClientPortal() {
           {/* BILLING */}
           <article className="admin-panel wide" id="billing">
             <div className="admin-panel-head"><div><span>Fees</span><h2>Session fees and payments</h2></div></div>
-            {data.sessions.filter((item) => item.paymentInstructions).slice(0, 1).map((item) => <p className="client-pay-note" key={item.id}><strong>How to pay:</strong> {item.paymentInstructions}</p>)}
-            {data.sessions.length ? <div className="dash-table-wrap"><table className="admin-table client-table"><thead><tr><th>Session</th><th>Therapist</th><th>Fee</th><th>Payment</th><th>Reference</th></tr></thead><tbody>
-              {data.sessions.map((item) => <tr key={item.id}><td data-label="Session">{item.scheduledAt ? formatInZone(item.scheduledAt, zone) : "To be scheduled"}<small>{pretty(item.status)}</small></td><td data-label="Therapist">{therapistById.get(item.therapistId)?.name ?? (item.therapistName || "—")}</td><td data-label="Fee">{money(item.amount, item.currency)}</td><td data-label="Payment"><span className={`client-pay client-pay-${item.paymentStatus}`}>{item.paymentStatus === "due" ? "Payment due" : item.paymentStatus === "pending" ? "Not yet requested" : pretty(item.paymentStatus)}</span></td><td data-label="Reference">{item.paymentReference || "—"}</td></tr>)}
+            {toPay.map((item) => <div className="pay-item" key={item.id}>
+              <h3 className="client-subhead">Session on {item.scheduledAt ? formatInZone(item.scheduledAt, zone) : "a date to be confirmed"}</h3>
+              {item.paymentInstructions ? <p className="client-pay-note"><strong>Note from MindEase:</strong> {item.paymentInstructions}</p> : null}
+              <PayWithJazzCash amount={item.amount} currency={item.currency} onReport={(id) => reportPayment(item.id, id)} reference={item.paymentReference} status={item.paymentStatus} />
+            </div>)}
+            {toPay.length ? <h3 className="client-subhead">All fees</h3> : null}
+            {data.sessions.length ? <div className="dash-table-wrap"><table className="admin-table client-table"><thead><tr><th>Session</th><th>Therapist</th><th>Fee</th><th>Payment</th><th>Transaction ID</th></tr></thead><tbody>
+              {data.sessions.map((item) => <tr key={item.id}><td data-label="Session">{item.scheduledAt ? formatInZone(item.scheduledAt, zone) : "To be scheduled"}<small>{pretty(item.status)}</small></td><td data-label="Therapist">{therapistById.get(item.therapistId)?.name ?? (item.therapistName || "—")}</td><td data-label="Fee">{money(item.amount, item.currency)}</td><td data-label="Payment"><span className={`client-pay client-pay-${item.paymentStatus}`}>{PAYMENT_LABEL[item.paymentStatus]}</span></td><td data-label="Transaction ID">{item.paymentReference || "—"}</td></tr>)}
             </tbody></table></div> : <div className="empty-state compact"><strong>No fees yet.</strong><p>Fees appear here once a session is booked.</p></div>}
             <div className="share-row"><button className="secondary" onClick={() => startRequest("billing")} type="button">Ask about a payment or receipt</button></div>
           </article>
@@ -325,7 +348,7 @@ export default function ClientPortal() {
             <div className="admin-panel-head"><div><span>Your information</span><h2>Privacy and consent</h2></div></div>
             <div className="client-privacy-grid">
               <section><h3>What you can see here</h3><ul><li>Your sessions, join pages and fees</li><li>Questionnaires and your scores</li><li>Goals and documents your therapist shares</li><li>Requests you send and their status</li></ul></section>
-              <section><h3>What stays with your therapist</h3><ul><li>Session notes and private psychotherapy notes</li><li>Clinical formulation and risk assessments</li><li>Coordinator notes about scheduling</li></ul><p>You can ask for a copy of your records at any time.</p></section>
+              <section><h3>What stays with your therapist</h3><ul><li>Session notes and private psychotherapy notes</li><li>Clinical formulation and risk assessments</li><li>Coordinator notes about scheduling</li></ul><p>The MindEase care team can read your goals and treatment plan so your care is well coordinated. They cannot read the items above, except their own scheduling notes. You can ask for a copy of your records at any time.</p></section>
             </div>
             <h3 className="client-subhead">Consents you have given</h3>
             <div className="admin-list compact">

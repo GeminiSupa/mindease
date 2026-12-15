@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { whenLabel } from "../../dashboard-format";
-import { CLINIC_SHARE_PERCENT, feeLabel, splitFee, THERAPIST_SHARE_PERCENT } from "../../fee-split";
+import { CLINIC_SHARE_PERCENT, feeLabel, feeTotal, splitFee, THERAPIST_SHARE_PERCENT } from "../../fee-split";
 
 export type EarningState = "received" | "awaiting" | "not_requested" | "cancelled_paid" | "not_due";
 export type Earning = {
@@ -30,13 +30,7 @@ const FIRST_ROWS = 20;
 /** Cancelled and not-due sessions have no share to show. */
 const isCounted = (item: Earning) => item.state !== "cancelled_paid" && item.state !== "not_due";
 
-/** Adds up the therapist's share, keeping each currency separate. */
-function shareTotal(sessions: Earning[], currency: string) {
-  const totals = new Map<string, number>();
-  for (const item of sessions) totals.set(item.currency, (totals.get(item.currency) ?? 0) + Math.round(item.therapistShare * 100));
-  if (!totals.size) return feeLabel(0, currency);
-  return [...totals].map(([code, cents]) => feeLabel(cents / 100, code)).join(" + ");
-}
+const shareTotal = (sessions: Earning[], currency: string) => feeTotal(sessions.map((item) => ({ amount: item.therapistShare, currency: item.currency })), currency);
 
 export default function EarningsPanel({ currency, earnings, sessionFee }: { currency: string; earnings?: Earnings; sessionFee: number }) {
   const [today] = useState(() => new Date());

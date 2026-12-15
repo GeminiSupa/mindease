@@ -1,13 +1,13 @@
-import { splitFee } from "../../../fee-split";
+import { isValidTimezone, utcToZonedInput, zonedTimeToUtc } from "../../../session-utils";
+import { calendarPath } from "../../_utils/calendar";
+import { chargedSessions } from "../../_utils/earnings";
 import {
   getRows,
-  getRowsResult,
   json,
   requireTherapist,
   serviceFetch,
   SUPABASE_SERVICE_ROLE_KEY,
   value,
-  type RecordLike,
   writeAuditLog,
 } from "../../_utils/mindease";
 
@@ -54,7 +54,8 @@ function normalizeProfileChanges(body: Record<string, unknown>) {
   };
 }
 
-function buildSlots(startRaw: string, endRaw: string, recurrence: string): SlotDraft[] {
+/** Repeats keep the same clock time in the therapist's timezone, also when the clocks change. */
+function buildSlots(startRaw: string, endRaw: string, recurrence: string, timeZone: string): SlotDraft[] {
   const hasExplicitTimezone = (valueToCheck: string) => /(?:Z|[+-]\d{2}:\d{2})$/i.test(valueToCheck);
   if (!hasExplicitTimezone(startRaw) || !hasExplicitTimezone(endRaw)) return [];
   const starts = new Date(startRaw);
@@ -64,10 +65,10 @@ function buildSlots(startRaw: string, endRaw: string, recurrence: string): SlotD
   const count = recurrence === "weekly_4" ? 4 : recurrence === "weekly_8" ? 8 : recurrence === "weekly_12" ? 12 : 1;
   const slots: SlotDraft[] = [];
   for (let index = 0; index < Math.min(count, MAX_RECURRENCE_COUNT); index += 1) {
-    const nextStarts = new Date(starts);
-    const nextEnds = new Date(ends);
-    nextStarts.setDate(starts.getDate() + index * 7);
-    nextEnds.setDate(ends.getDate() + index * 7);
+    const local = new Date(`${utcToZonedInput(starts.toISOString(), timeZone)}:00Z`);
+    local.setUTCDate(local.getUTCDate() + index * 7);
+    const nextStarts = index === 0 ? starts : zonedTimeToUtc(local.toISOString().slice(0, 16), timeZone) ?? starts;
+    const nextEnds = new Date(nextStarts.getTime() + ends.getTime() - starts.getTime());
     slots.push({ starts: nextStarts, ends: nextEnds });
   }
   return slots;
@@ -92,7 +93,7 @@ async function hasConflict(therapistId: string, slots: SlotDraft[]) {
   const end = new Date(Math.max(...slots.map((slot) => slot.ends.getTime()))).toISOString();
   const existing = await getRows(
     "availability_slots",
-    `therapist_id=eq.${encodeURIComponent(therapistId)}&starts_at=lt.${encodeURIComponent(end)}&ends_at=gt.${encodeURIComponent(start)}&select=id,starts_at,ends_at,slot_type,approval_status,is_booked&limit=100`,
+    `therapist_id=eq.${encodeURIComponent(therapistId)}&starts_at=lt.${encodeURIComponent(end)}&ends_at=gt.${encodeURIComponent(start)}&select=id,starts_at,ends_at,slot_type,approval_status,is_booked&limit=1000`,
   );
 
   return slots.some((slot) =>
@@ -103,51 +104,6 @@ async function hasConflict(therapistId: string, slots: SlotDraft[]) {
       return slot.starts.getTime() < existingEnd && slot.ends.getTime() > existingStart;
     }),
   );
-}
-
-const EARNINGS_PAGE = 500;
-
-/** Whether the client has paid for a session, based on the payment date MindEase recorded. */
-function earningState(row: RecordLike) {
-  const status = value(row, ["status"]);
-  if (row.payment_recorded_at) return status === "cancelled" ? "cancelled_paid" : "received";
-  if (["cancelled", "no_show"].includes(status)) return "not_due";
-  if (["payment_pending", "confirmed", "completed", "reschedule_requested"].includes(status)) return "awaiting";
-  return "not_requested";
-}
-
-/** Every charged session of one therapist, newest first, with the fee split. */
-async function getEarnings(therapistId: string) {
-  const rows: RecordLike[] = [];
-  for (;;) {
-    const page = await getRowsResult(
-      "appointments",
-      `therapist_id=eq.${encodeURIComponent(therapistId)}&amount=gt.0&select=id,client_name,scheduled_at,status,amount,currency,payment_recorded_at&order=scheduled_at.desc.nullslast,id.asc&limit=${EARNINGS_PAGE}&offset=${rows.length}`,
-    );
-    // A partial list would show a wrong total, so report the failure instead.
-    if (page.error) return { sessions: [], unavailable: true };
-    rows.push(...page.rows);
-    if (page.rows.length < EARNINGS_PAGE) break;
-  }
-
-  return {
-    unavailable: false,
-    sessions: rows.map((row) => {
-      const fee = Number(row.amount) || 0;
-      const share = splitFee(fee);
-      return {
-        id: value(row, ["id"]),
-        client: value(row, ["client_name"], "Client"),
-        scheduledAt: value(row, ["scheduled_at"]),
-        fee,
-        therapistShare: share.therapist,
-        clinicShare: share.clinic,
-        currency: value(row, ["currency"], "PKR"),
-        state: earningState(row),
-        receivedAt: value(row, ["payment_recorded_at"]),
-      };
-    }),
-  };
 }
 
 export async function GET(request: Request) {
@@ -161,18 +117,23 @@ export async function GET(request: Request) {
   const [appointmentsRows, slotRows, changeRows, earnings] = await Promise.all([
     getRows(
       "appointments",
-      `therapist_id=eq.${encodeURIComponent(therapistId)}&select=id,client_name,scheduled_at,status,concern,lifecycle_stage,client_confirmation_status,payment_reference&order=scheduled_at.asc&limit=20`,
+      `therapist_id=eq.${encodeURIComponent(therapistId)}&select=id,client_name,scheduled_at,duration_minutes,status,concern,lifecycle_stage,client_confirmation_status,client_timezone,meeting_url,referral_id&order=scheduled_at.desc.nullslast&limit=200`,
     ),
     getRows(
       "availability_slots",
-      `therapist_id=eq.${encodeURIComponent(therapistId)}&select=id,starts_at,ends_at,is_booked,slot_type,approval_status,recurrence_rule,notes&order=starts_at.asc&limit=40`,
+      `therapist_id=eq.${encodeURIComponent(therapistId)}&ends_at=gte.${encodeURIComponent(new Date().toISOString())}&select=id,starts_at,ends_at,is_booked,slot_type,approval_status,recurrence_rule,notes&order=starts_at.asc&limit=200`,
     ),
     getRows(
       "therapist_profile_change_requests",
       `therapist_id=eq.${encodeURIComponent(therapistId)}&select=id,status,created_at,admin_note,requested_changes&order=created_at.desc&limit=10`,
     ),
-    getEarnings(therapistId),
+    chargedSessions(therapistId),
   ]);
+  const appointmentIds = appointmentsRows.map((row) => value(row, ["id"])).filter(Boolean);
+  const noteRows = appointmentIds.length
+    ? await getRows("clinical_notes", `appointment_id=in.(${appointmentIds.join(",")})&author_id=eq.${encodeURIComponent(session.user.id)}&signed_at=not.is.null&select=appointment_id&limit=1000`)
+    : [];
+  const noted = new Set(noteRows.map((row) => row.appointment_id));
 
   return json({
     user: {
@@ -180,6 +141,7 @@ export async function GET(request: Request) {
     },
     therapist: session.therapist,
     earnings,
+    calendarPath: calendarPath(session.therapist),
     appointments: appointmentsRows.map((row) => ({
       id: value(row, ["id"]),
       client: value(row, ["client_name"], "Client"),
@@ -188,6 +150,11 @@ export async function GET(request: Request) {
       lifecycleStage: value(row, ["lifecycle_stage"], "inquiry_received"),
       confirmationStatus: value(row, ["client_confirmation_status"], "pending"),
       concern: value(row, ["concern"], "Intake pending"),
+      durationMinutes: Number(row.duration_minutes) || 50,
+      clientTimezone: value(row, ["client_timezone"]),
+      meetingUrl: value(row, ["meeting_url"]),
+      referralId: value(row, ["referral_id"]),
+      noteSigned: noted.has(row.id),
     })),
     slots: slotRows.map((row) => ({
       id: value(row, ["id"]),
@@ -261,6 +228,7 @@ export async function PATCH(request: Request) {
     typeof body.recurrenceRule === "string" && ["none", "weekly_4", "weekly_8", "weekly_12"].includes(body.recurrenceRule)
       ? body.recurrenceRule
       : "none";
+  const timeZone = typeof body.timeZone === "string" && isValidTimezone(body.timeZone) ? body.timeZone : "Asia/Karachi";
   const notes = typeof body.notes === "string" ? body.notes.trim().slice(0, 500) : "";
 
   const results: Record<string, unknown> = {};
@@ -285,7 +253,7 @@ export async function PATCH(request: Request) {
   }
 
   if (slotStartsAt && slotEndsAt) {
-    const slots = buildSlots(slotStartsAt, slotEndsAt, recurrenceRule);
+    const slots = buildSlots(slotStartsAt, slotEndsAt, recurrenceRule, timeZone);
     const validationError = validateSlots(slots);
     if (validationError) return json({ error: validationError }, 400);
 

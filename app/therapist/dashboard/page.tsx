@@ -3,11 +3,14 @@
 import { useCallback, useEffect, useState } from "react";
 import Image from "next/image";
 import { THERAPIST_COUNTRIES, countryFlag } from "../../countries";
+import AvailabilityPanel, { type SaveFn, type Slot } from "./AvailabilityPanel";
 import ClinicalWorkspace from "./ClinicalWorkspace";
 import EarningsPanel, { type Earnings } from "./EarningsPanel";
 import ReferralInbox from "./ReferralInbox";
+import SessionsPanel, { splitSessions, type Appointment } from "./SessionsPanel";
 import { DashboardIcon, type DashboardIconName } from "../../components/DashboardIcon";
 import { DashboardNav } from "../../components/DashboardNav";
+import { useKeepSignedIn } from "../../components/useKeepSignedIn";
 import { whenLabel } from "../../dashboard-format";
 import { feeLabel, splitFee, THERAPIST_SHARE_PERCENT } from "../../fee-split";
 
@@ -42,23 +45,9 @@ type DashboardData = {
   };
   therapist?: TherapistProfile;
   earnings?: Earnings;
-  appointments?: Array<{
-    id: string;
-    client: string;
-    time: string;
-    status: string;
-    concern: string;
-  }>;
-  slots?: Array<{
-    id: string;
-    startsAt: string;
-    endsAt: string;
-    isBooked: boolean;
-    slotType: string;
-    approvalStatus: string;
-    recurrenceRule: string;
-    notes: string;
-  }>;
+  calendarPath?: string;
+  appointments?: Appointment[];
+  slots?: Slot[];
   changeRequests?: Array<{
     id: string;
     status: string;
@@ -147,18 +136,14 @@ export default function TherapistDashboard() {
   const [session, setSession] = useState<TherapistSession | null>(null);
   const [dashboard, setDashboard] = useState<DashboardData>({});
   const [form, setForm] = useState<ProfileForm>(blankForm);
-  const [slotStartsAt, setSlotStartsAt] = useState("");
-  const [slotEndsAt, setSlotEndsAt] = useState("");
-  const [slotType, setSlotType] = useState("available");
-  const [recurrenceRule, setRecurrenceRule] = useState("none");
-  const [slotNotes, setSlotNotes] = useState("");
-  const [timeZone, setTimeZone] = useState("your local timezone");
+  const [noteTarget, setNoteTarget] = useState<{ appointmentId: string } | null>(null);
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [currentPassword, setCurrentPassword] = useState("");
   const [emailPassword, setEmailPassword] = useState("");
   const [newEmail, setNewEmail] = useState("");
   const [account, setAccount] = useState<{ email: string; pendingEmail: string; lastSignInAt: string } | null>(null);
+  const [loadedAt, setLoadedAt] = useState(0);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -180,6 +165,7 @@ export default function TherapistDashboard() {
 
     const therapist = body.therapist;
     setDashboard(body);
+    setLoadedAt(Date.now());
     if (therapist) {
       setForm({
         title: therapist.title ?? "",
@@ -228,12 +214,6 @@ export default function TherapistDashboard() {
         .finally(() => setLoading(false));
     });
   }, [loadDashboard]);
-
-  useEffect(() => {
-    queueMicrotask(() => {
-      setTimeZone(Intl.DateTimeFormat().resolvedOptions().timeZone || "your local timezone");
-    });
-  }, []);
 
   useEffect(() => {
     const selectHashSection = () => {
@@ -286,99 +266,28 @@ export default function TherapistDashboard() {
     }
   }
 
-  async function addSlot(event: React.FormEvent) {
-    event.preventDefault();
-    if (!session) return;
-
-    const starts = new Date(slotStartsAt);
-    const ends = new Date(slotEndsAt);
-    if (!Number.isFinite(starts.getTime()) || !Number.isFinite(ends.getTime())) {
-      setError("Enter a valid start and end time.");
-      return;
-    }
-    if (starts.getTime() <= Date.now()) {
-      setError("Choose a start time in the future.");
-      return;
-    }
-
-    setSaving(true);
-    setError("");
-    setNotice("");
-
-    try {
-      const response = await fetch("/api/therapist/me", {
-        method: "PATCH",
-        headers: apiHeaders(session.access_token, true),
-        body: JSON.stringify({
-          slotStartsAt: starts.toISOString(),
-          slotEndsAt: ends.toISOString(),
-          slotType,
-          recurrenceRule,
-          notes: slotNotes,
-          timeZone,
-        }),
-      });
-      const body = (await response.json()) as { error?: string };
-
-      if (!response.ok) {
-        throw new Error(body.error ?? "Could not add availability slot.");
-      }
-
-      setSlotStartsAt("");
-      setSlotEndsAt("");
-      setSlotNotes("");
-      setRecurrenceRule("none");
-      setSlotType("available");
-      setNotice("Availability submitted for admin approval.");
-      await loadDashboard(session.access_token);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not add slot.");
-    } finally {
-      setSaving(false);
-    }
-  }
-
-  async function setAvailabilityStatus(availabilityStatus: string) {
+  const save: SaveFn = async (url, method, payload, success) => {
     setSaving(true);
     setError("");
     setNotice("");
     try {
-      const response = await fetch("/api/therapist/me", {
-        method: "PATCH",
-        headers: apiHeaders(session?.access_token, true),
-        body: JSON.stringify({ action: "set_availability_status", availabilityStatus }),
-      });
+      const response = await fetch(url, { method, headers: apiHeaders(session?.access_token, true), body: JSON.stringify(payload) });
       const body = (await response.json()) as { error?: string };
-      if (!response.ok) throw new Error(body.error ?? "Could not update your availability status.");
+      if (!response.ok) throw new Error(body.error ?? "Could not save your change.");
       await loadDashboard(session?.access_token);
-      setNotice(availabilityStatus === "Unavailable" ? "You are now unavailable for new appointment requests." : `Your status is now ${availabilityStatus.toLowerCase()}.`);
+      setNotice(success);
+      return true;
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not update availability status.");
+      setError(err instanceof Error ? err.message : "Could not save your change.");
+      return false;
     } finally {
       setSaving(false);
     }
-  }
+  };
 
-  async function removeSlot(slotId: string) {
-    if (!window.confirm("Remove this pending availability submission?")) return;
-    setSaving(true);
-    setError("");
-    setNotice("");
-    try {
-      const response = await fetch("/api/therapist/me", {
-        method: "DELETE",
-        headers: apiHeaders(session?.access_token, true),
-        body: JSON.stringify({ slotId }),
-      });
-      const body = (await response.json()) as { error?: string };
-      if (!response.ok) throw new Error(body.error ?? "Could not remove availability.");
-      setNotice("Pending availability removed.");
-      await loadDashboard(session?.access_token);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not remove availability.");
-    } finally {
-      setSaving(false);
-    }
+  function writeNote(appointmentId: string) {
+    showSection("clinical-records");
+    setNoteTarget({ appointmentId });
   }
 
   const loadAccount = useCallback(async () => {
@@ -431,8 +340,10 @@ export default function TherapistDashboard() {
     });
   }
 
+  useKeepSignedIn("/api/therapist/session", Boolean(session));
+
   function signOut() {
-    void fetch("/api/admin/logout", { method: "POST" }).finally(() => {
+    void fetch("/api/therapist/logout", { method: "POST" }).finally(() => {
       window.location.href = "/therapist/login";
     });
   }
@@ -485,7 +396,8 @@ export default function TherapistDashboard() {
   const activeSectionLabel =
     therapistSections.find((section) => section.id === activeSection)?.label ?? "Overview";
   const pendingReviewCount = changeRequests.filter((request) => request.status === "pending").length;
-  const openSlotCount = slots.filter((slot) => !slot.isBooked && slot.slotType !== "blocked").length;
+  const openSlotCount = slots.filter((slot) => !slot.isBooked && slot.slotType !== "blocked" && slot.approvalStatus === "approved").length;
+  const upcomingCount = splitSessions(appointments, loadedAt).upcoming.length;
 
   return (
     <main className="admin-shell therapist-shell dash" id="main-content" aria-busy={saving} data-active-section={activeSection}>
@@ -493,7 +405,7 @@ export default function TherapistDashboard() {
         active={activeSection}
         items={therapistSections.map((section) => ({
           ...section,
-          count: section.id === "reviews" ? pendingReviewCount : section.id === "appointments" ? appointments.length : 0,
+          count: section.id === "reviews" ? pendingReviewCount : section.id === "appointments" ? upcomingCount : 0,
         }))}
         label="Therapist dashboard sections"
         onSelect={showSection}
@@ -522,13 +434,13 @@ export default function TherapistDashboard() {
         {activeSection === "overview" ? <section className="admin-kpis therapist-kpis" aria-label="Therapist metrics">
           <article>
             <span>Upcoming</span>
-            <strong>{appointments.length}</strong>
+            <strong>{upcomingCount}</strong>
             <p>scheduled sessions</p>
           </article>
           <article>
             <span>Open slots</span>
             <strong>{openSlotCount}</strong>
-            <p>available times</p>
+            <p>approved and not booked</p>
           </article>
           <article>
             <span>Pending edits</span>
@@ -543,7 +455,7 @@ export default function TherapistDashboard() {
         </section> : null}
 
         <section className="admin-grid">
-          <ReferralInbox token={session?.access_token} />
+          <ReferralInbox onOpenSessions={() => showSection("appointments")} onWriteNote={writeNote} token={session?.access_token} />
           <article className="admin-panel wide therapist-overview-panel" id="overview">
             <div className="admin-panel-head">
               <div>
@@ -552,15 +464,15 @@ export default function TherapistDashboard() {
               </div>
             </div>
             <div className="therapist-quick-actions">
-              <button onClick={() => showSection("availability")} type="button"><DashboardIcon name="clock" /><strong>Add availability</strong><small>Publish times clients can request</small></button>
-              <button onClick={() => showSection("appointments")} type="button"><DashboardIcon name="calendar" /><strong>View appointments</strong><small>{appointments.length} currently assigned</small></button>
+              <button onClick={() => showSection("availability")} type="button"><DashboardIcon name="clock" /><strong>Add availability</strong><small>Set the times MindEase can book</small></button>
+              <button onClick={() => showSection("appointments")} type="button"><DashboardIcon name="calendar" /><strong>View sessions</strong><small>{upcomingCount} upcoming, plus after-session steps</small></button>
               <button onClick={() => showSection("earnings")} type="button"><DashboardIcon name="card" /><strong>See your earnings</strong><small>Your {THERAPIST_SHARE_PERCENT}% share of session fees</small></button>
               <button onClick={() => showSection("profile")} type="button"><DashboardIcon name="person" /><strong>Update profile</strong><small>Submit public details for review</small></button>
-              <button onClick={() => showSection("clinical-records")} type="button"><DashboardIcon name="clipboard" /><strong>Open clinical records</strong><small>Manage consented client cases</small></button>
+              <button onClick={() => showSection("clinical-records")} type="button"><DashboardIcon name="clipboard" /><strong>Open clinical records</strong><small>Write notes and treatment plans</small></button>
             </div>
           </article>
 
-          <ClinicalWorkspace appointments={appointments} />
+          <ClinicalWorkspace appointments={appointments} onNoteSigned={() => void loadDashboard(session?.access_token).catch(() => undefined)} target={noteTarget} />
           <EarningsPanel currency={therapist?.currency || "PKR"} earnings={dashboard.earnings} sessionFee={Number(therapist?.session_fee) || 0} />
           <article className="admin-panel wide" id="profile">
             <div className="admin-panel-head">
@@ -632,116 +544,8 @@ export default function TherapistDashboard() {
             </form>
           </article>
 
-          <article className="admin-panel wide" id="availability">
-            <div className="admin-panel-head">
-              <div>
-                <span>Scheduling</span>
-                <h2>Availability and working hours</h2>
-              </div>
-            </div>
-            <section className="availability-presence" aria-labelledby="availability-status-title">
-              <div>
-                <span>Current status</span>
-                <h3 id="availability-status-title">Are you accepting new appointments?</h3>
-                <p>This changes immediately. It does not hide your approved profile or require admin review.</p>
-              </div>
-              <div className="availability-status-options" role="group" aria-label="Availability status">
-                {["Available", "Limited availability", "Unavailable"].map((status) => (
-                  <button
-                    aria-pressed={(therapist?.availability_status ?? "Available") === status}
-                    disabled={saving}
-                    key={status}
-                    onClick={() => void setAvailabilityStatus(status)}
-                    type="button"
-                  >{status}</button>
-                ))}
-              </div>
-            </section>
-            <div className="therapist-section-heading">
-              <span>Working hours</span>
-              <h3>Add a time slot</h3>
-              <p>Slots are reviewed before they appear publicly. Blocked time keeps your calendar clear.</p>
-            </div>
-            <form className="admin-form-grid availability-slot-form" onSubmit={addSlot}>
-              <label>
-                Starts
-                <input type="datetime-local" value={slotStartsAt} onChange={(event) => {
-                  setSlotStartsAt(event.target.value);
-                  if (!slotEndsAt && event.target.value) {
-                    const suggestedEnd = new Date(new Date(event.target.value).getTime() + 50 * 60 * 1000);
-                    const localEnd = new Date(suggestedEnd.getTime() - suggestedEnd.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
-                    setSlotEndsAt(localEnd);
-                  }
-                }} required />
-                <small>Shown in your device timezone: {timeZone}</small>
-              </label>
-              <label>
-                Ends
-                <input type="datetime-local" value={slotEndsAt} onChange={(event) => setSlotEndsAt(event.target.value)} required />
-              </label>
-              <label>
-                Type
-                <select value={slotType} onChange={(event) => setSlotType(event.target.value)}>
-                  <option value="available">Available</option>
-                  <option value="blocked">Blocked/unavailable</option>
-                </select>
-              </label>
-              <label>
-                Repeat
-                <select value={recurrenceRule} onChange={(event) => setRecurrenceRule(event.target.value)}>
-                  <option value="none">Does not repeat</option>
-                  <option value="weekly_4">Weekly for 4 weeks</option>
-                  <option value="weekly_8">Weekly for 8 weeks</option>
-                  <option value="weekly_12">Weekly for 12 weeks</option>
-                </select>
-              </label>
-              <label className="wide-field">
-                Notes
-                <input value={slotNotes} onChange={(event) => setSlotNotes(event.target.value)} placeholder="Optional context for admin approval" />
-              </label>
-              <button disabled={saving} type="submit">{saving ? "Submitting..." : "Submit slot for approval"}</button>
-            </form>
-            <div className="therapist-section-heading slot-list-heading"><span>Submitted schedule</span><h3>Upcoming slots</h3></div>
-            <div className="admin-list compact">
-              {slots.slice(0, 5).map((slot) => (
-                <div key={slot.id}>
-                  <strong>{slot.startsAt ? whenLabel(slot.startsAt) : "Slot"}</strong>
-                  <p>{slot.endsAt ? `Ends ${whenLabel(slot.endsAt)}` : "No end time"}</p>
-                  <small>{friendlyLabel(slot.slotType)}{slot.recurrenceRule && slot.recurrenceRule !== "none" ? ` · ${friendlyLabel(slot.recurrenceRule)}` : ""}</small>
-                  <em>{friendlyLabel(slot.approvalStatus)} · {slot.isBooked ? "Booked" : "Open"}</em>
-                  {slot.approvalStatus === "pending" && !slot.isBooked ? (
-                    <button disabled={saving} onClick={() => void removeSlot(slot.id)} type="button">Remove pending slot</button>
-                  ) : null}
-                </div>
-              ))}
-              {slots.length === 0 ? <div className="empty-state compact"><strong>No availability submitted.</strong><p>Add a future time above, or set yourself unavailable until you are ready.</p></div> : null}
-            </div>
-          </article>
-
-          <article className="admin-panel wide" id="appointments">
-            <div className="admin-panel-head">
-              <div>
-                <span>Caseload</span>
-                <h2>Appointment overview</h2>
-              </div>
-            </div>
-            <div className="admin-list compact">
-              {appointments.map((appointment) => (
-                <div key={appointment.id}>
-                  <strong>{appointment.client}</strong>
-                  <p>{appointment.concern}</p>
-                  <small>{whenLabel(appointment.time)}</small>
-                  <em>{friendlyLabel(appointment.status)}</em>
-                </div>
-              ))}
-              {appointments.length === 0 ? (
-                <div className="empty-state compact">
-                  <strong>No appointment records yet.</strong>
-                  <p>Confirmed and requested sessions assigned to you will appear here.</p>
-                </div>
-              ) : null}
-            </div>
-          </article>
+          <AvailabilityPanel save={save} saving={saving} slots={slots} status={therapist?.availability_status ?? "Available"} />
+          <SessionsPanel appointments={appointments} calendarPath={dashboard.calendarPath ?? ""} onWriteNote={writeNote} save={save} saving={saving} />
 
           <article className="admin-panel wide" id="reviews">
             <div className="admin-panel-head">

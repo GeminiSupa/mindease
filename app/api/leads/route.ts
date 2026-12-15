@@ -1,9 +1,11 @@
 import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
-import { SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, SUPABASE_ANON_KEY } from "../_utils/mindease";
+import { getRows, SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, SUPABASE_ANON_KEY } from "../_utils/mindease";
 
 export const runtime = "nodejs";
 
+/** Enough for a household or office sharing one connection. */
+const MAX_PER_HOUR = 8;
 const WRITE_KEY = SUPABASE_SERVICE_ROLE_KEY ?? SUPABASE_ANON_KEY;
 
 export async function GET() {
@@ -65,7 +67,7 @@ export async function POST(req: Request) {
     if (!consentAccepted) return NextResponse.json({ error: "Consent is required to continue." }, { status: 400 });
     if (!WRITE_KEY) return NextResponse.json({ error: "Lead capture is not configured." }, { status: 500 });
 
-    const forwardedIp = headerValue(req, ["cf-connecting-ip", "x-real-ip", "x-forwarded-for"]).split(",")[0].trim();
+    const forwardedIp = headerValue(req, ["x-real-ip", "x-forwarded-for", "cf-connecting-ip"]).split(",")[0].trim();
     const geoCity = headerValue(req, ["x-vercel-ip-city", "cf-ipcity"]);
     const region = headerValue(req, ["x-vercel-ip-country-region", "cf-region"]);
     const countryCode = headerValue(req, ["x-vercel-ip-country", "cf-ipcountry"]).toUpperCase().slice(0, 2);
@@ -73,6 +75,13 @@ export async function POST(req: Request) {
     const utmSource = clean(body.utmSource, 120);
     const utmCampaign = clean(body.utmCampaign, 160);
     const leadScore = Math.min(100, 40 + (method === "whatsapp" ? 15 : 10) + (city ? 10 : 0) + (utmSource || utmCampaign ? 10 : 0));
+
+    const ipHash = await hashIp(forwardedIp);
+    if (ipHash) {
+      const hourAgo = new Date(Date.now() - 3600000).toISOString();
+      const recent = await getRows("leads", `ip_hash=eq.${ipHash}&created_at=gte.${encodeURIComponent(hourAgo)}&select=id&limit=${MAX_PER_HOUR}`);
+      if (recent.length >= MAX_PER_HOUR) return NextResponse.json({ error: "Too many requests. Please try again in an hour." }, { status: 429 });
+    }
 
     // Save lead to Supabase
       const saveResponse = await fetch(`${SUPABASE_URL}/rest/v1/leads`, {
@@ -92,7 +101,7 @@ export async function POST(req: Request) {
           region: region || null,
           country_code: countryCode || null,
           ip_prefix: maskIp(forwardedIp) || null,
-          ip_hash: (await hashIp(forwardedIp)) || null,
+          ip_hash: ipHash || null,
           source,
           page_url: clean(body.pageUrl, 1000) || null,
           landing_page: clean(body.landingPage, 1000) || null,
@@ -114,8 +123,7 @@ export async function POST(req: Request) {
         }),
       });
       if (!saveResponse.ok) {
-        const detail = await saveResponse.json().catch(() => ({}));
-        return NextResponse.json({ error: detail?.message ?? "Could not save your details. Please try again." }, { status: 500 });
+        return NextResponse.json({ error: "Could not save your details. Please try again." }, { status: 500 });
       }
 
     // Set cookie so the gate doesn't show again

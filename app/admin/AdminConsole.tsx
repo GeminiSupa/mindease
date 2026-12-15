@@ -5,16 +5,18 @@ import Image from "next/image";
 import Link from "next/link";
 import AccountAccess from "./AccountAccess";
 import ClientManager from "./ClientManager";
+import ClinicEarnings from "./ClinicEarnings";
 import ReferralConsole from "./ReferralConsole";
+import TreatmentPlans from "./TreatmentPlans";
 import { THERAPIST_COUNTRIES, countryFlag } from "../countries";
 import { DashboardIcon, type DashboardIconName } from "../components/DashboardIcon";
 import { DashboardNav } from "../components/DashboardNav";
+import { useKeepSignedIn } from "../components/useKeepSignedIn";
 import { whenLabel } from "../dashboard-format";
+import type { PaymentStatus } from "../payment-details";
 
 type AdminSession = {
   access_token?: string;
-  refresh_token?: string;
-  expires_at?: number;
   user?: {
     id?: string;
     email?: string;
@@ -85,6 +87,7 @@ type Overview = {
     lifecycleStage: string;
     confirmationStatus: string;
     paymentReference: string;
+    paymentStatus: PaymentStatus;
     paymentInstructions: string;
     amount: string;
   }>;
@@ -275,11 +278,14 @@ function displayProfileChange(value: unknown) {
   return String(value);
 }
 
+/** Shown next to the fee. Other states need no note. */
+const PAYMENT_NOTE: Partial<Record<PaymentStatus, string>> = { paid: "Paid", due: "Not paid", checking: "To check" };
+
 function confirmAction(message: string, action: () => void) {
   if (window.confirm(message)) action();
 }
 
-type AdminSection = "overview" | "leads" | "clients" | "referrals" | "messages" | "create-therapist" | "approvals" | "profile-changes" | "therapists" | "appointments" | "availability" | "site-settings" | "blog";
+type AdminSection = "overview" | "leads" | "clients" | "referrals" | "messages" | "create-therapist" | "approvals" | "profile-changes" | "therapists" | "appointments" | "treatment-plans" | "earnings" | "availability" | "site-settings" | "blog";
 
 const adminSections: Array<{ id: AdminSection; label: string; shortLabel: string; icon: DashboardIconName }> = [
   { id: "overview", label: "Overview", shortLabel: "Overview", icon: "home" },
@@ -288,6 +294,8 @@ const adminSections: Array<{ id: AdminSection; label: string; shortLabel: string
   { id: "referrals", label: "Referral pipeline", shortLabel: "Referrals", icon: "arrows" },
   { id: "messages", label: "Client inquiries", shortLabel: "Inquiries", icon: "chat" },
   { id: "appointments", label: "Appointments", shortLabel: "Appointments", icon: "calendar" },
+  { id: "treatment-plans", label: "Treatment plans", shortLabel: "Treatment plans", icon: "clipboard" },
+  { id: "earnings", label: "Earnings", shortLabel: "Earnings", icon: "chart" },
   { id: "therapists", label: "Live therapists", shortLabel: "Therapists", icon: "star" },
   { id: "create-therapist", label: "Create therapist", shortLabel: "Create therapist", icon: "personAdd" },
   { id: "approvals", label: "Approval queue", shortLabel: "Approvals", icon: "check" },
@@ -328,9 +336,20 @@ export function AdminConsole() {
   }, [session?.user?.email]);
 
   const loadOverview = useCallback(async (accessToken = session?.access_token) => {
-    const response = await fetch("/api/admin/overview", {
-      headers: apiHeaders(accessToken),
-    });
+    const read = () => fetch("/api/admin/overview", { headers: apiHeaders(accessToken), cache: "no-store" });
+    let response = await read();
+    if (response.status === 401 || response.status === 403) {
+      // The sign-in may only need renewing. If it cannot be renewed, show the sign-in page, never an empty dashboard.
+      const renewed = await fetch("/api/admin/session", { cache: "no-store" });
+      if (!renewed.ok) {
+        setSession(null);
+        setOverview(emptyOverview);
+        setNotice("");
+        setError("Your admin session has ended. Please sign in again.");
+        return;
+      }
+      response = await read();
+    }
     const body = (await response.json()) as Overview & { error?: string };
 
     if (!response.ok) {
@@ -348,10 +367,10 @@ export function AdminConsole() {
     void fetch("/api/admin/session", { cache: "no-store" })
       .then(async (response) => {
         if (!response.ok) return null;
-        return (await response.json()) as { user?: AdminSession["user"]; access_token?: string };
+        return (await response.json()) as { user?: AdminSession["user"] };
       })
       .then((body) => {
-        if (body?.user) setSession({ user: body.user, access_token: body.access_token });
+        if (body?.user) setSession({ user: body.user });
       })
       .finally(() => setCheckingSession(false));
   }, []);
@@ -377,6 +396,7 @@ export function AdminConsole() {
 
       const nextSession = body as AdminSession;
       setSession(nextSession);
+      setPassword("");
       setNotice("Signed in.");
       await loadOverview(nextSession.access_token);
     } catch (err) {
@@ -537,6 +557,8 @@ export function AdminConsole() {
 
     return () => window.clearTimeout(timer);
   }, [loadOverview, session]);
+
+  useKeepSignedIn("/api/admin/session", Boolean(session));
 
   function signOut() {
     void fetch("/api/admin/logout", { method: "POST" });
@@ -982,6 +1004,22 @@ export function AdminConsole() {
     }
   }
 
+  async function approveAllSlots(ids: string[]) {
+    if (!session) return;
+    setSaving(true);
+    setError("");
+    setNotice("");
+    const failed: string[] = [];
+    for (const id of ids) {
+      const response = await fetch("/api/admin/availability", { method: "PATCH", headers: apiHeaders(session.access_token, true), body: JSON.stringify({ id, action: "approve" }) }).catch(() => null);
+      if (!response?.ok) failed.push(((await response?.json().catch(() => null)) as { error?: string } | null)?.error ?? "Could not approve a slot.");
+    }
+    if (failed.length) setError(`${failed.length} of ${ids.length} slots were not approved. ${failed[0]}`);
+    else setNotice(`${ids.length} slots approved.`);
+    await loadOverview().catch(() => undefined);
+    setSaving(false);
+  }
+
   async function saveContactSettings(event: React.FormEvent) {
     event.preventDefault();
     if (!session) return;
@@ -1101,6 +1139,9 @@ export function AdminConsole() {
   const pendingProfileChanges = overview.pendingProfileChanges ?? [];
   const blogPosts = overview.blogPosts ?? [];
   const availabilitySlots = overview.availabilitySlots ?? [];
+  const pendingSlots = availabilitySlots.filter((slot) => slot.approvalStatus === "pending");
+  const sortedSlots = [...pendingSlots, ...availabilitySlots.filter((slot) => slot.approvalStatus !== "pending")];
+  const paymentsToCheck = appointments.filter((item) => item.paymentStatus === "checking").length;
   const leads = overview.leads ?? [];
   const filteredLeads = leads.filter((lead) => {
     if (leadsFilter !== "all" && lead.contactMethod !== leadsFilter) return false;
@@ -1120,8 +1161,8 @@ export function AdminConsole() {
           label: section.shortLabel,
           tabLabel: section.id === "appointments" ? "Bookings" : undefined,
           icon: section.icon,
-          count: section.id === "leads" ? leads.length : section.id === "messages" ? openMessageCount : section.id === "approvals" ? (stats?.pendingTherapists ?? 0) : 0,
-          urgent: section.id === "messages" || section.id === "approvals",
+          count: section.id === "leads" ? leads.length : section.id === "messages" ? openMessageCount : section.id === "approvals" ? (stats?.pendingTherapists ?? 0) : section.id === "appointments" ? paymentsToCheck : section.id === "availability" ? pendingSlots.length : 0,
+          urgent: ["messages", "approvals", "appointments", "availability"].includes(section.id),
         }))}
         label="Admin sections"
         onSelect={setActiveSection}
@@ -1141,7 +1182,6 @@ export function AdminConsole() {
         {error ? (
           <section className="admin-warning" role="alert">
             <strong>{error}</strong>
-            <p>Some clinic information could not load. Check the site connection and try again.</p>
           </section>
         ) : null}
         {notice ? <p className="admin-notice inline" role="status">{notice}</p> : null}
@@ -1177,7 +1217,7 @@ export function AdminConsole() {
         {activeSection === "overview" ? (
           <section className="admin-command-grid" aria-label="Common admin tasks">
             <button onClick={() => setActiveSection("messages")} type="button"><DashboardIcon name="chat" /><strong>Review inquiries</strong><small>{openMessageCount} currently open</small></button>
-            <button onClick={() => setActiveSection("appointments")} type="button"><DashboardIcon name="calendar" /><strong>Manage appointments</strong><small>{appointments.length} requests in view</small></button>
+            <button onClick={() => setActiveSection("appointments")} type="button"><DashboardIcon name="calendar" /><strong>Manage appointments</strong><small>{paymentsToCheck ? `${paymentsToCheck} ${paymentsToCheck === 1 ? "payment" : "payments"} to check` : `${appointments.length} in view`}</small></button>
             <button onClick={() => setActiveSection("approvals")} type="button"><DashboardIcon name="check" /><strong>Clear approval queue</strong><small>{stats?.pendingTherapists ?? 0} profiles or edits</small></button>
             <button onClick={() => setActiveSection("create-therapist")} type="button"><DashboardIcon name="personAdd" /><strong>Add a therapist</strong><small>Create secure portal access</small></button>
           </section>
@@ -1553,8 +1593,9 @@ export function AdminConsole() {
                     <div><span>Therapist</span><strong>{appointment.therapist || "Not assigned"}</strong></div>
                     <div><span>Schedule</span><strong>{whenLabel(appointment.time)}</strong></div>
                     <div><span>Progress</span><strong>{friendlyLabel(appointment.lifecycleStage)} · {friendlyLabel(appointment.confirmationStatus)}</strong></div>
-                    <div><span>Amount</span><strong>{appointment.amount}</strong></div>
+                    <div><span>Amount</span><strong>{appointment.amount}{PAYMENT_NOTE[appointment.paymentStatus] ? ` · ${PAYMENT_NOTE[appointment.paymentStatus]}` : ""}</strong></div>
                   </div>
+                  {appointment.paymentStatus === "checking" ? <p className="payment-check">The client says they paid by JazzCash. Transaction ID: <strong>{appointment.paymentReference}</strong>. Find it in JazzCash, check the amount, then select Record payment.</p> : null}
                   <div className="appointment-fields">
                     <label>Payment reference<input value={appointmentDrafts[appointment.id]?.paymentReference ?? appointment.paymentReference ?? ""} onChange={(event) => updateAppointmentDraft(appointment.id, "paymentReference", event.target.value)} placeholder="Receipt or transaction ID" /></label>
                     <label>Admin note<input value={appointmentDrafts[appointment.id]?.adminNotes ?? ""} onChange={(event) => updateAppointmentDraft(appointment.id, "adminNotes", event.target.value)} placeholder="Private internal note" /></label>
@@ -1564,9 +1605,9 @@ export function AdminConsole() {
                       Payment pending
                     </button>
                     <button
-                      disabled={saving}
+                      disabled={saving || appointment.paymentStatus === "paid"}
                       onClick={() => confirmAction(
-                        `Record payment for appointment ${appointment.id}? Verify the payment reference first.`,
+                        `Record ${appointment.amount} as received from ${appointment.client}? Check the payment in JazzCash first.`,
                         () => void updateAppointment(appointment.id, "record_payment"),
                       )}
                       type="button"
@@ -1579,7 +1620,7 @@ export function AdminConsole() {
                     <button
                       disabled={saving}
                       onClick={() => confirmAction(
-                        `Mark appointment ${appointment.id} as complete?`,
+                        `Mark the session with ${appointment.client} as complete?`,
                         () => void updateAppointment(appointment.id, "complete"),
                       )}
                       type="button"
@@ -1590,7 +1631,7 @@ export function AdminConsole() {
                       className="danger-link"
                       disabled={saving}
                       onClick={() => confirmAction(
-                        `Cancel appointment ${appointment.id} for ${appointment.client}?`,
+                        `Cancel the appointment for ${appointment.client}?`,
                         () => void updateAppointment(appointment.id, "cancel"),
                       )}
                       type="button"
@@ -1608,6 +1649,9 @@ export function AdminConsole() {
               ) : null}
             </div>
           </article>
+
+          <TreatmentPlans active={activeSection === "treatment-plans"} />
+          <ClinicEarnings active={activeSection === "earnings"} />
 
           <article className="admin-panel wide" id="therapists">
             <div className="admin-panel-head">
@@ -1720,7 +1764,7 @@ export function AdminConsole() {
                     <summary>Coordinator notes &amp; payment</summary>
                     <div>
                       <label>Coordinator note<textarea value={messageDrafts[message.id]?.note ?? message.coordinatorNote ?? ""} onChange={(event) => updateMessageDraft(message.id, "note", event.target.value)} placeholder="Add a concise internal note…" /></label>
-                      <label>Payment instructions<textarea value={messageDrafts[message.id]?.paymentInstructions ?? ""} onChange={(event) => updateMessageDraft(message.id, "paymentInstructions", event.target.value)} placeholder="Add payment steps to send…" /></label>
+                      <label>Extra payment note<textarea value={messageDrafts[message.id]?.paymentInstructions ?? ""} onChange={(event) => updateMessageDraft(message.id, "paymentInstructions", event.target.value)} placeholder="Optional. Clients already see the JazzCash steps." /></label>
                     </div>
                   </details>
 
@@ -1750,24 +1794,25 @@ export function AdminConsole() {
             <div className="admin-panel-head">
               <div>
                 <span>Availability approval</span>
-                <h2>Recurring slots and blocked time</h2>
+                <h2>Therapist time slots</h2>
               </div>
+              {pendingSlots.length > 1 ? <button disabled={saving} onClick={() => confirmAction(`Approve all ${pendingSlots.length} waiting slots?`, () => void approveAllSlots(pendingSlots.map((slot) => slot.id)))} type="button">Approve all {pendingSlots.length}</button> : null}
             </div>
             <div className="admin-list">
-              {availabilitySlots.map((slot) => (
+              {sortedSlots.map((slot) => (
                 <div key={slot.id}>
                   <strong>{slot.therapistName}</strong>
                   <p>
                     {slot.startsAt ? whenLabel(slot.startsAt) : "No start"} -{" "}
                     {slot.endsAt ? whenLabel(slot.endsAt) : "No end"}
                   </p>
-                  <small>{friendlyLabel(slot.slotType)} · {slot.isBooked ? "Booked" : "Open"}</small>
+                  <small>{slot.slotType === "blocked" ? "Blocked time" : slot.isBooked ? "Booked" : "Free for sessions"}</small>
                   <em>{friendlyLabel(slot.approvalStatus)}</em>
-                  <div className="admin-actions">
-                    <button className="primary-action" disabled={saving} onClick={() => void reviewAvailability(slot.id, "approve")} type="button">
+                  {slot.isBooked ? null : <div className="admin-actions">
+                    {slot.approvalStatus === "approved" ? null : <button className="primary-action" disabled={saving} onClick={() => void reviewAvailability(slot.id, "approve")} type="button">
                       Approve
-                    </button>
-                    <button
+                    </button>}
+                    {slot.approvalStatus === "approved" ? null : <button
                       disabled={saving}
                       onClick={() => confirmAction(
                         `Override conflict checks and approve this slot for ${slot.therapistName}?`,
@@ -1775,9 +1820,9 @@ export function AdminConsole() {
                       )}
                       type="button"
                     >
-                      Override approve
-                    </button>
-                    <button
+                      Approve even if it overlaps
+                    </button>}
+                    {slot.approvalStatus === "declined" ? null : <button
                       className="danger-link"
                       disabled={saving}
                       onClick={() => confirmAction(
@@ -1787,8 +1832,8 @@ export function AdminConsole() {
                       type="button"
                     >
                       Decline
-                    </button>
-                  </div>
+                    </button>}
+                  </div>}
                 </div>
               ))}
               {availabilitySlots.length === 0 ? (

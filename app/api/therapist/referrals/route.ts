@@ -6,19 +6,32 @@ async function addLog(referralId: string, actorId: string, event: string) {
   await serviceFetch("/rest/v1/referral_access_logs", { method: "POST", headers: { prefer: "return=minimal" }, body: JSON.stringify({ referral_id: referralId, actor_id: actorId, actor_role: "therapist", event }) });
 }
 
+const CONSENTED = ["client_consented", "ready_to_book", "booked"];
+// Named columns only. The row also holds the client's consent token and the
+// coordinator's private note, which a therapist must never receive.
+const COLUMNS = "id,lead_id,status,client_display_name,presenting_concern,limited_summary,urgency,risk_level,preferred_language,preferred_format,preferred_times,match_reason,created_at,updated_at";
+
+/** Before the client consents, the therapist sees initials instead of the name. */
+function initials(name: string) {
+  return name.split(/\s+/).filter(Boolean).slice(0, 3).map((part) => `${part.charAt(0).toUpperCase()}.`).join(" ") || "New client";
+}
+
 export async function GET(request: Request) {
   const session = await requireTherapist(request);
   if (!session) return json({ error: "Unauthorized" }, 401);
   const therapistId = value(session.therapist, ["id"]);
-  const referrals = await getRows("client_referrals", `therapist_id=eq.${encodeURIComponent(therapistId)}&status=not.in.(transferred,closed)&select=*&order=updated_at.desc&limit=100`);
+  const referrals = await getRows("client_referrals", `therapist_id=eq.${encodeURIComponent(therapistId)}&status=not.in.(transferred,closed)&select=${COLUMNS}&order=updated_at.desc&limit=100`);
   const messages = await getRows("referral_messages", `referral_id=in.(${referrals.map((item) => item.id).filter(Boolean).join(",") || "00000000-0000-0000-0000-000000000000"})&select=*&order=created_at.asc&limit=500`);
-  const consentedLeadIds = referrals.filter((item) => ["client_consented", "ready_to_book", "booked"].includes(String(item.status))).map((item) => item.lead_id).filter(Boolean);
+  const consentedLeadIds = referrals.filter((item) => CONSENTED.includes(String(item.status))).map((item) => item.lead_id).filter(Boolean);
   const leads = consentedLeadIds.length ? await getRows("leads", `id=in.(${consentedLeadIds.join(",")})&select=id,name,contact_method,contact_value,city,timezone`) : [];
   const bookedIds = referrals.filter((item) => String(item.status) === "booked").map((item) => item.id).filter(Boolean);
   const sessions = bookedIds.length
     ? await getRows("appointments", `referral_id=in.(${bookedIds.join(",")})&therapist_id=eq.${encodeURIComponent(therapistId)}&status=not.in.(cancelled)&select=id,referral_id,scheduled_at,duration_minutes,status,meeting_url,meeting_provider,client_timezone&order=scheduled_at.asc`)
     : [];
-  return json({ referrals, messages, leads, sessions });
+  return json({
+    referrals: referrals.map((item) => (CONSENTED.includes(String(item.status)) ? item : { ...item, lead_id: null, client_display_name: initials(value(item, ["client_display_name"])) })),
+    messages, leads, sessions,
+  });
 }
 
 export async function PATCH(request: Request) {

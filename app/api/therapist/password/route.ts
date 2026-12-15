@@ -1,45 +1,29 @@
-import { json, SUPABASE_ANON_KEY, SUPABASE_URL } from "../../_utils/mindease";
+import { passwordProblem, sendPasswordReset, updateOwnAccount } from "../../_utils/accounts";
+import { json } from "../../_utils/mindease";
 
+export const runtime = "nodejs";
+
+/** "Forgot password": always answers the same way so it does not reveal which emails have accounts. */
 export async function POST(request: Request) {
-  if (!SUPABASE_ANON_KEY) return json({ error: "Password recovery is not configured." }, 500);
-
-  const body = (await request.json()) as Record<string, unknown>;
+  const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
   const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
-  if (!email) return json({ error: "Email is required." }, 400);
-
-  const origin = new URL(request.url).origin;
-  const response = await fetch(`${SUPABASE_URL}/auth/v1/recover?redirect_to=${encodeURIComponent(`${origin}/therapist/login`)}`, {
-    method: "POST",
-    headers: { apikey: SUPABASE_ANON_KEY, "content-type": "application/json" },
-    body: JSON.stringify({ email }),
-  });
-  if (!response.ok) {
-    const result = await response.json().catch(() => ({}));
-    return json({ error: result?.msg ?? result?.message ?? "Could not send password reset email." }, response.status);
-  }
-
+  if (!email) return json({ error: "Enter your email address first." }, 400);
+  await sendPasswordReset(email, `${new URL(request.url).origin}/therapist/login`);
   return json({ sent: true });
 }
 
+/**
+ * Finishes recovery with the one-time token from the reset email link. A
+ * signed-in therapist changes their password in Account & security, which asks
+ * for the current one.
+ */
 export async function PATCH(request: Request) {
-  if (!SUPABASE_ANON_KEY) return json({ error: "Password changes are not configured." }, 500);
-
-  const bearer = request.headers.get("authorization")?.replace(/^Bearer\s+/i, "");
-  const cookies = request.headers.get("cookie") ?? "";
-  const cookieToken = cookies.split(";").map((item) => item.trim()).find((item) => item.startsWith("mindease-therapist-access="))?.split("=").slice(1).join("=");
-  const token = bearer || (cookieToken ? decodeURIComponent(cookieToken) : "");
-  if (!token) return json({ error: "Therapist access required." }, 403);
-
-  const body = (await request.json()) as Record<string, unknown>;
-  const password = typeof body.password === "string" ? body.password : "";
-  if (password.length < 8) return json({ error: "Password must be at least 8 characters." }, 400);
-
-  const response = await fetch(`${SUPABASE_URL}/auth/v1/user`, {
-    method: "PUT",
-    headers: { apikey: SUPABASE_ANON_KEY, authorization: `Bearer ${token}`, "content-type": "application/json" },
-    body: JSON.stringify({ password }),
-  });
-  const result = await response.json().catch(() => ({}));
-  if (!response.ok) return json({ error: result?.msg ?? result?.message ?? "Could not change password." }, response.status);
+  const token = request.headers.get("authorization")?.replace(/^Bearer\s+/i, "").trim() ?? "";
+  if (!token) return json({ error: "This reset link has expired. Request a new one." }, 401);
+  const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
+  const problem = passwordProblem(body.password);
+  if (problem) return json({ error: problem }, 400);
+  const result = await updateOwnAccount(token, { password: String(body.password) });
+  if (result.error) return json({ error: result.error }, 400);
   return json({ changed: true });
 }

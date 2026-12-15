@@ -5,6 +5,7 @@ import {
   SUPABASE_SERVICE_ROLE_KEY,
   value,
 } from "../../_utils/mindease";
+import { releaseSlot } from "../../_utils/slots";
 
 async function queuePlaceholderNotification(appointment: Record<string, unknown>, action: string) {
   const email = value(appointment, ["client_email"], "");
@@ -49,6 +50,10 @@ export async function POST(request: Request) {
   );
   const appointment = appointments[0];
   if (!appointment) return json({ error: "Appointment confirmation link is invalid." }, 404);
+  // An old link must not cancel or reset a session that has moved on.
+  if (value(appointment, ["client_confirmation_status"], "pending") !== "pending" || value(appointment, ["status"]) !== "requested") {
+    return json({ error: "This link has already been used. Please contact the coordinator to change your session." }, 409);
+  }
 
   const update =
     action === "confirm"
@@ -73,16 +78,13 @@ export async function POST(request: Request) {
       body: JSON.stringify(update),
     },
   );
-  const result = await response.json();
+  if (!response.ok) return json({ error: "Could not update appointment." }, response.status);
 
-  if (!response.ok) {
-    return json({ error: result?.message ?? "Could not update appointment." }, response.status);
-  }
-
+  if (action === "decline") await releaseSlot(appointment.availability_slot_id, value(appointment, ["id"]));
   await queuePlaceholderNotification(appointment, action);
 
   return json({
-    appointment: Array.isArray(result) ? result[0] : result,
+    status: update.status,
     notificationConfigured: false,
   });
 }
