@@ -1,5 +1,6 @@
 import { getRows, json, requireAdmin, serviceFetch, SUPABASE_SERVICE_ROLE_KEY, value, writeAuditLog } from "../../_utils/mindease";
 import { claimSlot, releaseSlot } from "../../_utils/slots";
+import { cleanFee } from "../../_utils/payments";
 import { cleanEmail, getAuthAccount } from "../../_utils/accounts";
 import { cancelMeetEvent, cancelMeetEvents, createMeetEvent, googleStatus, updateMeetEvent, type MeetEventInput } from "../../_utils/google";
 import { isValidTimezone } from "../../../session-utils";
@@ -146,6 +147,16 @@ async function scheduleSession(id: string, adminId: string, body: Record<string,
     ? { referralId: id, startsAt, durationMinutes: duration, guests: await sessionGuests(therapist, lead, body.inviteClient === true) }
     : null;
   if (meetInput && oldEventId) meetingUrl = value(existing, ["meeting_url"]);
+
+  // The coordinator may set this session's fee; otherwise it keeps its fee, or takes the therapist's usual fee.
+  const typedFee = cleanFee(body.amount);
+  if (body.amount !== undefined && body.amount !== "" && typedFee === null) return json({ error: "Enter the session fee as a whole number, for example 2500." }, 400);
+  const keptFee = existing ? Number(existing.amount) || 0 : Number(therapist?.session_fee) || 0;
+  const fee = typedFee ?? keptFee;
+  if (existing?.payment_recorded_at && fee !== (Number(existing.amount) || 0)) {
+    return json({ error: "This session's payment is already recorded, so its fee cannot change." }, 409);
+  }
+  const currency = existing ? value(existing, ["currency"], value(therapist ?? {}, ["currency"], "PKR")) : value(therapist ?? {}, ["currency"], "PKR");
   const appointment = {
     referral_id: id, lead_id: referral.lead_id ?? null, therapist_id: referral.therapist_id,
     ...(lead?.client_user_id ? { client_id: lead.client_user_id } : {}),
@@ -157,7 +168,7 @@ async function scheduleSession(id: string, adminId: string, body: Record<string,
     scheduled_at: startsAt.toISOString(), duration_minutes: duration,
     status: "confirmed", lifecycle_stage: "session_confirmed", client_confirmation_status: "confirmed",
     session_mode: "online", meeting_provider: provider, meeting_url: meetingUrl, client_timezone: clientTimezone,
-    amount: Number(therapist?.session_fee) || 0, currency: value(therapist ?? {}, ["currency"], "PKR"), cancelled_reason: null,
+    amount: fee, currency, cancelled_reason: null,
   };
 
   // Booking one of the therapist's free slots takes it off the list. Keeping the same slot needs no new claim.

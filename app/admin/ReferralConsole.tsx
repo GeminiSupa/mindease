@@ -219,6 +219,9 @@ function SessionPanel({ busy, call, clientName, googleConnected, lead, origin, r
   const [duration, setDuration] = useState(text(session?.duration_minutes, "50"));
   const [provider, setProvider] = useState(text(session?.meeting_provider, "jitsi"));
   const [meetingUrl, setMeetingUrl] = useState(session?.meeting_provider === "custom" ? text(session.meeting_url) : "");
+  const [fee, setFee] = useState(text(session ? session.amount : therapist?.session_fee, "0"));
+  const feeCurrency = text(session?.currency, text(therapist?.currency, "PKR"));
+  const feeLocked = Boolean(session?.payment_recorded_at);
   const clientHasEmail = lead?.contact_method === "email" || Boolean(lead?.client_user_id);
   const [inviteClient, setInviteClient] = useState(clientHasEmail);
   const [slotId, setSlotId] = useState("");
@@ -242,7 +245,7 @@ function SessionPanel({ busy, call, clientName, googleConnected, lead, origin, r
 
   async function save() {
     if (!preview) return;
-    const ok = await call("PATCH", { id: referralId, action: "schedule_session", scheduledAt: preview.toISOString(), clientTimezone: zone, durationMinutes: Number(duration), provider, meetingUrl, slotId, inviteClient: provider === "google" && inviteClient }, session ? `Session rescheduled. ${provider === "google" ? "Google Calendar guests get the new time automatically; tell" : "Send"} the client the updated time; the join link stays the same.` : `Session scheduled.${provider === "google" ? " The Google Calendar invitation has been sent." : ""} Share the join link with the client.`);
+    const ok = await call("PATCH", { id: referralId, action: "schedule_session", scheduledAt: preview.toISOString(), clientTimezone: zone, durationMinutes: Number(duration), provider, meetingUrl, slotId, inviteClient: provider === "google" && inviteClient, amount: fee }, session ? `Session rescheduled. ${provider === "google" ? "Google Calendar guests get the new time automatically; tell" : "Send"} the client the updated time; the join link stays the same.` : `Session scheduled.${provider === "google" ? " The Google Calendar invitation has been sent." : ""} Share the join link with the client.`);
     if (ok) { setEditing(false); setSlotId(""); }
   }
 
@@ -282,11 +285,12 @@ function SessionPanel({ busy, call, clientName, googleConnected, lead, origin, r
       <label>Client timezone<select value={zone} onChange={(event) => changeZone(event.target.value)}>{SESSION_TIMEZONES.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}</select></label>
       <label>Date &amp; time (client&apos;s time)<input type="datetime-local" value={when} onChange={(event) => { setWhen(event.target.value); setSlotId(""); }} /></label>
       <label>Duration<select value={duration} onChange={(event) => setDuration(event.target.value)}>{LENGTHS.map((minutes) => <option key={minutes} value={minutes}>{minutes} minutes</option>)}</select></label>
+      <label>Session fee ({feeCurrency}){feeLocked ? " – paid" : ""}<input disabled={feeLocked} inputMode="numeric" min="0" step="1" type="number" value={fee} onChange={(event) => setFee(event.target.value)} placeholder={text(therapist?.session_fee, "0")} /></label>
       <label>Video room<select value={provider} onChange={(event) => setProvider(event.target.value)}><option value="jitsi">Create private MindEase room (free)</option><option disabled={!googleConnected} value="google">Google Meet (automatic){googleConnected ? "" : " – connect Google first"}</option><option value="custom">Paste our own Google Meet / Zoom link</option></select></label>
       {provider === "google" ? <label className="wide-field google-invite"><span><input checked={inviteClient && clientHasEmail} disabled={!clientHasEmail} onChange={(event) => setInviteClient(event.target.checked)} type="checkbox" /> Also send the client a Google Calendar invitation</span><small>{clientHasEmail ? "Lets the client join straight away when signed in to Google with that email. Anyone not on the invitation has to ask to join, and only the clinic Google account can let them in." : "This client has no email on file, so only the therapist is invited. The client joins from their MindEase link and the clinic Google account has to let them in."}</small></label> : null}
       {provider === "custom" ? <label className="wide-field">Meeting link<input type="url" value={meetingUrl} onChange={(event) => setMeetingUrl(event.target.value)} placeholder="https://meet.google.com/abc-defg-hij" /></label> : null}
     </div>
     {preview ? <p className="session-preview">Client: <b>{formatInZone(preview.toISOString(), zone)}</b> · {text(therapist?.full_name, "Therapist")}: <b>{formatInZone(preview.toISOString(), therapistZone)}</b></p> : null}
-    <div className="share-row"><button disabled={busy || !preview || (provider === "custom" && !meetingUrl)} onClick={() => void save()} type="button">{busy ? "Saving…" : session ? "Save new time" : "Book session & create join link"}</button>{session ? <button className="secondary" onClick={() => setEditing(false)} type="button">Cancel</button> : null}</div>
+    <div className="share-row"><button disabled={busy || !preview || (provider === "custom" && !meetingUrl) || !/^\d+$/.test(fee)} onClick={() => void save()} type="button">{busy ? "Saving…" : session ? "Save new time" : "Book session & create join link"}</button>{session ? <button className="secondary" onClick={() => setEditing(false)} type="button">Cancel</button> : null}</div>
   </div>;
 }

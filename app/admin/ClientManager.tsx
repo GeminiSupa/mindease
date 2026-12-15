@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { guessFromPhone, SESSION_TIMEZONES } from "../session-utils";
 import AccountAccess from "./AccountAccess";
+import ClientSessions from "./ClientSessions";
 
 export type ClientLead = {
   id: string; name: string; contactMethod: string; contactValue: string; city: string; countryCode: string;
@@ -31,8 +32,8 @@ export default function ClientManager({ token, leads, selectedId, onSelect, onSa
   }, [leads, portalFilter, search]);
 
   return <article className="admin-panel wide client-manager" id="clients">
-    <div className="admin-panel-head"><div><span>Client records</span><h2>Edit client details and portal access</h2></div><b>{leads.filter((lead) => lead.hasPortal).length} with portal access</b></div>
-    <p className="therapist-panel-intro">Correct a client&apos;s name, contact details or timezone, and create or manage their client portal sign-in. Changes also update their upcoming sessions.</p>
+    <div className="admin-panel-head"><div><span>Client records</span><h2>Client details, sessions, payments and portal access</h2></div><b>{leads.filter((lead) => lead.hasPortal).length} with portal access</b></div>
+    <p className="therapist-panel-intro">Correct a client&apos;s name, contact details or timezone, see their sessions and payments, record a session that already took place, and manage their client portal sign-in.</p>
     <div className="client-manager-layout">
       <aside className="client-manager-list" aria-label="Clients">
         <label>Find a client<input onChange={(event) => setSearch(event.target.value)} placeholder="Name, phone, email or city" value={search} /></label>
@@ -100,6 +101,7 @@ function ClientEditor({ lead, token, onSaved }: { lead: ClientLead; token?: stri
       <label className="wide-field">Private coordinator notes<textarea onChange={(event) => update("notes", event.target.value)} placeholder="Never shown to therapists or the client" value={draft.notes} /></label>
       <button disabled={busy || !changed} type="submit">{busy ? "Saving…" : changed ? "Save client details" : "No changes"}</button>
     </form>
+    <ClientSessions clientName={lead.name || "The client"} leadId={lead.id} timezone={lead.timezone} token={token} />
     <AccountAccess id={lead.id} kind="client" name={lead.name || "this client"} onChanged={() => void onSaved()} suggestedEmail={lead.contactMethod === "email" ? lead.contactValue : ""} token={token} />
   </div>;
 }

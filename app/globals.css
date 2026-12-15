@@ -6245,6 +6245,14 @@ html.motion-ready [data-animate].is-visible {
 .client-manager-items small { color: #6a807c; font-size: .72rem; overflow-wrap: anywhere; }
 .client-manager-items em { background: #dff4ef; border-radius: 999px; color: #0a7f77; font-size: .62rem; font-style: normal; font-weight: 900; padding: 2px 7px; position: absolute; right: 9px; top: 9px; }
 .client-editor { display: grid; gap: 10px; align-content: start; }
+.client-session-list { display: grid; gap: 6px; list-style: none; margin: 0; padding: 0; }
+.client-session-list li { align-items: center; background: #fff; border: 1px solid #e2eeeb; border-radius: 11px; display: flex; flex-wrap: wrap; gap: 6px 14px; justify-content: space-between; padding: 10px 12px; }
+.client-session-list li div { display: grid; gap: 2px; }
+.client-session-list li div:last-child { text-align: right; }
+.client-session-list strong, .client-session-list b { color: #173c38; font-size: .86rem; }
+.client-session-list small { color: #66807b; font-size: .76rem; }
+.client-session-check > span { align-items: center; display: flex; gap: 8px; }
+.client-session-check input[type="checkbox"] { flex: none; min-height: 0; width: auto; }
 .client-editor-head span { color: var(--admin-accent); font-size: .66rem; font-weight: 900; letter-spacing: .07em; text-transform: uppercase; }
 .client-editor-head h3 { color: #173c38; font-size: 1.25rem; margin: 2px 0; }
 .client-editor-head small { color: #6a807c; }

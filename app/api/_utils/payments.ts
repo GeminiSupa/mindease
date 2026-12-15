@@ -1,6 +1,13 @@
 import { cleanTransactionId, type PaymentStatus } from "../../payment-details";
 import { getRows, serviceFetch, value, writeAuditLog, type RecordLike } from "./mindease";
 
+/** A session fee typed by the coordinator: a whole amount from 0 to 1,000,000, or null when missing or invalid. */
+export function cleanFee(input: unknown) {
+  if (input === null || input === undefined || input === "") return null;
+  const fee = Number(input);
+  return Number.isFinite(fee) && fee >= 0 && fee <= 1_000_000 ? Math.round(fee) : null;
+}
+
 /** A session is paid only after MindEase has recorded the payment. */
 export function paymentStatus(row: RecordLike): PaymentStatus {
   const status = value(row, ["status"]);
