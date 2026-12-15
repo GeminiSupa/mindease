@@ -1168,6 +1168,7 @@ export function AdminConsole() {
     return !query || [lead.name, lead.contactValue, lead.city, lead.inferredCity, lead.utmCampaign].some((value) => value?.toLowerCase().includes(query));
   });
   const openMessageCount = messages.filter((message) => message.status.toLowerCase() === "open").length;
+  const pendingEditCount = pendingProfileChanges.filter((change) => change.status === "pending").length;
   const activeSectionLabel = adminSections.find((section) => section.id === activeSection)?.label ?? "Overview";
 
   return (
@@ -1179,8 +1180,8 @@ export function AdminConsole() {
           label: section.shortLabel,
           tabLabel: section.id === "appointments" ? "Bookings" : undefined,
           icon: section.icon,
-          count: section.id === "leads" ? leads.length : section.id === "messages" ? openMessageCount : section.id === "approvals" ? (stats?.pendingTherapists ?? 0) : section.id === "appointments" ? paymentsToCheck : section.id === "availability" ? pendingSlots.length : 0,
-          urgent: ["messages", "approvals", "appointments", "availability"].includes(section.id),
+          count: section.id === "leads" ? leads.length : section.id === "messages" ? openMessageCount : section.id === "approvals" ? pendingTherapists.length : section.id === "profile-changes" ? pendingEditCount : section.id === "appointments" ? paymentsToCheck : section.id === "availability" ? pendingSlots.length : 0,
+          urgent: ["messages", "approvals", "profile-changes", "appointments", "availability"].includes(section.id),
         }))}
         label="Admin sections"
         onSelect={openSection}
@@ -1236,7 +1237,7 @@ export function AdminConsole() {
           <section className="admin-command-grid" aria-label="Common admin tasks">
             <button onClick={() => setActiveSection("messages")} type="button"><DashboardIcon name="chat" /><strong>Review inquiries</strong><small>{openMessageCount} currently open</small></button>
             <button onClick={() => setActiveSection("appointments")} type="button"><DashboardIcon name="calendar" /><strong>Manage appointments</strong><small>{paymentsToCheck ? `${paymentsToCheck} ${paymentsToCheck === 1 ? "payment" : "payments"} to check` : `${appointments.length} in view`}</small></button>
-            <button onClick={() => setActiveSection("approvals")} type="button"><DashboardIcon name="check" /><strong>Clear approval queue</strong><small>{stats?.pendingTherapists ?? 0} profiles or edits</small></button>
+            <button onClick={() => setActiveSection(pendingTherapists.length || !pendingEditCount ? "approvals" : "profile-changes")} type="button"><DashboardIcon name="check" /><strong>Clear approval queue</strong><small>{pendingTherapists.length} new {pendingTherapists.length === 1 ? "profile" : "profiles"} · {pendingEditCount} profile {pendingEditCount === 1 ? "edit" : "edits"}</small></button>
             <button onClick={() => setActiveSection("create-therapist")} type="button"><DashboardIcon name="personAdd" /><strong>Add a therapist</strong><small>Create secure portal access</small></button>
           </section>
         ) : null}
