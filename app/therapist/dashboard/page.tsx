@@ -8,6 +8,7 @@ import ClinicalWorkspace from "./ClinicalWorkspace";
 import EarningsPanel, { type Earnings } from "./EarningsPanel";
 import ReferralInbox from "./ReferralInbox";
 import SessionsPanel, { splitSessions, type Appointment } from "./SessionsPanel";
+import TherapistGuide, { TherapistChecklist, type GuideStatus } from "./TherapistGuide";
 import { DashboardIcon, type DashboardIconName } from "../../components/DashboardIcon";
 import { DashboardNav } from "../../components/DashboardNav";
 import { useKeepSignedIn } from "../../components/useKeepSignedIn";
@@ -78,7 +79,8 @@ type TherapistSection =
   | "referrals"
   | "reviews"
   | "clinical-records"
-  | "security";
+  | "security"
+  | "guide";
 
 const therapistSections: Array<{ id: TherapistSection; label: string; tabLabel?: string; icon: DashboardIconName }> = [
   { id: "overview", label: "Overview", icon: "home" },
@@ -90,6 +92,7 @@ const therapistSections: Array<{ id: TherapistSection; label: string; tabLabel?:
   { id: "reviews", label: "Review queue", icon: "check" },
   { id: "clinical-records", label: "Clinical records", tabLabel: "Records", icon: "clipboard" },
   { id: "security", label: "Account & security", icon: "lock" },
+  { id: "guide", label: "Guide & ground rules", tabLabel: "Guide", icon: "document" },
 ];
 
 function isTherapistSection(value: string): value is TherapistSection {
@@ -398,6 +401,16 @@ export default function TherapistDashboard() {
   const pendingReviewCount = changeRequests.filter((request) => request.status === "pending").length;
   const openSlotCount = slots.filter((slot) => !slot.isBooked && slot.slotType !== "blocked" && slot.approvalStatus === "approved").length;
   const upcomingCount = splitSessions(appointments, loadedAt).upcoming.length;
+  const guideStatus: GuideStatus = {
+    hasPhoto: Boolean(therapist?.profile_image_url),
+    hasBio: Boolean(therapist?.bio?.trim()),
+    hasFee: Number(therapist?.session_fee) > 0,
+    profileLive: Boolean(therapist?.is_active),
+    pendingEdits: pendingReviewCount,
+    openSlots: openSlotCount,
+    upcoming: upcomingCount,
+    notesToWrite: appointments.filter((item) => item.status === "completed" && !item.noteSigned).length,
+  };
 
   return (
     <main className="admin-shell therapist-shell dash" id="main-content" aria-busy={saving} data-active-section={activeSection}>
@@ -469,7 +482,9 @@ export default function TherapistDashboard() {
               <button onClick={() => showSection("earnings")} type="button"><DashboardIcon name="card" /><strong>See your earnings</strong><small>Your {THERAPIST_SHARE_PERCENT}% share of session fees</small></button>
               <button onClick={() => showSection("profile")} type="button"><DashboardIcon name="person" /><strong>Update profile</strong><small>Submit public details for review</small></button>
               <button onClick={() => showSection("clinical-records")} type="button"><DashboardIcon name="clipboard" /><strong>Open clinical records</strong><small>Write notes and treatment plans</small></button>
+              <button onClick={() => showSection("guide")} type="button"><DashboardIcon name="document" /><strong>Guide &amp; ground rules</strong><small>Where to update things and how MindEase works</small></button>
             </div>
+            <TherapistChecklist onGo={showSection} status={guideStatus} />
           </article>
 
           <ClinicalWorkspace appointments={appointments} onNoteSigned={() => void loadDashboard(session?.access_token).catch(() => undefined)} target={noteTarget} />
@@ -575,6 +590,8 @@ export default function TherapistDashboard() {
               ) : null}
             </div>
           </article>
+
+          <TherapistGuide onGo={showSection} status={guideStatus} />
 
           <article className="admin-panel wide" id="security">
             <div className="admin-panel-head">

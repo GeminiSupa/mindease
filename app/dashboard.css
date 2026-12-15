@@ -722,3 +722,47 @@ html:has(.dash) { scrollbar-gutter: stable; }
 }
 .pay-card p.pay-local { background: #fff; border-radius: 12px; color: #33423f; padding: 10px 14px; }
 .pay-card p.pay-local small a { color: inherit; text-decoration: underline; }
+
+/* ── Therapist guide & getting-started checklist ── */
+.therapist-shell[data-active-section="guide"] #guide { display: block; }
+
+.dash .therapist-checklist { background: var(--fill); border-radius: var(--r-card); margin-top: 16px; padding: 18px; }
+.dash .therapist-checklist-head { align-items: center; display: flex; gap: 12px; justify-content: space-between; }
+.dash .therapist-checklist-head span { color: var(--accent); font-size: var(--foot); font-weight: 800; letter-spacing: .04em; text-transform: uppercase; }
+.dash .therapist-checklist-head h3 { color: var(--ink); font-size: var(--headline); margin: 2px 0 0; }
+.dash .therapist-checklist-bar { background: var(--fill-strong); border-radius: 999px; height: 6px; margin: 14px 0 6px; overflow: hidden; }
+.dash .therapist-checklist-bar i { background: var(--accent); border-radius: inherit; display: block; height: 100%; transition: width .3s ease; }
+.dash .therapist-checklist ol { display: grid; gap: 8px; list-style: none; margin: 10px 0 0; padding: 0; }
+.dash .therapist-checklist li { align-items: center; background: #fff; border-radius: var(--r-row); display: grid; gap: 12px; grid-template-columns: 26px minmax(0, 1fr) auto; padding: 12px 14px; }
+.dash .therapist-checklist li strong { color: var(--ink); display: block; font-size: var(--sub); }
+.dash .therapist-checklist li small { color: var(--muted); font-size: var(--foot); }
+.dash .therapist-checklist li.is-done strong { color: var(--muted); text-decoration: line-through; }
+.dash .therapist-checklist-mark { align-items: center; border: 2px solid var(--line); border-radius: 999px; color: #fff; display: inline-flex; font-size: .8rem; font-weight: 900; height: 24px; justify-content: center; width: 24px; }
+.dash .therapist-checklist li.is-done .therapist-checklist-mark { background: var(--ok); border-color: var(--ok); }
+.dash .therapist-checklist li button { white-space: nowrap; }
+
+.dash .therapist-guide-title { color: var(--ink); font-size: var(--headline); margin: 26px 0 10px; }
+.dash .therapist-guide-where { display: grid; gap: 8px; }
+.dash .therapist-guide-where button { align-items: center; background: var(--fill); border: 0; border-radius: var(--r-row); color: inherit; cursor: pointer; display: grid; gap: 14px; grid-template-columns: 38px minmax(0, 1fr) auto; padding: 14px 16px; text-align: left; }
+.dash .therapist-guide-where button:hover { background: var(--accent-tint); }
+.dash .therapist-guide-where .dash-icon { background: var(--accent); border-radius: 11px; color: #fff; height: 38px; padding: 8px; width: 38px; }
+.dash .therapist-guide-where strong { color: var(--ink); display: block; font-size: var(--sub); }
+.dash .therapist-guide-where small { color: var(--muted); display: block; font-size: var(--foot); line-height: 1.45; margin-top: 2px; }
+.dash .therapist-guide-where em { color: var(--accent); font-size: var(--foot); font-style: normal; font-weight: 800; white-space: nowrap; }
+.dash .therapist-guide-steps { display: grid; gap: 8px; grid-template-columns: repeat(3, minmax(0, 1fr)); list-style: none; margin: 0; padding: 0; }
+.dash .therapist-guide-steps li { background: var(--fill); border-radius: var(--r-row); display: flex; gap: 12px; padding: 14px; }
+.dash .therapist-guide-steps li > span { align-items: center; background: var(--accent); border-radius: 999px; color: #fff; display: inline-flex; flex: 0 0 28px; font-weight: 900; height: 28px; justify-content: center; }
+.dash .therapist-guide-steps strong { color: var(--ink); display: block; font-size: var(--sub); }
+.dash .therapist-guide-steps small { color: var(--muted); font-size: var(--foot); line-height: 1.45; }
+.dash .therapist-guide-rules { display: grid; gap: 8px; margin: 0; padding-left: 20px; }
+.dash .therapist-guide-rules li { color: var(--ink-2); font-size: var(--sub); line-height: 1.5; }
+.dash .therapist-guide-help { color: var(--muted); font-size: var(--foot); margin: 18px 0 0; }
+
+@media (max-width: 720px) {
+  .dash .therapist-checklist-head { align-items: flex-start; flex-direction: column; }
+  .dash .therapist-checklist li { grid-template-columns: 26px minmax(0, 1fr); }
+  .dash .therapist-checklist li button { grid-column: 2; justify-self: start; }
+  .dash .therapist-guide-where button { grid-template-columns: 38px minmax(0, 1fr); }
+  .dash .therapist-guide-where em { grid-column: 2; }
+  .dash .therapist-guide-steps { grid-template-columns: 1fr; }
+}
