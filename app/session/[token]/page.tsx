@@ -79,7 +79,7 @@ export default function SessionJoinPage({ params }: { params: Promise<{ token: s
   return <main className="consent-page session-page" id="main-content">
     <header><Link href="/" aria-label="MindEase home"><Image src="/brand/mindease-app-icon.svg" alt="" width={44} height={44} /><strong>MindEase</strong></Link><span>🔒 Private session</span></header>
     <section className="consent-card">
-      {error ? <div className="consent-state"><span>Link unavailable</span><h1>We could not open this session.</h1><p>{error}</p><Link href="/contact">Contact the coordinator</Link></div>
+      {error ? <div className="consent-state"><span>Link unavailable</span><h1>We could not open this session.</h1><p>{error}</p><Link href="/#contact">Contact the coordinator</Link></div>
         : !data ? <div className="consent-state"><span>Secure check</span><h1>Loading your session…</h1></div>
         : <>
           <div className="consent-copy"><span>{phase === "open" ? "Your room is open" : phase === "cancelled" ? "Session cancelled" : phase === "ended" ? "Session ended" : "Upcoming online session"}</span>
