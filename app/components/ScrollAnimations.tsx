@@ -1,23 +1,23 @@
 "use client";
 
+import { usePathname } from "next/navigation";
 import { useEffect } from "react";
 
 export default function ScrollAnimations() {
+  const pathname = usePathname();
+
+  // This component lives in the layout, so it stays mounted while people move
+  // between pages. Elements that arrive later must be watched too, otherwise
+  // the CSS keeps them invisible.
   useEffect(() => {
     const root = document.documentElement;
-    const elements = document.querySelectorAll<HTMLElement>("[data-animate]");
     const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
     root.classList.add("motion-ready");
-
-    if (reduceMotion.matches) {
-      elements.forEach((element) => element.classList.add("is-visible"));
-      return () => root.classList.remove("motion-ready");
-    }
 
     const observer = new IntersectionObserver(
       (entries) => {
         for (const entry of entries) {
-          if (entry.isIntersecting) {
+          if (entry.isIntersecting || reduceMotion.matches) {
             entry.target.classList.add("is-visible");
             observer.unobserve(entry.target);
           }
@@ -26,8 +26,27 @@ export default function ScrollAnimations() {
       { threshold: 0.12, rootMargin: "0px 0px -40px 0px" },
     );
 
-    elements.forEach((el) => observer.observe(el));
+    const watch = (parent: ParentNode) => parent.querySelectorAll("[data-animate]").forEach((element) => observer.observe(element));
+    watch(document);
+    const added = new MutationObserver((changes) => {
+      for (const change of changes) {
+        for (const node of change.addedNodes) {
+          if (!(node instanceof Element)) continue;
+          if (node.matches("[data-animate]")) observer.observe(node);
+          watch(node);
+        }
+      }
+    });
+    added.observe(document.body, { childList: true, subtree: true });
 
+    return () => {
+      added.disconnect();
+      observer.disconnect();
+      root.classList.remove("motion-ready");
+    };
+  }, []);
+
+  useEffect(() => {
     const canTilt = window.matchMedia("(hover: hover) and (pointer: fine)").matches;
     const tiltElements = canTilt
       ? Array.from(document.querySelectorAll<HTMLElement>("[data-tilt]"))
@@ -58,12 +77,8 @@ export default function ScrollAnimations() {
       };
     });
 
-    return () => {
-      observer.disconnect();
-      cleanups.forEach((cleanup) => cleanup());
-      root.classList.remove("motion-ready");
-    };
-  }, []);
+    return () => cleanups.forEach((cleanup) => cleanup());
+  }, [pathname]);
 
   return null;
 }
