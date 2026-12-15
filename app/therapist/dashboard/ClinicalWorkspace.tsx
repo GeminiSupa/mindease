@@ -44,12 +44,28 @@ export default function ClinicalWorkspace({ appointments, onNoteSigned, target }
   const [uploadCategory, setUploadCategory] = useState("other");
   const [newCaseFor, setNewCaseFor] = useState("");
   const [noteSession, setNoteSession] = useState("");
+  const [jottings, setJottings] = useState("");
+  const [aiBusy, setAiBusy] = useState(false);
+  const [noteBeforeAi, setNoteBeforeAi] = useState<typeof emptyNote | null>(null);
 
   async function request(body: Record<string, unknown>) {
     const response = await fetch("/api/therapist/clinical", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
     const result = await response.json();
     if (!response.ok) throw new Error(result.error ?? "Could not save clinical record.");
     return result;
+  }
+  async function draftNoteWithAi() {
+    setAiBusy(true); setError(""); setNotice("");
+    try {
+      const response = await fetch("/api/therapist/ai", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "draft_note", jottings, format: note.format, noteType: note.noteType }) });
+      const body = (await response.json().catch(() => ({}))) as { fields?: Partial<typeof emptyNote>; error?: string };
+      if (!response.ok || !body.fields) throw new Error(body.error ?? "The AI could not draft this note.");
+      const fields = body.fields;
+      setNoteBeforeAi(note);
+      setNote((current) => ({ ...current, ...Object.fromEntries(Object.entries(fields).filter(([, value]) => typeof value === "string")) }));
+      setNotice("Draft added to the note fields below. Read and correct every field before you sign.");
+    } catch (reason) { setError(reason instanceof Error ? reason.message : "The AI could not draft this note."); }
+    finally { setAiBusy(false); }
   }
   async function loadCases() {
     const response = await fetch("/api/therapist/clinical", { cache: "no-store" });
@@ -98,7 +114,7 @@ export default function ClinicalWorkspace({ appointments, onNoteSigned, target }
   }
   async function save(action: string, payload: Record<string, unknown>) {
     setBusy(true); setError(""); setNotice("");
-    try { const result = await request({ action, caseId, ...payload }); setNotice(action === "assign_assessment" ? `Secure link created: ${window.location.origin}${result.assessmentUrl}` : action === "add_note" ? "Note signed and saved." : "Clinical record saved."); if (action === "add_note") { setNote(emptyNote); onNoteSigned(); } await loadCase(caseId); }
+    try { const result = await request({ action, caseId, ...payload }); setNotice(action === "assign_assessment" ? `Secure link created: ${window.location.origin}${result.assessmentUrl}` : action === "add_note" ? "Note signed and saved." : "Clinical record saved."); if (action === "add_note") { setNote(emptyNote); setJottings(""); setNoteBeforeAi(null); onNoteSigned(); } await loadCase(caseId); }
     catch (err) { setError(err instanceof Error ? err.message : "Could not save record."); } finally { setBusy(false); }
   }
   async function upload(file: File, category: string) {
@@ -144,6 +160,14 @@ export default function ClinicalWorkspace({ appointments, onNoteSigned, target }
         {caseSessions.length ? <label>Session<select onChange={(event) => setNoteSession(event.target.value)} value={sessionForNote?.id ?? ""}>{caseSessions.map((item) => <option key={item.id} value={item.id}>{whenLabel(item.time)}{item.noteSigned ? " (note signed)" : ""}</option>)}</select></label> : null}
         <label>Record type<select value={note.noteType} onChange={(event) => setNote((current) => ({ ...current, noteType: event.target.value }))}><option value="progress">Progress note</option><option value="psychotherapy">Private psychotherapy note</option><option value="risk">Risk review</option><option value="consultation">Consultation</option><option value="discharge">Discharge summary</option></select></label>
         <label>Format<select value={note.format} onChange={(event) => setNote((current) => ({ ...current, format: event.target.value }))}><option>DAP</option><option>SOAP</option><option>BIRP</option><option value="free">Free form</option></select></label>
+        <div className="ai-note-box">
+          <label>✨ Quick jottings for AI <small>(optional)</small><textarea placeholder="e.g. 2nd session. Reports sleeping better, still panics before work meetings. Practised box breathing, engaged well. Homework: thought record x3. No risk concerns." value={jottings} onChange={(event) => setJottings(event.target.value)} /></label>
+          <small>The AI sorts your jottings into the {note.format === "free" ? "note" : note.format} fields below. Leave out names and contact details; emails and phone numbers are removed before sending. It adds nothing you didn&apos;t write, and nothing is saved until you sign.</small>
+          <div className="share-row">
+            <button className="ai-assist-button" disabled={aiBusy || busy || jottings.trim().length < 15} onClick={() => void draftNoteWithAi()} type="button">{aiBusy ? "Drafting…" : "Draft note fields with AI"}</button>
+            {noteBeforeAi && !aiBusy ? <button className="secondary" onClick={() => { setNote(noteBeforeAi); setNoteBeforeAi(null); }} type="button">Undo AI draft</button> : null}
+          </div>
+        </div>
         {(["subjective", "objective", "assessment", "plan", "interventions", "clientResponse"] as const).map((key) => <label key={key}>{key.replace(/[A-Z]/g, (letter) => ` ${letter}`).replace(/^./, (letter) => letter.toUpperCase())}<textarea value={note[key]} onChange={(event) => setNote((current) => ({ ...current, [key]: event.target.value }))} /></label>)}
         <label>Risk level<select value={note.riskLevel} onChange={(event) => setNote((current) => ({ ...current, riskLevel: event.target.value }))}><option value="low">Low</option><option value="moderate">Moderate</option><option value="high">High</option><option value="imminent">Imminent</option></select></label>
         <button disabled={busy} type="submit">Sign and save note</button></form></section>

@@ -766,3 +766,12 @@ html:has(.dash) { scrollbar-gutter: stable; }
   .dash .therapist-guide-where em { grid-column: 2; }
   .dash .therapist-guide-steps { grid-template-columns: 1fr; }
 }
+
+/* ── AI assist buttons (therapist bio + session notes) ── */
+.dash .ai-assist-row { align-items: center; display: flex; flex-wrap: wrap; gap: 10px; margin-top: 8px; }
+.dash .ai-assist-row small { color: var(--muted); flex-basis: 100%; font-size: var(--foot); font-weight: 500; }
+.dash .ai-assist-button { background: linear-gradient(135deg, #6c4cf1, #10b3a3); border: 0; color: #fff; }
+.dash .ai-assist-button:hover:not(:disabled) { filter: brightness(1.06); }
+.dash .ai-assist-button:disabled { opacity: .55; }
+.dash .ai-note-box { background: linear-gradient(135deg, rgba(108, 76, 241, .07), rgba(16, 179, 163, .08)); border: 1px solid rgba(108, 76, 241, .18); border-radius: var(--r-row); display: grid; gap: 8px; padding: 14px; }
+.dash .ai-note-box > small { color: var(--muted); font-size: var(--foot); line-height: 1.45; }

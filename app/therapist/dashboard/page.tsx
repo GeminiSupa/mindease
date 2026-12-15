@@ -149,6 +149,8 @@ export default function TherapistDashboard() {
   const [loadedAt, setLoadedAt] = useState(0);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [bioAiBusy, setBioAiBusy] = useState(false);
+  const [bioBeforeAi, setBioBeforeAi] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [activeSection, setActiveSection] = useState<TherapistSection>("overview");
@@ -234,6 +236,28 @@ export default function TherapistDashboard() {
     setNotice("");
     window.history.pushState(null, "", `#${section}`);
     window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  async function polishBio() {
+    setBioAiBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      const response = await fetch("/api/therapist/ai", {
+        method: "POST",
+        headers: apiHeaders(session?.access_token, true),
+        body: JSON.stringify({ action: "polish_bio", bio: form.bio, title: form.title, qualifications: form.qualifications, specialization: form.specialization, languages: form.languages }),
+      });
+      const body = (await response.json().catch(() => ({}))) as { bio?: string; error?: string };
+      if (!response.ok || !body.bio) throw new Error(body.error ?? "The AI could not write your bio. Please try again.");
+      setBioBeforeAi(form.bio);
+      setForm((current) => ({ ...current, bio: body.bio as string }));
+      setNotice("AI suggestion added to your bio. Check it is accurate, edit anything, then submit for approval.");
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "The AI could not write your bio.");
+    } finally {
+      setBioAiBusy(false);
+    }
   }
 
   function updateField(field: keyof ProfileForm, value: string) {
@@ -554,6 +578,15 @@ export default function TherapistDashboard() {
               <label className="wide-field">
                 Bio
                 <textarea value={form.bio} onChange={(event) => updateField("bio", event.target.value)} />
+                <span className="ai-assist-row">
+                  <button className="ai-assist-button" disabled={bioAiBusy || saving} onClick={() => void polishBio()} type="button">
+                    {bioAiBusy ? "Writing…" : form.bio.trim() ? "✨ Polish with AI" : "✨ Write with AI"}
+                  </button>
+                  {bioBeforeAi !== null && !bioAiBusy ? (
+                    <button className="secondary" onClick={() => { setForm((current) => ({ ...current, bio: bioBeforeAi })); setBioBeforeAi(null); }} type="button">Undo AI change</button>
+                  ) : null}
+                  <small>Uses your title, qualifications, focus areas and languages. It won&apos;t add facts you didn&apos;t give.</small>
+                </span>
               </label>
               <button disabled={saving} type="submit">{saving ? "Submitting..." : "Submit edits for approval"}</button>
             </form>
