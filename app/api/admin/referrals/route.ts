@@ -1,5 +1,7 @@
 import { getRows, json, requireAdmin, serviceFetch, SUPABASE_SERVICE_ROLE_KEY, value, writeAuditLog } from "../../_utils/mindease";
 import { claimSlot, releaseSlot } from "../../_utils/slots";
+import { cleanEmail, getAuthAccount } from "../../_utils/accounts";
+import { cancelMeetEvent, cancelMeetEvents, createMeetEvent, googleStatus, updateMeetEvent, type MeetEventInput } from "../../_utils/google";
 import { isValidTimezone } from "../../../session-utils";
 
 export const runtime = "nodejs";
@@ -13,15 +15,16 @@ async function logReferral(referralId: string, actorId: string, event: string, d
 export async function GET(request: Request) {
   const admin = await requireAdmin(request);
   if (!admin) return json({ error: "Unauthorized" }, 401);
-  const [referrals, therapists, leads, messages, sessions, slots] = await Promise.all([
+  const [referrals, therapists, leads, messages, sessions, slots, google] = await Promise.all([
     getRows("client_referrals", "select=*&order=updated_at.desc&limit=300"),
     getRows("therapists", "select=id,full_name,title,specialization,languages,session_fee,currency,availability_status,approval_status,is_active,country_code&order=full_name.asc"),
-    getRows("leads", "select=id,name,contact_method,contact_value,city,country_code,timezone,lead_status,created_at&order=created_at.desc&limit=500"),
+    getRows("leads", "select=id,name,contact_method,contact_value,client_user_id,city,country_code,timezone,lead_status,created_at&order=created_at.desc&limit=500"),
     getRows("referral_messages", "select=*&order=created_at.asc&limit=1000"),
     getRows("appointments", "referral_id=not.is.null&select=id,referral_id,scheduled_at,duration_minutes,status,lifecycle_stage,meeting_url,meeting_provider,join_token,client_timezone,cancelled_reason,amount,currency,payment_recorded_at,payment_reference&order=scheduled_at.desc&limit=300"),
     getRows("availability_slots", `starts_at=gte.${encodeURIComponent(new Date().toISOString())}&is_booked=eq.false&slot_type=eq.available&approval_status=eq.approved&select=id,therapist_id,starts_at,ends_at&order=starts_at.asc&limit=1000`),
+    googleStatus(),
   ]);
-  return json({ referrals, therapists, leads, messages, sessions, slots });
+  return json({ referrals, therapists, leads, messages, sessions, slots, google });
 }
 
 export async function POST(request: Request) {
@@ -124,19 +127,25 @@ async function scheduleSession(id: string, adminId: string, body: Record<string,
   if (startsAt.getTime() < Date.now() - 5 * 60000) return json({ error: "The session time is in the past." }, 400);
   const duration = [30, 45, 50, 60, 75, 90].includes(Number(body.durationMinutes)) ? Number(body.durationMinutes) : 50;
   const clientTimezone = isValidTimezone(String(body.clientTimezone ?? "")) ? String(body.clientTimezone) : "Asia/Karachi";
-  const provider = body.provider === "custom" ? "custom" : "jitsi";
-  const [existing] = await getRows("appointments", `referral_id=eq.${encodeURIComponent(id)}&status=not.in.(cancelled,completed,no_show)&select=id,meeting_url,meeting_provider,availability_slot_id,scheduled_at&order=created_at.desc&limit=1`);
+  const provider = body.provider === "custom" || body.provider === "google" ? body.provider : "jitsi";
+  // select=* keeps working before the google_calendar_meet migration adds google_event_id.
+  const [existing] = await getRows("appointments", `referral_id=eq.${encodeURIComponent(id)}&status=not.in.(cancelled,completed,no_show)&select=*&order=created_at.desc&limit=1`);
+  const oldEventId = existing?.meeting_provider === "google" ? value(existing, ["google_event_id"]) : "";
 
   let meetingUrl = "";
   if (provider === "custom") {
     meetingUrl = checkedMeetingUrl(body.meetingUrl);
     if (!meetingUrl) return json({ error: `Paste a full https link from ${VIDEO_HOSTS.slice(0, 4).join(", ")} or another approved video service.` }, 400);
-  } else {
+  } else if (provider === "jitsi") {
     meetingUrl = existing?.meeting_provider === "jitsi" && existing.meeting_url ? String(existing.meeting_url) : privateVideoRoom();
   }
 
-  const [therapist] = await getRows("therapists", `id=eq.${encodeURIComponent(value(referral, ["therapist_id"]))}&select=id,full_name,session_fee,currency&limit=1`);
+  const [therapist] = await getRows("therapists", `id=eq.${encodeURIComponent(value(referral, ["therapist_id"]))}&select=id,user_id,full_name,session_fee,currency&limit=1`);
   const [lead] = referral.lead_id ? await getRows("leads", `id=eq.${encodeURIComponent(String(referral.lead_id))}&select=*&limit=1`) : [];
+  const meetInput: MeetEventInput | null = provider === "google"
+    ? { referralId: id, startsAt, durationMinutes: duration, guests: await sessionGuests(therapist, lead, body.inviteClient === true) }
+    : null;
+  if (meetInput && oldEventId) meetingUrl = value(existing, ["meeting_url"]);
   const appointment = {
     referral_id: id, lead_id: referral.lead_id ?? null, therapist_id: referral.therapist_id,
     ...(lead?.client_user_id ? { client_id: lead.client_user_id } : {}),
@@ -163,22 +172,53 @@ async function scheduleSession(id: string, adminId: string, body: Record<string,
   const bookedSlot = slotId || keptSlot || null;
   Object.assign(appointment, { availability_slot_id: bookedSlot });
 
+  // A new Google Meet session gets its calendar event (and Meet link) before it is saved.
+  let newEventId = "";
+  if (meetInput && !oldEventId) {
+    const created = await createMeetEvent(meetInput);
+    if ("error" in created) {
+      if (newSlot) await releaseSlot(newSlot);
+      return json({ error: created.error }, 502);
+    }
+    newEventId = created.eventId;
+    Object.assign(appointment, { meeting_url: created.meetingUrl });
+  }
+  // Only sent when Google is involved, so bookings keep working before the migration is applied.
+  if (provider === "google" || oldEventId) Object.assign(appointment, { google_event_id: provider === "google" ? oldEventId || newEventId : null });
+
   const response = existing
     ? await serviceFetch(`/rest/v1/appointments?id=eq.${encodeURIComponent(String(existing.id))}`, { method: "PATCH", headers: { prefer: "return=representation" }, body: JSON.stringify(appointment) })
     : await serviceFetch("/rest/v1/appointments", { method: "POST", headers: { prefer: "return=representation" }, body: JSON.stringify(appointment) });
   const result = await response.json();
   if (!response.ok && newSlot) await releaseSlot(newSlot);
-  if (!response.ok) return json({ error: result?.message ?? "Could not save the session. Has the referral_online_sessions migration been applied?" }, response.status);
+  if (!response.ok && newEventId) await cancelMeetEvent(newEventId);
+  if (!response.ok) return json({ error: result?.message ?? `Could not save the session. Has the ${provider === "google" ? "google_calendar_meet" : "referral_online_sessions"} migration been applied?` }, response.status);
   const session = Array.isArray(result) ? result[0] : result;
   if (existing?.availability_slot_id && existing.availability_slot_id !== bookedSlot) await releaseSlot(existing.availability_slot_id, String(existing.id));
+
+  // The booking is saved; a calendar problem after this point is reported, not fatal.
+  let warning = "";
+  if (meetInput && oldEventId) warning = await updateMeetEvent(oldEventId, meetInput);
+  else if (!meetInput && oldEventId) warning = await cancelMeetEvent(oldEventId);
 
   await serviceFetch(`/rest/v1/client_referrals?id=eq.${encodeURIComponent(id)}`, { method: "PATCH", headers: { prefer: "return=minimal" }, body: JSON.stringify({ status: "booked", updated_at: new Date().toISOString() }) });
   if (referral.lead_id) {
     await serviceFetch(`/rest/v1/leads?id=eq.${encodeURIComponent(String(referral.lead_id))}`, { method: "PATCH", headers: { prefer: "return=minimal" }, body: JSON.stringify({ lead_status: "booked", converted: true, converted_at: new Date().toISOString() }) });
   }
   await logReferral(id, adminId, existing ? "session_rescheduled" : "session_scheduled", { appointmentId: session.id, scheduledAt: appointment.scheduled_at, provider });
-  await writeAuditLog({ actorId: adminId, action: existing ? "session_rescheduled" : "session_scheduled", subjectTable: "appointments", subjectId: String(session.id), details: { referralId: id, provider } });
-  return json({ session });
+  await writeAuditLog({ actorId: adminId, action: existing ? "session_rescheduled" : "session_scheduled", subjectTable: "appointments", subjectId: String(session.id), details: { referralId: id, provider, googleEvent: Boolean(meetInput) } });
+  return json({ session, ...(warning ? { warning: `The session was saved. ${warning}` } : {}) });
+}
+
+/** Who receives the Google Calendar invitation: the therapist, and the client only when the coordinator chose it. */
+async function sessionGuests(therapist: Record<string, unknown> | undefined, lead: Record<string, unknown> | undefined, inviteClient: boolean) {
+  const therapistAccount = therapist?.user_id ? await getAuthAccount(String(therapist.user_id)) : null;
+  const guests = [cleanEmail(therapistAccount?.email)];
+  if (inviteClient && lead) {
+    const clientAccount = lead.contact_method !== "email" && lead.client_user_id ? await getAuthAccount(String(lead.client_user_id)) : null;
+    guests.push(cleanEmail(lead.contact_method === "email" ? lead.contact_value : clientAccount?.email));
+  }
+  return guests.filter(Boolean);
 }
 
 async function cancelSession(id: string, adminId: string, body: Record<string, unknown>) {
@@ -191,7 +231,8 @@ async function cancelSession(id: string, adminId: string, body: Record<string, u
   if (!response.ok) return json({ error: "Could not cancel the session." }, response.status);
   const cancelled = await response.json();
   if (Array.isArray(cancelled)) for (const row of cancelled) await releaseSlot(row.availability_slot_id, String(row.id));
+  const problems = await cancelMeetEvents(cancelled);
   await serviceFetch(`/rest/v1/client_referrals?id=eq.${encodeURIComponent(id)}`, { method: "PATCH", headers: { prefer: "return=minimal" }, body: JSON.stringify({ status: "ready_to_book", updated_at: new Date().toISOString() }) });
   await logReferral(id, adminId, "session_cancelled", { reason });
-  return json({ ok: true });
+  return json({ ok: true, ...(problems.length ? { warning: `The session was cancelled. ${problems[0]} Delete the event in Google Calendar by hand.` } : {}) });
 }

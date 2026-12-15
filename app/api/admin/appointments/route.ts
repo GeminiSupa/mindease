@@ -8,6 +8,7 @@ import {
   writeAuditLog,
 } from "../../_utils/mindease";
 import { releaseSlot } from "../../_utils/slots";
+import { cancelMeetEvents } from "../../_utils/google";
 
 const actionMap = {
   mark_payment_pending: {
@@ -110,6 +111,7 @@ export async function PATCH(request: Request) {
   const updatedAppointment = Array.isArray(result) ? result[0] : result;
 
   if (action === "cancel") await releaseSlot(appointment.availability_slot_id, id);
+  const calendarProblems = action === "cancel" ? await cancelMeetEvents([appointment]) : [];
 
   if (action === "record_payment") {
     await serviceFetch("/rest/v1/payments", {
@@ -136,5 +138,9 @@ export async function PATCH(request: Request) {
     details: { paymentReference, adminNotes, update },
   });
 
-  return json({ appointment: updatedAppointment, notificationConfigured: false });
+  return json({
+    appointment: updatedAppointment,
+    notificationConfigured: false,
+    ...(calendarProblems.length ? { warning: `The session was cancelled. ${calendarProblems[0]} Delete the event in Google Calendar by hand.` } : {}),
+  });
 }

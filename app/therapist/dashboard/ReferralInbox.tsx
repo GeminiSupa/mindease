@@ -32,7 +32,7 @@ function SessionCard({ session, now, onOpenSessions, onWriteNote }: { session: R
     <div className="share-row">
       <a className="whatsapp-share video" href={text(session.meeting_url)} rel="noopener noreferrer" target="_blank">Start video session</a>
     </div>
-    <small className="session-hint">{session.meeting_provider === "jitsi" ? "Join a few minutes early. You open the private room, so sign in when the video page asks, then admit the client from the lobby." : "Join a few minutes early and admit the client from the waiting room."} Never share this link; the client has their own secure join page.</small>
+    <small className="session-hint">{session.meeting_provider === "jitsi" ? "Join a few minutes early. You open the private room, so sign in when the video page asks, then admit the client from the lobby." : session.meeting_provider === "google" ? "Join a few minutes early, signed in to Google with the email that received the MindEase calendar invitation. This session is also in your Google Calendar." : "Join a few minutes early and admit the client from the waiting room."} Never share this link; the client has their own secure join page.</small>
   </div>;
 }
 

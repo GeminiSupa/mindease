@@ -30,6 +30,7 @@ Run the SQL files in the Supabase SQL Editor for the project configured by
 7. `supabase/migrations/client_portal_accounts.sql`
 8. `supabase/mindease-site-settings.sql`
 9. `supabase/grant-saeed-admin.sql`
+10. `supabase/migrations/google_calendar_meet.sql` (only for Google Calendar + Meet)
 
 The site settings migration creates and seeds `public.site_settings`, then
 reloads the PostgREST schema cache so the admin settings screen can use it
@@ -67,6 +68,35 @@ The client portal migration adds client sign-ins and editable client records:
   questionnaires and scores, shared goals and documents, fees, consents, their
   own details, and can send requests that arrive in Client inquiries.
   Clinical notes, formulation and risk records are never shown to clients.
+
+### Google Calendar + Google Meet (optional)
+
+Sessions booked from Admin → Referrals can use **Google Meet (automatic)**. The
+app creates the event in the connected clinic Google account's calendar with a
+new Meet link, sends the therapist (and, if ticked, the client) a calendar
+invitation, moves the event when the session is rescheduled and deletes it when
+the session is cancelled. The client still joins from their `/session/<token>`
+page.
+
+1. In [Google Cloud Console](https://console.cloud.google.com/) create a project
+   and enable the **Google Calendar API**.
+2. Under Google Auth Platform, set up the consent screen. With Google Workspace,
+   choose **Internal**. With a personal Gmail account choose **External** and
+   publish the app (an app left in "Testing" loses its sign-in after 7 days;
+   Google may ask you to verify it because it uses the calendar permission).
+3. Create an OAuth client of type **Web application** and add this authorized
+   redirect URI for every address the admin is used from, for example
+   `https://your-domain/api/admin/google/callback` and
+   `http://127.0.0.1:3000/api/admin/google/callback`.
+4. Set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` on the server (see
+   `.env.example`) and run `supabase/migrations/google_calendar_meet.sql`.
+5. In Admin → Referrals, press **Connect Google account** and sign in with the
+   clinic account. Its sign-in is stored encrypted and only the server reads it.
+
+People on the invitation join the Meet straight away when they are signed in to
+Google with that email. Anyone else has to ask to join and must be let in by the
+meeting's host, the clinic account. For therapy sessions a Google Workspace
+account is recommended over free Gmail.
 
 This starter does not use `wrangler.jsonc`.
 

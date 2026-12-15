@@ -6177,6 +6177,9 @@ html.motion-ready [data-animate].is-visible {
 .session-grid { display:grid; gap:10px; grid-template-columns:repeat(2,minmax(0,1fr)); margin-top:10px; }
 .session-grid label { color:#31504c; display:grid; font-size:.74rem; font-weight:700; gap:6px; }.session-grid .wide-field { grid-column:1/-1; }
 .session-grid input,.session-grid select { background:white; border:1px solid #cfe1dd; border-radius:10px; color:#173c38; font:inherit; min-height:42px; padding:8px 10px; }
+.session-grid .google-invite > span { align-items:center; display:flex; gap:8px; }.session-grid .google-invite input { min-height:0; width:auto; }
+.session-grid .google-invite small { color:#5d7773; font-size:.74rem; font-weight:400; line-height:1.5; }
+.google-calendar-card code { display:inline; margin:0; padding:1px 5px; }
 .session-preview { background:#fff9ea; border-radius:9px; font-size:.78rem; margin:10px 0 0 !important; padding:8px 10px; }
 .consent-details dd { color:#173c38; }.consent-details dt { color:#748782; }
 .session-page .consent-details dd { font-size:.92rem; }

@@ -7,13 +7,21 @@ import { formatInZone, guessFromPhone, SESSION_TIMEZONES, timezoneForCountry, ut
 
 type Props = { token?: string; initialLeadId?: string };
 type Row = Record<string, unknown>;
-type ConsoleData = { referrals: Row[]; therapists: Row[]; leads: Row[]; messages: Row[]; sessions: Row[]; slots: Row[] };
+type GoogleStatus = { configured: boolean; connected: boolean; email: string; connectedAt: string };
+type ConsoleData = { referrals: Row[]; therapists: Row[]; leads: Row[]; messages: Row[]; sessions: Row[]; slots: Row[]; google?: GoogleStatus };
 type CallFn = (method: "POST" | "PATCH", payload: Row, success: string) => Promise<boolean>;
 
 const label = (value: unknown) => String(value ?? "").replaceAll("_", " ").replace(/^./, (letter) => letter.toUpperCase());
 const text = (value: unknown, fallback = "") => (value === null || value === undefined || value === "" ? fallback : String(value));
 const LENGTHS = [30, 45, 50, 60, 75, 90];
 const emptyClient = { name: "", contactMethod: "whatsapp", contactValue: "", city: "", timezone: "", notes: "" };
+const PROVIDER_LABELS: Record<string, string> = { jitsi: "MindEase private room", google: "Google Meet", custom: "External video link" };
+const GOOGLE_RESULTS: Record<string, [kind: "notice" | "error", message: string]> = {
+  connected: ["notice", "Google account connected. Choose “Google Meet (automatic)” when you book a session."],
+  cancelled: ["error", "Google sign-in was cancelled. Nothing was connected."],
+  not_configured: ["error", "Google Calendar is not set up on the server yet. Add GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET, then try again."],
+  signin: ["error", "Your admin sign-in had ended. Sign in again, then connect Google."],
+};
 
 function copy(value: string, onDone: (message: string) => void) {
   void navigator.clipboard.writeText(value).then(() => onDone("Copied to clipboard."), () => onDone("Copy failed. Select the text and copy it manually."));
@@ -35,6 +43,24 @@ export default function ReferralConsole({ token, initialLeadId = "" }: Props) {
   // Initial server synchronization is intentionally performed after hydration.
   // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { setOrigin(window.location.origin); void load().catch((reason) => setError(reason.message)); }, [load]);
+  // The result of the Google consent screen arrives in the address; show it once, then tidy the address.
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const result = params.get("google");
+    if (!result) return;
+    const [kind, message] = GOOGLE_RESULTS[result] ?? ["error", params.get("detail") || "Google could not be connected. Try again."];
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (kind === "notice") setNotice(message); else setError(message);
+    window.history.replaceState(null, "", window.location.pathname);
+  }, []);
+
+  async function disconnectGoogle() {
+    if (!confirm("Disconnect the clinic Google account? Sessions already booked keep their Meet links, but new and moved sessions will no longer update Google Calendar.")) return;
+    setBusy(true); setError(""); setNotice("");
+    const response = await fetch("/api/admin/google", { method: "DELETE", headers }); const body = await response.json().catch(() => ({})); setBusy(false);
+    if (!response.ok) { setError(body.error ?? "Could not disconnect Google."); return; }
+    setNotice("Google account disconnected."); await load();
+  }
 
   const approvedTherapists = data.therapists.filter((item) => item.is_active && item.approval_status === "approved");
   const chosenLead = data.leads.find((item) => item.id === form.leadId);
@@ -48,7 +74,7 @@ export default function ReferralConsole({ token, initialLeadId = "" }: Props) {
     setBusy(true); setError(""); setNotice("");
     const response = await fetch("/api/admin/referrals", { method, headers, body: JSON.stringify(payload) }); const body = await response.json(); setBusy(false);
     if (!response.ok) { setError(body.error ?? "Could not save referral."); return false; }
-    setNotice(success); await load(); return true;
+    setNotice(success); if (body.warning) setError(body.warning); await load(); return true;
   }, [headers, load]);
 
   function pickTherapist(id: string) {
@@ -83,6 +109,7 @@ export default function ReferralConsole({ token, initialLeadId = "" }: Props) {
     <div className="admin-panel-head"><div><span>Controlled handover</span><h2>Client → therapist referrals</h2></div><b>{data.referrals.filter((item) => !["closed", "therapist_declined", "client_declined"].includes(String(item.status))).length} active</b></div>
     <div className="referral-steps referral-steps-6"><span><b>1</b>Add client</span><span><b>2</b>Refer</span><span><b>3</b>Therapist accepts</span><span><b>4</b>Client consents</span><span><b>5</b>Schedule session</span><span><b>6</b>Share join link</span></div>
     {error ? <p className="admin-error" role="alert">{error}</p> : null}{notice ? <p className="admin-notice inline" role="status">{notice}</p> : null}
+    <GoogleCard busy={busy} google={data.google} onDisconnect={() => void disconnectGoogle()} />
 
     <section className={`client-intake ${clientOpen ? "open" : ""}`}>
       <button className="client-intake-toggle" onClick={() => setClientOpen(!clientOpen)} type="button" aria-expanded={clientOpen}>
@@ -135,7 +162,7 @@ export default function ReferralConsole({ token, initialLeadId = "" }: Props) {
           {lead?.contact_method === "email" ? <a className="whatsapp-share email" href={`mailto:${text(lead.contact_value)}?subject=${encodeURIComponent("Your MindEase therapist match")}&body=${encodeURIComponent(consentMessage)}`}>Send by email</a> : null}
           <button className="secondary" onClick={() => copy(consentMessage, setNotice)} type="button">Copy message</button>
         </div></div> : null}
-        {["client_consented", "ready_to_book", "booked"].includes(String(item.status)) ? <SessionPanel busy={busy} call={call} clientName={clientName} lead={lead} origin={origin} referralId={String(item.id)} session={session} setNotice={setNotice} slots={data.slots.filter((row) => row.therapist_id === item.therapist_id)} therapist={therapist} /> : null}
+        {["client_consented", "ready_to_book", "booked"].includes(String(item.status)) ? <SessionPanel busy={busy} call={call} clientName={clientName} googleConnected={Boolean(data.google?.connected)} lead={lead} origin={origin} referralId={String(item.id)} session={session} setNotice={setNotice} slots={data.slots.filter((row) => row.therapist_id === item.therapist_id)} therapist={therapist} /> : null}
         <div className="referral-actions"><button disabled={busy} onClick={() => { const message = prompt("Secure message to therapist"); if (message) void call("PATCH", { id: item.id, action: "message", message }, "Message sent."); }} type="button">Message therapist</button>
           {!["booked", "closed"].includes(String(item.status)) ? <ReassignButton busy={busy} call={call} currentId={text(item.therapist_id)} referralId={String(item.id)} therapists={approvedTherapists} /> : null}
           {item.status !== "closed" ? <button className="secondary" disabled={busy} onClick={() => { if (confirm(`Close the referral for ${clientName}? Any scheduled session stays in Appointments.`)) void call("PATCH", { id: item.id, status: "closed" }, "Referral closed."); }} type="button">Close</button> : null}
@@ -170,7 +197,20 @@ function ReassignButton({ busy, call, currentId, referralId, therapists }: { bus
   </div>;
 }
 
-function SessionPanel({ busy, call, clientName, lead, origin, referralId, session, setNotice, slots, therapist }: { busy: boolean; call: CallFn; clientName: string; lead?: Row; origin: string; referralId: string; session?: Row; setNotice: (message: string) => void; slots: Row[]; therapist?: Row }) {
+function GoogleCard({ busy, google, onDisconnect }: { busy: boolean; google?: GoogleStatus; onDisconnect: () => void }) {
+  if (!google) return null;
+  if (!google.configured) return <p className="form-context google-calendar-card">Google Calendar + Meet: not set up. Add <code>GOOGLE_CLIENT_ID</code> and <code>GOOGLE_CLIENT_SECRET</code> to the server to book sessions with automatic Google Meet links.</p>;
+  if (!google.connected) return <div className="session-box google-calendar-card">
+    <div className="session-box-head"><span>Google Calendar + Meet</span><small>Connect the clinic Google account once. Booked sessions then appear in its calendar with a Google Meet link, and the therapist gets a calendar invitation.</small></div>
+    <div className="share-row"><a className="whatsapp-share video" href="/api/admin/google/connect">Connect Google account</a></div>
+  </div>;
+  return <div className="session-box booked google-calendar-card">
+    <div className="session-box-head"><span>Google Calendar + Meet connected</span><strong>{google.email}</strong><small>Choose “Google Meet (automatic)” as the video room when booking. Moving or cancelling the session updates the calendar event.</small></div>
+    <div className="share-row"><button className="secondary danger-text" disabled={busy} onClick={onDisconnect} type="button">Disconnect</button></div>
+  </div>;
+}
+
+function SessionPanel({ busy, call, clientName, googleConnected, lead, origin, referralId, session, setNotice, slots, therapist }: { busy: boolean; call: CallFn; clientName: string; googleConnected: boolean; lead?: Row; origin: string; referralId: string; session?: Row; setNotice: (message: string) => void; slots: Row[]; therapist?: Row }) {
   const defaultZone = text(session?.client_timezone, text(lead?.timezone, "Asia/Karachi"));
   const therapistZone = timezoneForCountry(therapist?.country_code);
   const [editing, setEditing] = useState(!session);
@@ -179,6 +219,8 @@ function SessionPanel({ busy, call, clientName, lead, origin, referralId, sessio
   const [duration, setDuration] = useState(text(session?.duration_minutes, "50"));
   const [provider, setProvider] = useState(text(session?.meeting_provider, "jitsi"));
   const [meetingUrl, setMeetingUrl] = useState(session?.meeting_provider === "custom" ? text(session.meeting_url) : "");
+  const clientHasEmail = lead?.contact_method === "email" || Boolean(lead?.client_user_id);
+  const [inviteClient, setInviteClient] = useState(clientHasEmail);
   const [slotId, setSlotId] = useState("");
   const slot = slots.find((row) => row.id === slotId);
 
@@ -200,7 +242,7 @@ function SessionPanel({ busy, call, clientName, lead, origin, referralId, sessio
 
   async function save() {
     if (!preview) return;
-    const ok = await call("PATCH", { id: referralId, action: "schedule_session", scheduledAt: preview.toISOString(), clientTimezone: zone, durationMinutes: Number(duration), provider, meetingUrl, slotId }, session ? "Session rescheduled. Send the client the updated time; the join link stays the same." : "Session scheduled. Share the join link with the client.");
+    const ok = await call("PATCH", { id: referralId, action: "schedule_session", scheduledAt: preview.toISOString(), clientTimezone: zone, durationMinutes: Number(duration), provider, meetingUrl, slotId, inviteClient: provider === "google" && inviteClient }, session ? `Session rescheduled. ${provider === "google" ? "Google Calendar guests get the new time automatically; tell" : "Send"} the client the updated time; the join link stays the same.` : `Session scheduled.${provider === "google" ? " The Google Calendar invitation has been sent." : ""} Share the join link with the client.`);
     if (ok) { setEditing(false); setSlotId(""); }
   }
 
@@ -217,7 +259,7 @@ function SessionPanel({ busy, call, clientName, lead, origin, referralId, sessio
     const invite = `Hello ${clientName}, your online session with ${text(therapist?.full_name, "your MindEase therapist")} is confirmed.\n\n🗓 ${clientTime}\n⏱ ${text(session.duration_minutes, "50")} minutes\n\nJoin from your private link (the room opens 15 minutes before the start):\n${joinUrl}${payText}\n\nPlease join from a quiet, private place with headphones. Do not share this link.\n\nMindEase Care Coordination`;
     const therapistNote = `Session confirmed: ${clientName}\n${therapistTime} (client time: ${clientTime})\nOpen the video room from your MindEase dashboard → Referral inbox → Start video session.`;
     return <div className="session-box booked">
-      <div className="session-box-head"><span>Online session booked</span><strong>{clientTime}</strong><small>{text(therapist?.full_name, "Therapist")}: {therapistTime} · {text(session.duration_minutes)} min · {session.meeting_provider === "jitsi" ? "MindEase private room" : "External video link"}</small><small>Fee: {payment}</small></div>
+      <div className="session-box-head"><span>Online session booked</span><strong>{clientTime}</strong><small>{text(therapist?.full_name, "Therapist")}: {therapistTime} · {text(session.duration_minutes)} min · {PROVIDER_LABELS[text(session.meeting_provider)] ?? "External video link"}</small><small>Fee: {payment}</small></div>
       <code>{joinUrl}</code>
       <div className="share-row">
         {phone ? <a className="whatsapp-share" href={whatsappLink(phone, invite)} rel="noopener noreferrer" target="_blank">Send invite on WhatsApp</a> : null}
@@ -240,7 +282,8 @@ function SessionPanel({ busy, call, clientName, lead, origin, referralId, sessio
       <label>Client timezone<select value={zone} onChange={(event) => changeZone(event.target.value)}>{SESSION_TIMEZONES.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}</select></label>
       <label>Date &amp; time (client&apos;s time)<input type="datetime-local" value={when} onChange={(event) => { setWhen(event.target.value); setSlotId(""); }} /></label>
       <label>Duration<select value={duration} onChange={(event) => setDuration(event.target.value)}>{LENGTHS.map((minutes) => <option key={minutes} value={minutes}>{minutes} minutes</option>)}</select></label>
-      <label>Video room<select value={provider} onChange={(event) => setProvider(event.target.value)}><option value="jitsi">Create private MindEase room (free)</option><option value="custom">Use our Google Meet / Zoom link</option></select></label>
+      <label>Video room<select value={provider} onChange={(event) => setProvider(event.target.value)}><option value="jitsi">Create private MindEase room (free)</option><option disabled={!googleConnected} value="google">Google Meet (automatic){googleConnected ? "" : " – connect Google first"}</option><option value="custom">Paste our own Google Meet / Zoom link</option></select></label>
+      {provider === "google" ? <label className="wide-field google-invite"><span><input checked={inviteClient && clientHasEmail} disabled={!clientHasEmail} onChange={(event) => setInviteClient(event.target.checked)} type="checkbox" /> Also send the client a Google Calendar invitation</span><small>{clientHasEmail ? "Lets the client join straight away when signed in to Google with that email. Anyone not on the invitation has to ask to join, and only the clinic Google account can let them in." : "This client has no email on file, so only the therapist is invited. The client joins from their MindEase link and the clinic Google account has to let them in."}</small></label> : null}
       {provider === "custom" ? <label className="wide-field">Meeting link<input type="url" value={meetingUrl} onChange={(event) => setMeetingUrl(event.target.value)} placeholder="https://meet.google.com/abc-defg-hij" /></label> : null}
     </div>
     {preview ? <p className="session-preview">Client: <b>{formatInZone(preview.toISOString(), zone)}</b> · {text(therapist?.full_name, "Therapist")}: <b>{formatInZone(preview.toISOString(), therapistZone)}</b></p> : null}

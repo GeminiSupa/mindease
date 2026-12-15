@@ -34,7 +34,7 @@ export async function GET(_request: Request, context: { params: Promise<{ token:
     session: {
       scheduledAt: session.scheduled_at, durationMinutes: Number(session.duration_minutes) || 50, endsAt, opensAt, phase,
       clientTimezone: session.client_timezone ?? null,
-      provider: session.meeting_provider === "jitsi" ? "MindEase private video room" : "Secure video call",
+      provider: session.meeting_provider === "jitsi" ? "MindEase private video room" : session.meeting_provider === "google" ? "Google Meet" : "Secure video call",
     },
     payment: { amount: Number(session.amount) || 0, currency: value(session, ["currency"], "PKR"), status: paymentStatus(session), reference: value(session, ["payment_reference"]) },
     therapist: therapist ? { name: therapist.full_name, title: therapist.title, qualifications: therapist.qualifications, photo: therapist.profile_image_url, languages: therapist.languages } : null,

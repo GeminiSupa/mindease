@@ -330,6 +330,9 @@ export function AdminConsole() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [activeSection, setActiveSection] = useState<AdminSection>("overview");
+  // Coming back from Google's consent screen opens Referrals, where the Google Calendar card is.
+  // eslint-disable-next-line react-hooks/set-state-in-effect
+  useEffect(() => { if (new URLSearchParams(window.location.search).has("google")) setActiveSection("referrals"); }, []);
 
   const firstName = useMemo(() => {
     return session?.user?.email?.split("@")[0] ?? "Admin";
@@ -969,6 +972,7 @@ export function AdminConsole() {
 
       setNotice("Appointment updated. No message was sent to the client automatically.");
       await loadOverview();
+      if (body?.warning) setError(body.warning);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not update appointment.");
     } finally {
