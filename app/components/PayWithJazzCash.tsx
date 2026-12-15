@@ -2,7 +2,9 @@
 
 import { useState } from "react";
 import { feeLabel } from "../fee-split";
+import { approxLabel, RATES_SOURCE } from "../local-price";
 import { JAZZCASH, type PaymentStatus } from "../payment-details";
+import { useLocalPricing } from "../use-local-pricing";
 
 type Props = {
   amount: number;
@@ -20,6 +22,7 @@ export default function PayWithJazzCash({ amount, currency, status, reference, o
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [copied, setCopied] = useState("");
+  const approx = approxLabel(amount, currency, useLocalPricing());
 
   if (status === "paid") return <section className="pay-card paid"><h3>Payment received</h3><p>Thank you. Your fee of {feeLabel(amount, currency)} is paid.</p></section>;
   if (status !== "due" && status !== "checking") return null;
@@ -46,7 +49,13 @@ export default function PayWithJazzCash({ amount, currency, status, reference, o
 
   return (
     <section className="pay-card" aria-label="Pay with JazzCash">
-      <h3>Pay {feeLabel(amount, currency)} with JazzCash</h3>
+      <h3>Pay {feeLabel(amount, currency)}{approx ? ` (${approx})` : ""} with JazzCash</h3>
+      {approx ? (
+        <p className="pay-local">
+          {approx} is a guide at today&rsquo;s rate. {currency === "PKR" ? <>You pay {feeLabel(amount, currency)} by JazzCash. </> : null}Your bank or transfer service sets the final rate.{" "}
+          <small>Rates by <a href={RATES_SOURCE.url} rel="noopener noreferrer" target="_blank">{RATES_SOURCE.name}</a>.</small>
+        </p>
+      ) : null}
       <dl>
         <div><dt>JazzCash number</dt><dd>{JAZZCASH.number}</dd></div>
         <div><dt>Account name</dt><dd>{JAZZCASH.accountName}</dd></div>

@@ -1,7 +1,9 @@
 import Link from "next/link";
 import type { Metadata } from "next";
 import TherapistDirectory, { TherapistProfile } from "./TherapistDirectory";
+import { headers } from "next/headers";
 import { getPublicContactSettings } from "../site-settings";
+import { getLocalPricing } from "../local-currency";
 
 export const metadata: Metadata = {
   title: "Find an Online Therapist",
@@ -69,10 +71,16 @@ async function getApprovedTherapists(): Promise<TherapistProfile[]> {
   }
 }
 
-export default async function TherapistsDirectoryPage() {
-  const [therapists, contactSettings] = await Promise.all([
+export default async function TherapistsDirectoryPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ country?: string | string[] }>;
+}) {
+  const { country } = await searchParams;
+  const [therapists, contactSettings, local] = await Promise.all([
     getApprovedTherapists(),
     getPublicContactSettings(),
+    headers().then((list) => getLocalPricing(list, country)),
   ]);
 
   const whatsappNumber = contactSettings.whatsappNumber ?? "";
@@ -123,7 +131,7 @@ export default async function TherapistsDirectoryPage() {
 
       {/* ── Directory ───────────────────────────────────────────── */}
       <div className="dir-body">
-        <TherapistDirectory therapists={therapists} whatsappNumber={whatsappNumber} />
+        <TherapistDirectory local={local} therapists={therapists} whatsappNumber={whatsappNumber} />
       </div>
 
       {/* ── Footer ──────────────────────────────────────────────── */}

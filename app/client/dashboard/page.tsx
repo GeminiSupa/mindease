@@ -7,6 +7,8 @@ import { formatInZone, SESSION_TIMEZONES } from "../../session-utils";
 import type { DashboardIconName } from "../../components/DashboardIcon";
 import { DashboardNav } from "../../components/DashboardNav";
 import PayWithJazzCash from "../../components/PayWithJazzCash";
+import { feeWithLocal, type LocalPricing } from "../../local-price";
+import { useLocalPricing } from "../../use-local-pricing";
 import { useKeepSignedIn } from "../../components/useKeepSignedIn";
 import { PAYMENT_LABEL, type PaymentStatus } from "../../payment-details";
 
@@ -60,12 +62,13 @@ function relative(iso: string, now: number) {
   return `In ${days} day${days === 1 ? "" : "s"}`;
 }
 
-function money(amount: number, currency: string) {
-  return amount > 0 ? `${currency} ${amount.toLocaleString("en-GB")}` : "No charge";
+function money(amount: number, currency: string, local: LocalPricing | null) {
+  return amount > 0 ? feeWithLocal(amount, currency, local) : "No charge";
 }
 
 export default function ClientPortal() {
   const [data, setData] = useState<PortalData | null>(null);
+  const local = useLocalPricing();
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -227,7 +230,7 @@ export default function ClientPortal() {
                 <span>To do</span>
                 {pendingConsent.map((item) => <a className="client-todo-item" href={item.consentPath} key={item.id}><strong>Review your therapist match</strong><small>{item.stage}</small></a>)}
                 {toDo.map((item) => <a className="client-todo-item" href={item.path} key={item.id}><strong>Complete the {item.instrument} check-in</strong><small>About 3 minutes · due by {dateOnly(item.dueBy)}</small></a>)}
-                {unpaid.map((item) => <button className="client-todo-item" key={item.id} onClick={() => go("billing")} type="button"><strong>Pay {money(item.amount, item.currency)} for your session</strong><small>{item.scheduledAt ? formatInZone(item.scheduledAt, zone) : "By JazzCash"}</small></button>)}
+                {unpaid.map((item) => <button className="client-todo-item" key={item.id} onClick={() => go("billing")} type="button"><strong>Pay {money(item.amount, item.currency, local)} for your session</strong><small>{item.scheduledAt ? formatInZone(item.scheduledAt, zone) : "By JazzCash"}</small></button>)}
                 {!data.profile.emergencyContactName ? <button className="client-todo-item" onClick={() => go("profile")} type="button"><strong>Add an emergency contact</strong><small>Your therapist uses it only if they are seriously worried about your safety.</small></button> : null}
                 {pendingConsent.length + toDo.length + unpaid.length === 0 && data.profile.emergencyContactName ? <p className="account-muted">You are all caught up.</p> : null}
               </div>
@@ -300,7 +303,7 @@ export default function ClientPortal() {
             </div>)}
             {toPay.length ? <h3 className="client-subhead">All fees</h3> : null}
             {data.sessions.length ? <div className="dash-table-wrap"><table className="admin-table client-table"><thead><tr><th>Session</th><th>Therapist</th><th>Fee</th><th>Payment</th><th>Transaction ID</th></tr></thead><tbody>
-              {data.sessions.map((item) => <tr key={item.id}><td data-label="Session">{item.scheduledAt ? formatInZone(item.scheduledAt, zone) : "To be scheduled"}<small>{pretty(item.status)}</small></td><td data-label="Therapist">{therapistById.get(item.therapistId)?.name ?? (item.therapistName || "—")}</td><td data-label="Fee">{money(item.amount, item.currency)}</td><td data-label="Payment"><span className={`client-pay client-pay-${item.paymentStatus}`}>{PAYMENT_LABEL[item.paymentStatus]}</span></td><td data-label="Transaction ID">{item.paymentReference || "—"}</td></tr>)}
+              {data.sessions.map((item) => <tr key={item.id}><td data-label="Session">{item.scheduledAt ? formatInZone(item.scheduledAt, zone) : "To be scheduled"}<small>{pretty(item.status)}</small></td><td data-label="Therapist">{therapistById.get(item.therapistId)?.name ?? (item.therapistName || "—")}</td><td data-label="Fee">{money(item.amount, item.currency, local)}</td><td data-label="Payment"><span className={`client-pay client-pay-${item.paymentStatus}`}>{PAYMENT_LABEL[item.paymentStatus]}</span></td><td data-label="Transaction ID">{item.paymentReference || "—"}</td></tr>)}
             </tbody></table></div> : <div className="empty-state compact"><strong>No fees yet.</strong><p>Fees appear here once a session is booked.</p></div>}
             <div className="share-row"><button className="secondary" onClick={() => startRequest("billing")} type="button">Ask about a payment or receipt</button></div>
           </article>

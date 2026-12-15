@@ -720,3 +720,5 @@ html:has(.dash) { scrollbar-gutter: stable; }
   .dash #clinical-note { scroll-margin-top: 12px; }
   .dash .slot-zone { grid-template-columns: minmax(0, 1fr); }
 }
+.pay-card p.pay-local { background: #fff; border-radius: 12px; color: #33423f; padding: 10px 14px; }
+.pay-card p.pay-local small a { color: inherit; text-decoration: underline; }

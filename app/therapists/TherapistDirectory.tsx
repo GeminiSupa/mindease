@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
 import { countryFlag, countryName } from "../countries";
+import { feeWithLocal, RATES_SOURCE, type LocalPricing } from "../local-price";
 
 export type TherapistProfile = {
   id: string;
@@ -42,10 +43,8 @@ function cleanLanguages(languages?: string[]) {
     .filter((l) => l.length > 1);
 }
 
-function feeLabel(t: TherapistProfile) {
-  return t.session_fee
-    ? `${t.currency ?? "PKR"} ${t.session_fee.toLocaleString("en-PK")}`
-    : "Fee on request";
+function feeLabel(t: TherapistProfile, local?: LocalPricing | null) {
+  return t.session_fee ? feeWithLocal(t.session_fee, t.currency ?? "PKR", local) : "Fee on request";
 }
 
 function StarRating({ rating, count }: { rating?: number; count?: number }) {
@@ -85,9 +84,12 @@ function ProfileImage({ therapist, large = false }: { therapist: TherapistProfil
 export default function TherapistDirectory({
   therapists,
   whatsappNumber,
+  local = null,
 }: {
   therapists: TherapistProfile[];
   whatsappNumber: string;
+  /** The visitor's currency and rates, to show a rough local amount next to each fee. */
+  local?: LocalPricing | null;
 }) {
   const [query, setQuery]       = useState("");
   const [language, setLanguage] = useState("all");
@@ -188,6 +190,12 @@ export default function TherapistDirectory({
         <p className="dir-result-count" aria-live="polite">
           Showing <strong>{filtered.length}</strong> {filtered.length === 1 ? "specialist" : "specialists"}
         </p>
+        {local && therapists.some((t) => t.session_fee && (t.currency ?? "PKR") !== local.currency) ? (
+          <p className="fee-local-note">
+            Amounts marked ≈ are a guide in {local.currency} at today&rsquo;s rate. You pay the fee shown by JazzCash; your bank sets the final rate. Rates by{" "}
+            <a href={RATES_SOURCE.url} rel="noopener noreferrer" target="_blank">{RATES_SOURCE.name}</a>.
+          </p>
+        ) : null}
       </div>
 
       {/* ── Cards grid ─────────────────────────────────────────── */}
@@ -246,7 +254,7 @@ export default function TherapistDirectory({
                   {t.session_fee && (
                     <span>
                       <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
-                      {feeLabel(t)}
+                      {feeLabel(t, local)}
                     </span>
                   )}
                 </div>
@@ -324,7 +332,7 @@ export default function TherapistDirectory({
                 <div><dt>Experience</dt><dd>{activeTherapist.years_experience ? `${activeTherapist.years_experience}+ years` : "Reviewed profile"}</dd></div>
                 <div><dt>Languages</dt><dd>{cleanLanguages(activeTherapist.languages).join(", ") || "Confirm with coordinator"}</dd></div>
                 <div><dt>Availability</dt><dd>{activeTherapist.availability_status || "Ask coordinator"}</dd></div>
-                <div><dt>Session fee</dt><dd>{feeLabel(activeTherapist)}</dd></div>
+                <div><dt>Session fee</dt><dd>{feeLabel(activeTherapist, local)}</dd></div>
               </dl>
             </div>
 

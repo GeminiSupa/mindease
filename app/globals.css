@@ -6327,3 +6327,8 @@ html.motion-ready [data-animate].is-visible {
   .client-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .client-manager-items { max-height: 260px; }
 }
+
+/* A rough local amount next to a fee, for visitors outside Pakistan. */
+.fee-local-note { color: #4a5f62; font-size: .8125rem; line-height: 1.5; margin: 12px auto 0; max-width: 72ch; text-align: center; }
+.fee-local-note a { color: inherit; text-decoration: underline; }
+.dir-filter-bar .fee-local-note { margin: 4px 0 0; max-width: none; padding: 0 2px; text-align: left; }

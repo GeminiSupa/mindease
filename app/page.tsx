@@ -2,7 +2,10 @@ import Image from "next/image";
 import ScrollRailControls from "./components/ScrollRailControls";
 import { getPublishedBlogPosts } from "./blog/posts";
 import { getPublicContactSettings, phoneHref } from "./site-settings";
+import { headers } from "next/headers";
 import { countryFlag, countryName } from "./countries";
+import { getLocalPricing } from "./local-currency";
+import { feeWithLocal, RATES_SOURCE } from "./local-price";
 
 const SUPABASE_URL =
   process.env.SUPABASE_URL ??
@@ -187,13 +190,14 @@ async function getApprovedTherapists() {
 export default async function Home({
   searchParams,
 }: {
-  searchParams: Promise<{ contact?: string }>;
+  searchParams: Promise<{ contact?: string; country?: string | string[] }>;
 }) {
   const params = await searchParams;
-  const [therapists, posts, contactSettings] = await Promise.all([
+  const [therapists, posts, contactSettings, local] = await Promise.all([
     getApprovedTherapists(),
     getPublishedBlogPosts(),
     getPublicContactSettings(),
+    headers().then((list) => getLocalPricing(list, params.country)),
   ]);
   const featuredTherapists = therapists.slice(0, 3);
   const hasWhatsApp = /^\d{8,15}$/.test(contactSettings.whatsappNumber);
@@ -483,7 +487,7 @@ export default async function Home({
                     <span>Session fee</span>
                     <strong>
                       {therapist.session_fee
-                        ? `${therapist.currency ?? "PKR"} ${therapist.session_fee.toLocaleString("en-PK")}`
+                        ? feeWithLocal(therapist.session_fee, therapist.currency ?? "PKR", local)
                         : "Ask admin"}
                     </strong>
                   </div>
@@ -498,6 +502,12 @@ export default async function Home({
             <strong>No therapist profiles are available right now.</strong>
             <p>Message the care coordinator and we will help you find a suitable option.</p>
           </div>
+        ) : null}
+        {local && featuredTherapists.some((t) => t.session_fee && (t.currency ?? "PKR") !== local.currency) ? (
+          <p className="fee-local-note">
+            Amounts marked ≈ are a guide in {local.currency} at today&rsquo;s rate. You pay the fee shown by JazzCash; your bank sets the final rate. Rates by{" "}
+            <a href={RATES_SOURCE.url} rel="noopener noreferrer" target="_blank">{RATES_SOURCE.name}</a>.
+          </p>
         ) : null}
       </section>
 
