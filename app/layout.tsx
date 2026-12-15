@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import "./globals.css";
+import "./dashboard.css";
 import HelpChat from "./components/HelpChat";
 import ScrollAnimations from "./components/ScrollAnimations";
 import { getPublicContactSettings } from "./site-settings";

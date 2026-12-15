@@ -4,6 +4,8 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { formatInZone, SESSION_TIMEZONES } from "../../session-utils";
+import type { DashboardIconName } from "../../components/DashboardIcon";
+import { DashboardNav } from "../../components/DashboardNav";
 
 type Therapist = { id: string; name: string; title: string; qualifications: string; yearsExperience: number; specialization: string; languages: string[]; methods: string[]; photo: string; country: string };
 type Session = { id: string; therapistId: string; therapistName: string; scheduledAt: string; durationMinutes: number; status: string; mode: string; joinPath: string; timezone: string; cancelledReason: string; amount: number; currency: string; paymentStatus: string; paymentReference: string; paymentInstructions: string };
@@ -16,16 +18,16 @@ type Profile = { fullName: string; preferredName: string; pronouns: string; phon
 type PortalData = { account: { email: string; pendingEmail: string }; profile: Profile; therapists: Therapist[]; sessions: Session[]; care: Care[]; assessments: Assessment[]; documents: SharedDocument[]; referrals: Referral[]; requests: PortalRequest[] };
 
 type Section = "overview" | "sessions" | "progress" | "documents" | "billing" | "requests" | "profile" | "privacy" | "security";
-const sections: Array<{ id: Section; label: string }> = [
-  { id: "overview", label: "Overview" },
-  { id: "sessions", label: "Sessions" },
-  { id: "progress", label: "Care plan & progress" },
-  { id: "documents", label: "Shared documents" },
-  { id: "billing", label: "Fees & payments" },
-  { id: "requests", label: "Requests & messages" },
-  { id: "profile", label: "My details" },
-  { id: "privacy", label: "Privacy & consent" },
-  { id: "security", label: "Account & security" },
+const sections: Array<{ id: Section; label: string; tabLabel?: string; icon: DashboardIconName }> = [
+  { id: "overview", label: "Overview", tabLabel: "Home", icon: "home" },
+  { id: "sessions", label: "Sessions", icon: "calendar" },
+  { id: "progress", label: "Care plan & progress", tabLabel: "Progress", icon: "chart" },
+  { id: "documents", label: "Shared documents", icon: "document" },
+  { id: "billing", label: "Fees & payments", icon: "card" },
+  { id: "requests", label: "Requests & messages", tabLabel: "Messages", icon: "chat" },
+  { id: "profile", label: "My details", icon: "person" },
+  { id: "privacy", label: "Privacy & consent", icon: "shield" },
+  { id: "security", label: "Account & security", icon: "lock" },
 ];
 const isSection = (value: string): value is Section => sections.some((item) => item.id === value);
 
@@ -153,7 +155,7 @@ export default function ClientPortal() {
 
   const therapistById = useMemo(() => new Map((data?.therapists ?? []).map((item) => [item.id, item])), [data]);
   if (loading || !data) {
-    return <main className="admin-page" id="main-content"><section className="admin-login"><p className="admin-kicker">{error || "Loading your portal…"}</p>{error ? <Link href="/client/login">Back to sign in</Link> : null}</section></main>;
+    return <main className="admin-page dash" id="main-content"><section className="admin-login"><p className="admin-kicker">{error || "Loading your portal…"}</p>{error ? <Link href="/client/login">Back to sign in</Link> : null}</section></main>;
   }
 
   const zone = profile.timezone || data.profile.timezone || "Asia/Karachi";
@@ -167,14 +169,15 @@ export default function ClientPortal() {
   const careTeam = data.therapists;
 
   return (
-    <main className="admin-shell client-shell" id="main-content" aria-busy={busy} data-active-section={section}>
-      <aside className="admin-sidebar">
-        <Link className="admin-mini-brand" href="/"><Image src="/brand/mindease-app-icon.svg" alt="" width={44} height={44} /><span>MindEase</span></Link>
-        <nav aria-label="Client portal sections">
-          {sections.map((item) => <button aria-pressed={section === item.id} className="admin-nav-button" key={item.id} onClick={() => go(item.id)} type="button"><span>{item.label}</span>{counts[item.id] ? <b>{counts[item.id]}</b> : null}</button>)}
-        </nav>
-        <button className="admin-signout" onClick={signOut} type="button">Sign out</button>
-      </aside>
+    <main className="admin-shell client-shell dash" id="main-content" aria-busy={busy} data-active-section={section}>
+      <DashboardNav
+        active={section}
+        items={sections.map((item) => ({ ...item, count: counts[item.id], urgent: item.id === "progress" }))}
+        label="Client portal sections"
+        onSelect={go}
+        onSignOut={signOut}
+        tabs={["overview", "sessions", "progress", "requests"]}
+      />
 
       <section className="admin-content">
         <header className="admin-topbar">
@@ -252,7 +255,7 @@ export default function ClientPortal() {
               const done = data.assessments.filter((item) => item.instrument === instrument && item.score !== null).sort((a, b) => a.completedAt.localeCompare(b.completedAt));
               if (!done.length) return null;
               return <div className="client-scores" key={instrument}>
-                <h4>{instrument} <small>lower scores mean fewer symptoms · 0–{MAX_SCORE[instrument]}</small></h4>
+                <h4>{instrument} <small>Lower scores mean fewer symptoms · 0–{MAX_SCORE[instrument]}</small></h4>
                 <ol>{done.map((item) => <li key={item.id}><span style={{ height: `${Math.max(6, ((item.score ?? 0) / MAX_SCORE[instrument]) * 100)}%` }} /><b>{item.score}</b><small>{dateOnly(item.completedAt)}</small><em>{item.severity}</em></li>)}</ol>
               </div>;
             })}
@@ -273,8 +276,8 @@ export default function ClientPortal() {
           <article className="admin-panel wide" id="billing">
             <div className="admin-panel-head"><div><span>Fees</span><h2>Session fees and payments</h2></div></div>
             {data.sessions.filter((item) => item.paymentInstructions).slice(0, 1).map((item) => <p className="client-pay-note" key={item.id}><strong>How to pay:</strong> {item.paymentInstructions}</p>)}
-            {data.sessions.length ? <div style={{ overflowX: "auto" }}><table className="admin-table client-table"><thead><tr><th>Session</th><th>Therapist</th><th>Fee</th><th>Payment</th><th>Reference</th></tr></thead><tbody>
-              {data.sessions.map((item) => <tr key={item.id}><td>{item.scheduledAt ? formatInZone(item.scheduledAt, zone) : "To be scheduled"}<small>{pretty(item.status)}</small></td><td>{therapistById.get(item.therapistId)?.name ?? (item.therapistName || "—")}</td><td>{money(item.amount, item.currency)}</td><td><span className={`client-pay client-pay-${item.paymentStatus}`}>{item.paymentStatus === "due" ? "Payment due" : item.paymentStatus === "pending" ? "Not yet requested" : pretty(item.paymentStatus)}</span></td><td>{item.paymentReference || "—"}</td></tr>)}
+            {data.sessions.length ? <div className="dash-table-wrap"><table className="admin-table client-table"><thead><tr><th>Session</th><th>Therapist</th><th>Fee</th><th>Payment</th><th>Reference</th></tr></thead><tbody>
+              {data.sessions.map((item) => <tr key={item.id}><td data-label="Session">{item.scheduledAt ? formatInZone(item.scheduledAt, zone) : "To be scheduled"}<small>{pretty(item.status)}</small></td><td data-label="Therapist">{therapistById.get(item.therapistId)?.name ?? (item.therapistName || "—")}</td><td data-label="Fee">{money(item.amount, item.currency)}</td><td data-label="Payment"><span className={`client-pay client-pay-${item.paymentStatus}`}>{item.paymentStatus === "due" ? "Payment due" : item.paymentStatus === "pending" ? "Not yet requested" : pretty(item.paymentStatus)}</span></td><td data-label="Reference">{item.paymentReference || "—"}</td></tr>)}
             </tbody></table></div> : <div className="empty-state compact"><strong>No fees yet.</strong><p>Fees appear here once a session is booked.</p></div>}
             <div className="share-row"><button className="secondary" onClick={() => startRequest("billing")} type="button">Ask about a payment or receipt</button></div>
           </article>

@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { formatInZone, JOIN_OPENS_MINUTES_BEFORE } from "../../session-utils";
 
 type Row = Record<string, unknown>;
-const label = (value: unknown) => String(value ?? "").replaceAll("_", " ");
+const label = (value: unknown) => String(value ?? "").replaceAll("_", " ").replace(/^./, (letter) => letter.toUpperCase());
 const text = (value: unknown, fallback = "") => (value === null || value === undefined || value === "" ? fallback : String(value));
 
 function SessionCard({ session, now }: { session: Row; now: number }) {

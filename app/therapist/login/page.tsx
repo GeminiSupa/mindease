@@ -111,7 +111,7 @@ export default function TherapistLogin() {
   }
 
   return (
-    <main className="admin-page" id="main-content">
+    <main className="admin-page dash" id="main-content">
       <section className="admin-login therapist-login">
         <div className="admin-login-copy">
           <Link className="admin-mini-brand" href="/">

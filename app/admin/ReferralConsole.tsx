@@ -8,7 +8,7 @@ type Row = Record<string, unknown>;
 type ConsoleData = { referrals: Row[]; therapists: Row[]; leads: Row[]; messages: Row[]; sessions: Row[] };
 type CallFn = (method: "POST" | "PATCH", payload: Row, success: string) => Promise<boolean>;
 
-const label = (value: unknown) => String(value ?? "").replaceAll("_", " ");
+const label = (value: unknown) => String(value ?? "").replaceAll("_", " ").replace(/^./, (letter) => letter.toUpperCase());
 const text = (value: unknown, fallback = "") => (value === null || value === undefined || value === "" ? fallback : String(value));
 const emptyClient = { name: "", contactMethod: "whatsapp", contactValue: "", city: "", timezone: "", notes: "" };
 

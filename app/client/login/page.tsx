@@ -71,7 +71,7 @@ export default function ClientLogin() {
   }
 
   return (
-    <main className="admin-page" id="main-content">
+    <main className="admin-page dash" id="main-content">
       <section className="admin-login client-login">
         <div className="admin-login-copy">
           <Link className="admin-mini-brand" href="/">

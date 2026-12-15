@@ -7,6 +7,9 @@ import AccountAccess from "./AccountAccess";
 import ClientManager from "./ClientManager";
 import ReferralConsole from "./ReferralConsole";
 import { THERAPIST_COUNTRIES, countryFlag } from "../countries";
+import { DashboardIcon, type DashboardIconName } from "../components/DashboardIcon";
+import { DashboardNav } from "../components/DashboardNav";
+import { whenLabel } from "../dashboard-format";
 
 type AdminSession = {
   access_token?: string;
@@ -278,20 +281,20 @@ function confirmAction(message: string, action: () => void) {
 
 type AdminSection = "overview" | "leads" | "clients" | "referrals" | "messages" | "create-therapist" | "approvals" | "profile-changes" | "therapists" | "appointments" | "availability" | "site-settings" | "blog";
 
-const adminSections: Array<{ id: AdminSection; label: string; shortLabel: string }> = [
-  { id: "overview", label: "Overview", shortLabel: "Overview" },
-  { id: "leads", label: "Captured leads", shortLabel: "Leads" },
-  { id: "clients", label: "Client records & portal", shortLabel: "Clients" },
-  { id: "referrals", label: "Referral pipeline", shortLabel: "Referrals" },
-  { id: "messages", label: "Client inquiries", shortLabel: "Inquiries" },
-  { id: "appointments", label: "Appointments", shortLabel: "Appointments" },
-  { id: "therapists", label: "Live therapists", shortLabel: "Therapists" },
-  { id: "create-therapist", label: "Create therapist", shortLabel: "Create therapist" },
-  { id: "approvals", label: "Approval queue", shortLabel: "Approvals" },
-  { id: "profile-changes", label: "Profile edits", shortLabel: "Profile edits" },
-  { id: "availability", label: "Availability", shortLabel: "Availability" },
-  { id: "site-settings", label: "Contact settings", shortLabel: "Site contact" },
-  { id: "blog", label: "Wellbeing journal", shortLabel: "Blog" },
+const adminSections: Array<{ id: AdminSection; label: string; shortLabel: string; icon: DashboardIconName }> = [
+  { id: "overview", label: "Overview", shortLabel: "Overview", icon: "home" },
+  { id: "leads", label: "Captured leads", shortLabel: "Leads", icon: "people" },
+  { id: "clients", label: "Client records & portal", shortLabel: "Clients", icon: "person" },
+  { id: "referrals", label: "Referral pipeline", shortLabel: "Referrals", icon: "arrows" },
+  { id: "messages", label: "Client inquiries", shortLabel: "Inquiries", icon: "chat" },
+  { id: "appointments", label: "Appointments", shortLabel: "Appointments", icon: "calendar" },
+  { id: "therapists", label: "Live therapists", shortLabel: "Therapists", icon: "star" },
+  { id: "create-therapist", label: "Create therapist", shortLabel: "Create therapist", icon: "personAdd" },
+  { id: "approvals", label: "Approval queue", shortLabel: "Approvals", icon: "check" },
+  { id: "profile-changes", label: "Profile edits", shortLabel: "Profile edits", icon: "pencil" },
+  { id: "availability", label: "Availability", shortLabel: "Availability", icon: "clock" },
+  { id: "site-settings", label: "Contact settings", shortLabel: "Site contact", icon: "globe" },
+  { id: "blog", label: "Wellbeing journal", shortLabel: "Blog", icon: "document" },
 ];
 
 export function AdminConsole() {
@@ -1020,7 +1023,7 @@ export function AdminConsole() {
 
   if (checkingSession) {
     return (
-      <main className="admin-page" id="main-content">
+      <main className="admin-page dash" id="main-content">
         <section className="admin-login" aria-live="polite">
           <p className="admin-kicker">Checking secure admin session…</p>
         </section>
@@ -1030,7 +1033,7 @@ export function AdminConsole() {
 
   if (!session) {
     return (
-      <main className="admin-page" id="main-content">
+      <main className="admin-page dash" id="main-content">
         <section className="admin-login">
           <div className="admin-login-copy">
             <Link className="admin-mini-brand" href="/">
@@ -1109,27 +1112,22 @@ export function AdminConsole() {
   const activeSectionLabel = adminSections.find((section) => section.id === activeSection)?.label ?? "Overview";
 
   return (
-    <main className="admin-shell" id="main-content" aria-busy={saving} data-active-section={activeSection}>
-      <aside className="admin-sidebar">
-        <Link className="admin-mini-brand" href="/">
-          <Image src="/brand/mindease-app-icon.svg" alt="" width={44} height={44} />
-          <span>MindEase</span>
-        </Link>
-        <nav aria-label="Admin sections">
-          {adminSections.map((section) => {
-            const count = section.id === "leads" ? leads.length : section.id === "messages" ? openMessageCount : section.id === "approvals" ? (stats?.pendingTherapists ?? 0) : 0;
-            return (
-              <button className="admin-nav-button" aria-pressed={activeSection === section.id} key={section.id} onClick={() => setActiveSection(section.id)} type="button">
-                <span>{section.shortLabel}</span>
-                {count > 0 ? <b>{count}</b> : null}
-              </button>
-            );
-          })}
-        </nav>
-        <button className="admin-signout" onClick={signOut} type="button">
-          Sign out
-        </button>
-      </aside>
+    <main className="admin-shell dash" id="main-content" aria-busy={saving} data-active-section={activeSection}>
+      <DashboardNav
+        active={activeSection}
+        items={adminSections.map((section) => ({
+          id: section.id,
+          label: section.shortLabel,
+          tabLabel: section.id === "appointments" ? "Bookings" : undefined,
+          icon: section.icon,
+          count: section.id === "leads" ? leads.length : section.id === "messages" ? openMessageCount : section.id === "approvals" ? (stats?.pendingTherapists ?? 0) : 0,
+          urgent: section.id === "messages" || section.id === "approvals",
+        }))}
+        label="Admin sections"
+        onSelect={setActiveSection}
+        onSignOut={signOut}
+        tabs={["overview", "messages", "appointments", "clients"]}
+      />
 
       <section className="admin-content" id="overview">
         <header className="admin-topbar">
@@ -1171,17 +1169,17 @@ export function AdminConsole() {
           </article>
           <article>
             <span>Captured leads</span>
-            <strong style={{color:'var(--teal)'}}>{stats?.totalLeads ?? 0}</strong>
+            <strong>{stats?.totalLeads ?? 0}</strong>
             <p>directory signups</p>
           </article>
         </section> : null}
 
         {activeSection === "overview" ? (
           <section className="admin-command-grid" aria-label="Common admin tasks">
-            <button onClick={() => setActiveSection("messages")} type="button"><span>01</span><strong>Review inquiries</strong><small>{openMessageCount} currently open</small></button>
-            <button onClick={() => setActiveSection("appointments")} type="button"><span>02</span><strong>Manage appointments</strong><small>{appointments.length} requests in view</small></button>
-            <button onClick={() => setActiveSection("approvals")} type="button"><span>03</span><strong>Clear approval queue</strong><small>{stats?.pendingTherapists ?? 0} profiles or edits</small></button>
-            <button onClick={() => setActiveSection("create-therapist")} type="button"><span>04</span><strong>Add a therapist</strong><small>Create secure portal access</small></button>
+            <button onClick={() => setActiveSection("messages")} type="button"><DashboardIcon name="chat" /><strong>Review inquiries</strong><small>{openMessageCount} currently open</small></button>
+            <button onClick={() => setActiveSection("appointments")} type="button"><DashboardIcon name="calendar" /><strong>Manage appointments</strong><small>{appointments.length} requests in view</small></button>
+            <button onClick={() => setActiveSection("approvals")} type="button"><DashboardIcon name="check" /><strong>Clear approval queue</strong><small>{stats?.pendingTherapists ?? 0} profiles or edits</small></button>
+            <button onClick={() => setActiveSection("create-therapist")} type="button"><DashboardIcon name="personAdd" /><strong>Add a therapist</strong><small>Create secure portal access</small></button>
           </section>
         ) : null}
 
@@ -1197,20 +1195,20 @@ export function AdminConsole() {
                 <span>Directory signups</span>
                 <h2>Captured leads</h2>
               </div>
-              <div style={{display:'flex',gap:'8px',alignItems:'center'}}>
+              <div className="dash-segmented" role="group" aria-label="Contact method">
                 <button
                   type="button"
-                  className={leadsFilter === 'all' ? 'admin-tab active' : 'admin-tab'}
+                  aria-pressed={leadsFilter === 'all'}
                   onClick={() => setLeadsFilter('all')}
                 >All ({leads.length})</button>
                 <button
                   type="button"
-                  className={leadsFilter === 'email' ? 'admin-tab active' : 'admin-tab'}
+                  aria-pressed={leadsFilter === 'email'}
                   onClick={() => setLeadsFilter('email')}
                 >Email</button>
                 <button
                   type="button"
-                  className={leadsFilter === 'whatsapp' ? 'admin-tab active' : 'admin-tab'}
+                  aria-pressed={leadsFilter === 'whatsapp'}
                   onClick={() => setLeadsFilter('whatsapp')}
                 >WhatsApp</button>
               </div>
@@ -1221,13 +1219,13 @@ export function AdminConsole() {
               <article><span>Booked</span><strong>{leads.filter((lead) => lead.converted || lead.leadStatus === "booked").length}</strong><p>converted leads</p></article>
               <article><span>Conversion</span><strong>{leads.length ? `${Math.round((leads.filter((lead) => lead.converted || lead.leadStatus === "booked").length / leads.length) * 100)}%` : "0%"}</strong><p>lead to booking</p></article>
             </section>
-            <div className="admin-form-grid" style={{marginBottom:'18px'}}>
+            <div className="admin-form-grid dash-filters">
               <label>Search leads<input value={leadSearch} onChange={(event) => setLeadSearch(event.target.value)} placeholder="Name, contact, city, campaign or test" /></label>
               <label>Funnel stage<select value={leadStatusFilter} onChange={(event) => setLeadStatusFilter(event.target.value)}><option value="all">All stages</option><option value="new">New</option><option value="contacted">Contacted</option><option value="qualified">Qualified</option><option value="booked">Booked</option><option value="not_interested">Not interested</option></select></label>
             </div>
             {filteredLeads.length > 0 ? (
-              <div style={{overflowX:'auto'}}>
-                <table className="admin-table">
+              <div className="dash-table-wrap">
+                <table className="admin-table leads-table">
                   <thead>
                     <tr>
                       <th>Lead</th><th>Contact</th><th>Location</th><th>Intent & attribution</th><th>Score</th><th>Follow-up</th>
@@ -1236,14 +1234,14 @@ export function AdminConsole() {
                   <tbody>
                     {filteredLeads.map((lead, i) => (
                       <tr key={lead.id}>
-                        <td>
+                        <td data-label="Lead">
                           <strong>{lead.name || `Lead ${filteredLeads.length - i}`}</strong><small>{lead.createdAt ? new Date(lead.createdAt).toLocaleString('en-GB', {day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'}) : '—'}</small>
                         </td>
-                        <td><span className={`admin-badge ${lead.contactMethod === 'email' ? 'badge-teal' : 'badge-coral'}`}>{lead.contactMethod === 'email' ? '✉ Email' : '💬 WhatsApp'}</span><strong>{lead.contactValue}</strong><small>{lead.consentAccepted ? 'Consent recorded' : 'Legacy lead'}</small></td>
-                        <td><strong>{[lead.city, lead.region, lead.countryCode].filter(Boolean).join(', ') || 'Unknown'}</strong><small>{lead.inferredCity && lead.inferredCity !== lead.city ? `Network suggests ${lead.inferredCity}` : lead.timezone || 'Timezone unknown'} · {lead.deviceType || 'Device unknown'}</small><small title={lead.ipHash}>{lead.ipPrefix ? `Network ${lead.ipPrefix}` : 'Network unavailable'}</small></td>
-                        <td><strong>{friendlyLabel(lead.source)}</strong><small>{lead.utmCampaign ? `Campaign: ${lead.utmCampaign}` : lead.utmSource ? `Source: ${lead.utmSource}` : 'Direct / untagged'}</small><details><summary>Attribution</summary><small>{lead.landingPage || 'No landing page'}</small><small>{lead.referrer || 'No referrer'}</small></details></td>
-                        <td><strong>{lead.leadScore}/100</strong><small>{lead.leadScore >= 70 ? 'High intent' : lead.leadScore >= 50 ? 'Warm' : 'Early stage'}</small></td>
-                        <td><select value={leadDrafts[lead.id]?.leadStatus ?? lead.leadStatus} onChange={(event) => setLeadDrafts((current) => ({ ...current, [lead.id]: { leadStatus: event.target.value, notes: current[lead.id]?.notes ?? lead.notes } }))}><option value="new">New</option><option value="contacted">Contacted</option><option value="qualified">Qualified</option><option value="booked">Booked</option><option value="not_interested">Not interested</option></select><textarea value={leadDrafts[lead.id]?.notes ?? lead.notes} onChange={(event) => setLeadDrafts((current) => ({ ...current, [lead.id]: { leadStatus: current[lead.id]?.leadStatus ?? lead.leadStatus, notes: event.target.value } }))} placeholder="Follow-up notes" /><button disabled={saving} onClick={() => void updateLead(lead.id, lead.leadStatus, lead.notes)} type="button">Save</button><button className="admin-secondary-action" onClick={() => { setSelectedClientId(lead.id); setActiveSection("clients"); window.scrollTo({ top: 0, behavior: "smooth" }); }} type="button">{lead.hasPortal ? "Edit / portal ✓" : "Edit details & portal"}</button></td>
+                        <td data-label="Contact"><span className={`admin-badge ${lead.contactMethod === 'email' ? 'badge-teal' : 'badge-coral'}`}>{lead.contactMethod === 'email' ? '✉ Email' : '💬 WhatsApp'}</span><strong>{lead.contactValue}</strong><small>{lead.consentAccepted ? 'Consent recorded' : 'Legacy lead'}</small></td>
+                        <td data-label="Location"><strong>{[lead.city, lead.region, lead.countryCode].filter(Boolean).join(', ') || 'Unknown'}</strong><small>{lead.inferredCity && lead.inferredCity !== lead.city ? `Network suggests ${lead.inferredCity}` : lead.timezone || 'Timezone unknown'} · {lead.deviceType || 'Device unknown'}</small><small title={lead.ipHash}>{lead.ipPrefix ? `Network ${lead.ipPrefix}` : 'Network unavailable'}</small></td>
+                        <td data-label="Intent and attribution"><strong>{friendlyLabel(lead.source)}</strong><small>{lead.utmCampaign ? `Campaign: ${lead.utmCampaign}` : lead.utmSource ? `Source: ${lead.utmSource}` : 'Direct / untagged'}</small><details><summary>Attribution</summary><small>{lead.landingPage || 'No landing page'}</small><small>{lead.referrer || 'No referrer'}</small></details></td>
+                        <td data-label="Score"><strong>{lead.leadScore}/100</strong><small>{lead.leadScore >= 70 ? 'High intent' : lead.leadScore >= 50 ? 'Warm' : 'Early stage'}</small></td>
+                        <td data-label="Follow-up"><select aria-label="Funnel stage" value={leadDrafts[lead.id]?.leadStatus ?? lead.leadStatus} onChange={(event) => setLeadDrafts((current) => ({ ...current, [lead.id]: { leadStatus: event.target.value, notes: current[lead.id]?.notes ?? lead.notes } }))}><option value="new">New</option><option value="contacted">Contacted</option><option value="qualified">Qualified</option><option value="booked">Booked</option><option value="not_interested">Not interested</option></select><textarea aria-label="Follow-up notes" value={leadDrafts[lead.id]?.notes ?? lead.notes} onChange={(event) => setLeadDrafts((current) => ({ ...current, [lead.id]: { leadStatus: current[lead.id]?.leadStatus ?? lead.leadStatus, notes: event.target.value } }))} placeholder="Follow-up notes" /><button disabled={saving} onClick={() => void updateLead(lead.id, lead.leadStatus, lead.notes)} type="button">Save</button><button className="admin-secondary-action" onClick={() => { setSelectedClientId(lead.id); setActiveSection("clients"); window.scrollTo({ top: 0, behavior: "smooth" }); }} type="button">{lead.hasPortal ? "Edit / portal ✓" : "Edit details & portal"}</button></td>
                       </tr>
                     ))}
                   </tbody>
@@ -1436,12 +1434,13 @@ export function AdminConsole() {
                   <strong>{therapist.name}</strong>
                   <p>{therapist.role}</p>
                   <small>{therapist.focus}</small>
-                  <em>{therapist.approvalStatus}</em>
+                  <em>{friendlyLabel(therapist.approvalStatus)}</em>
                   <div className="admin-actions">
                     <button disabled={saving} onClick={() => startTherapistEdit(therapist)} type="button">
                       Edit profile &amp; login
                     </button>
                     <button
+                      className="primary-action"
                       disabled={saving}
                       onClick={() => confirmAction(
                         `Approve and publish ${therapist.name} on the public site?`,
@@ -1491,8 +1490,8 @@ export function AdminConsole() {
                 .map((change) => (
                   <div key={change.id}>
                     <strong>{change.therapistName}</strong>
-                    <p>{change.createdAt ? new Date(change.createdAt).toLocaleString("en-GB") : "Submitted"}</p>
-                    <small>{Object.keys(change.changes).length} profile field(s) changed</small>
+                    <p>{change.createdAt ? whenLabel(change.createdAt) : "Submitted"}</p>
+                    <small>{Object.keys(change.changes).length} profile {Object.keys(change.changes).length === 1 ? "field" : "fields"} changed</small>
                     <div className="admin-change-summary">
                       {Object.entries(change.changes).map(([field, value]) => (
                         <div key={field}>
@@ -1503,6 +1502,7 @@ export function AdminConsole() {
                     </div>
                     <div className="admin-actions">
                       <button
+                        className="primary-action"
                         disabled={saving}
                         onClick={() => confirmAction(
                           `Approve and publish ${change.therapistName}'s pending profile edits?`,
@@ -1551,7 +1551,7 @@ export function AdminConsole() {
                   </header>
                   <div className="appointment-summary">
                     <div><span>Therapist</span><strong>{appointment.therapist || "Not assigned"}</strong></div>
-                    <div><span>Schedule</span><strong>{appointment.time || "Not scheduled"}</strong></div>
+                    <div><span>Schedule</span><strong>{whenLabel(appointment.time)}</strong></div>
                     <div><span>Progress</span><strong>{friendlyLabel(appointment.lifecycleStage)} · {friendlyLabel(appointment.confirmationStatus)}</strong></div>
                     <div><span>Amount</span><strong>{appointment.amount}</strong></div>
                   </div>
@@ -1679,7 +1679,7 @@ export function AdminConsole() {
                       </div>
                     </div>
                     <div className="inquiry-card-meta">
-                      <span className={`inquiry-status status-${message.status.toLowerCase().replace("_", "-")}`}>{message.status.replace("_", " ")}</span>
+                      <span className={`inquiry-status status-${message.status.toLowerCase().replace("_", "-")}`}>{friendlyLabel(message.status)}</span>
                       <time dateTime={message.createdAt}>{message.createdAt ? new Date(message.createdAt).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }) : "Date unavailable"}</time>
                     </div>
                   </header>
@@ -1704,7 +1704,7 @@ export function AdminConsole() {
                       <select value={messageDrafts[message.id]?.slotId ?? ""} onChange={(event) => updateMessageDraft(message.id, "slotId", event.target.value)}>
                         <option value="">Not selected</option>
                         {availabilitySlots.filter((slot) => slot.approvalStatus === "approved" && slot.slotType === "available" && !slot.isBooked && (!messageDrafts[message.id]?.therapistId || slot.therapistId === messageDrafts[message.id]?.therapistId)).slice(0, 20).map((slot) => (
-                          <option key={slot.id} value={slot.id}>{slot.therapistName} — {slot.startsAt ? new Date(slot.startsAt).toLocaleString("en-GB") : "slot"}</option>
+                          <option key={slot.id} value={slot.id}>{slot.therapistName} — {slot.startsAt ? whenLabel(slot.startsAt) : "slot"}</option>
                         ))}
                       </select>
                     </label>
@@ -1758,13 +1758,13 @@ export function AdminConsole() {
                 <div key={slot.id}>
                   <strong>{slot.therapistName}</strong>
                   <p>
-                    {slot.startsAt ? new Date(slot.startsAt).toLocaleString("en-GB") : "No start"} -{" "}
-                    {slot.endsAt ? new Date(slot.endsAt).toLocaleString("en-GB") : "No end"}
+                    {slot.startsAt ? whenLabel(slot.startsAt) : "No start"} -{" "}
+                    {slot.endsAt ? whenLabel(slot.endsAt) : "No end"}
                   </p>
-                  <small>{slot.slotType} / {slot.isBooked ? "booked" : "open"}</small>
-                  <em>{slot.approvalStatus}</em>
+                  <small>{friendlyLabel(slot.slotType)} · {slot.isBooked ? "Booked" : "Open"}</small>
+                  <em>{friendlyLabel(slot.approvalStatus)}</em>
                   <div className="admin-actions">
-                    <button disabled={saving} onClick={() => void reviewAvailability(slot.id, "approve")} type="button">
+                    <button className="primary-action" disabled={saving} onClick={() => void reviewAvailability(slot.id, "approve")} type="button">
                       Approve
                     </button>
                     <button
@@ -1942,9 +1942,10 @@ export function AdminConsole() {
                   <strong>{post.title}</strong>
                   <p>{post.excerpt}</p>
                   <small>{post.slug}</small>
-                  <em>{post.status}</em>
+                  <em>{friendlyLabel(post.status)}</em>
                   <div className="admin-actions">
                     <button
+                      className="primary-action"
                       disabled={saving}
                       onClick={() => confirmAction(
                         `Publish “${post.title}” on the public website?`,

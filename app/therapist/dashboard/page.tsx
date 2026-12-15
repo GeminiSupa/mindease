@@ -2,10 +2,12 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Image from "next/image";
-import Link from "next/link";
 import { THERAPIST_COUNTRIES, countryFlag } from "../../countries";
 import ClinicalWorkspace from "./ClinicalWorkspace";
 import ReferralInbox from "./ReferralInbox";
+import { DashboardIcon, type DashboardIconName } from "../../components/DashboardIcon";
+import { DashboardNav } from "../../components/DashboardNav";
+import { whenLabel } from "../../dashboard-format";
 
 type TherapistSession = {
   access_token?: string;
@@ -84,15 +86,15 @@ type TherapistSection =
   | "clinical-records"
   | "security";
 
-const therapistSections: Array<{ id: TherapistSection; label: string }> = [
-  { id: "overview", label: "Overview" },
-  { id: "profile", label: "Profile" },
-  { id: "availability", label: "Availability" },
-  { id: "appointments", label: "Appointments" },
-  { id: "referrals", label: "Referral inbox" },
-  { id: "reviews", label: "Review queue" },
-  { id: "clinical-records", label: "Clinical records" },
-  { id: "security", label: "Account & security" },
+const therapistSections: Array<{ id: TherapistSection; label: string; tabLabel?: string; icon: DashboardIconName }> = [
+  { id: "overview", label: "Overview", icon: "home" },
+  { id: "profile", label: "Profile", icon: "person" },
+  { id: "availability", label: "Availability", icon: "clock" },
+  { id: "appointments", label: "Appointments", tabLabel: "Sessions", icon: "calendar" },
+  { id: "referrals", label: "Referral inbox", tabLabel: "Referrals", icon: "inbox" },
+  { id: "reviews", label: "Review queue", icon: "check" },
+  { id: "clinical-records", label: "Clinical records", tabLabel: "Records", icon: "clipboard" },
+  { id: "security", label: "Account & security", icon: "lock" },
 ];
 
 function isTherapistSection(value: string): value is TherapistSection {
@@ -462,7 +464,7 @@ export default function TherapistDashboard() {
 
   if (loading) {
     return (
-      <main className="admin-page" id="main-content">
+      <main className="admin-page dash" id="main-content">
         <section className="admin-login">
           <p className="admin-kicker">Loading therapist dashboard</p>
         </section>
@@ -480,31 +482,18 @@ export default function TherapistDashboard() {
   const openSlotCount = slots.filter((slot) => !slot.isBooked && slot.slotType !== "blocked").length;
 
   return (
-    <main className="admin-shell therapist-shell" id="main-content" aria-busy={saving} data-active-section={activeSection}>
-      <aside className="admin-sidebar">
-        <Link className="admin-mini-brand" href="/">
-          <Image src="/brand/mindease-app-icon.svg" alt="" width={44} height={44} />
-          <span>MindEase</span>
-        </Link>
-        <nav aria-label="Therapist dashboard sections">
-          {therapistSections.map((section) => {
-            const count = section.id === "reviews" ? pendingReviewCount : section.id === "appointments" ? appointments.length : 0;
-            return (
-              <button
-                aria-pressed={activeSection === section.id}
-                className="admin-nav-button"
-                key={section.id}
-                onClick={() => showSection(section.id)}
-                type="button"
-              >
-                <span>{section.label}</span>
-                {count > 0 ? <b>{count}</b> : null}
-              </button>
-            );
-          })}
-        </nav>
-        <button className="admin-signout" onClick={signOut} type="button">Sign out</button>
-      </aside>
+    <main className="admin-shell therapist-shell dash" id="main-content" aria-busy={saving} data-active-section={activeSection}>
+      <DashboardNav
+        active={activeSection}
+        items={therapistSections.map((section) => ({
+          ...section,
+          count: section.id === "reviews" ? pendingReviewCount : section.id === "appointments" ? appointments.length : 0,
+        }))}
+        label="Therapist dashboard sections"
+        onSelect={showSection}
+        onSignOut={signOut}
+        tabs={["overview", "appointments", "referrals", "clinical-records"]}
+      />
 
       <section className="admin-content">
         <header className="admin-topbar">
@@ -557,10 +546,10 @@ export default function TherapistDashboard() {
               </div>
             </div>
             <div className="therapist-quick-actions">
-              <button onClick={() => showSection("availability")} type="button"><span>01</span><strong>Add availability</strong><small>Publish times clients can request</small></button>
-              <button onClick={() => showSection("appointments")} type="button"><span>02</span><strong>View appointments</strong><small>{appointments.length} currently assigned</small></button>
-              <button onClick={() => showSection("profile")} type="button"><span>03</span><strong>Update profile</strong><small>Submit public details for review</small></button>
-              <button onClick={() => showSection("clinical-records")} type="button"><span>04</span><strong>Open clinical records</strong><small>Manage consented client cases</small></button>
+              <button onClick={() => showSection("availability")} type="button"><DashboardIcon name="clock" /><strong>Add availability</strong><small>Publish times clients can request</small></button>
+              <button onClick={() => showSection("appointments")} type="button"><DashboardIcon name="calendar" /><strong>View appointments</strong><small>{appointments.length} currently assigned</small></button>
+              <button onClick={() => showSection("profile")} type="button"><DashboardIcon name="person" /><strong>Update profile</strong><small>Submit public details for review</small></button>
+              <button onClick={() => showSection("clinical-records")} type="button"><DashboardIcon name="clipboard" /><strong>Open clinical records</strong><small>Manage consented client cases</small></button>
             </div>
           </article>
 
@@ -707,8 +696,8 @@ export default function TherapistDashboard() {
             <div className="admin-list compact">
               {slots.slice(0, 5).map((slot) => (
                 <div key={slot.id}>
-                  <strong>{slot.startsAt ? new Date(slot.startsAt).toLocaleString("en-GB") : "Slot"}</strong>
-                  <p>{slot.endsAt ? `Ends ${new Date(slot.endsAt).toLocaleString("en-GB")}` : "No end time"}</p>
+                  <strong>{slot.startsAt ? whenLabel(slot.startsAt) : "Slot"}</strong>
+                  <p>{slot.endsAt ? `Ends ${whenLabel(slot.endsAt)}` : "No end time"}</p>
                   <small>{friendlyLabel(slot.slotType)}{slot.recurrenceRule && slot.recurrenceRule !== "none" ? ` · ${friendlyLabel(slot.recurrenceRule)}` : ""}</small>
                   <em>{friendlyLabel(slot.approvalStatus)} · {slot.isBooked ? "Booked" : "Open"}</em>
                   {slot.approvalStatus === "pending" && !slot.isBooked ? (
@@ -720,7 +709,7 @@ export default function TherapistDashboard() {
             </div>
           </article>
 
-          <article className="admin-panel" id="appointments">
+          <article className="admin-panel wide" id="appointments">
             <div className="admin-panel-head">
               <div>
                 <span>Caseload</span>
@@ -732,8 +721,8 @@ export default function TherapistDashboard() {
                 <div key={appointment.id}>
                   <strong>{appointment.client}</strong>
                   <p>{appointment.concern}</p>
-                  <small>{appointment.time}</small>
-                  <em>{appointment.status}</em>
+                  <small>{whenLabel(appointment.time)}</small>
+                  <em>{friendlyLabel(appointment.status)}</em>
                 </div>
               ))}
               {appointments.length === 0 ? (
@@ -756,7 +745,7 @@ export default function TherapistDashboard() {
               {changeRequests.map((request) => (
                 <div key={request.id}>
                   <strong>{friendlyLabel(request.status)}</strong>
-                  <p>{request.createdAt ? new Date(request.createdAt).toLocaleString("en-GB") : "Submitted"}</p>
+                  <p>{request.createdAt ? whenLabel(request.createdAt) : "Submitted"}</p>
                   <small>
                     {Object.keys(request.requestedChanges ?? {})
                       .map((field) => profileFieldNames[field] ?? friendlyLabel(field))
@@ -783,7 +772,7 @@ export default function TherapistDashboard() {
             </div>
             <dl className="account-facts">
               <div><dt>Sign-in email</dt><dd>{account?.email ?? session?.user?.email ?? "—"}{account?.pendingEmail ? <small>Waiting for confirmation: {account.pendingEmail}</small> : null}</dd></div>
-              <div><dt>Last sign-in</dt><dd>{account?.lastSignInAt ? new Date(account.lastSignInAt).toLocaleString("en-GB") : "—"}</dd></div>
+              <div><dt>Last sign-in</dt><dd>{account?.lastSignInAt ? whenLabel(account.lastSignInAt) : "—"}</dd></div>
             </dl>
             <div className="account-security-grid">
             <form className="admin-form-grid single" onSubmit={changeEmail}>
