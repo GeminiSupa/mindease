@@ -1,5 +1,6 @@
 import Image from "next/image";
 import ScrollRailControls from "./components/ScrollRailControls";
+import HomeLeadPopup from "./components/HomeLeadPopup";
 import { getPublishedBlogPosts } from "./blog/posts";
 import { getPublicContactSettings, phoneHref } from "./site-settings";
 import { headers } from "next/headers";
@@ -200,6 +201,11 @@ export default async function Home({
     headers().then((list) => getLocalPricing(list, params.country)),
   ]);
   const featuredTherapists = therapists.slice(0, 3);
+  // Lowest PKR fee among listed therapists, for a truthful "sessions from" price anchor.
+  const pkrFees = therapists
+    .filter((t) => (t.currency ?? "PKR") === "PKR" && (t.session_fee ?? 0) > 0)
+    .map((t) => t.session_fee as number);
+  const lowestFee = pkrFees.length ? Math.min(...pkrFees) : null;
   const hasWhatsApp = /^\d{8,15}$/.test(contactSettings.whatsappNumber);
   const hasPhone = /\d{8,15}/.test(contactSettings.displayPhone.replace(/\D/g, ""));
   const hasEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contactSettings.contactEmail);
@@ -245,7 +251,7 @@ export default async function Home({
         <div className="hero-layout">
           <div className="hero-copy" data-animate="fade-up">
             <p className="eyebrow">Online therapy, made more human</p>
-            <h1>Find a therapist who fits your concern, language, and schedule.</h1>
+            <h1>Find a therapist who fits your <span className="text-gradient">concern, language, and schedule.</span></h1>
             <p className="hero-lede">
               Share what you need once. We will help you compare qualified therapists in Pakistan and choose
               a comfortable next step.
@@ -263,8 +269,11 @@ export default async function Home({
               )}
             </div>
             <div className="trust-row" aria-label="MindEase trust highlights">
+              {lowestFee ? (
+                <span className="trust-highlight">Sessions from {feeWithLocal(lowestFee, "PKR", local)}</span>
+              ) : null}
               <span>Reviewed profiles</span>
-              <span>Private matching</span>
+              <span>Free private matching</span>
               <span>Urdu &amp; English</span>
             </div>
           </div>
@@ -346,16 +355,16 @@ export default async function Home({
 
       <section className="metrics-band" aria-label="Clinic workflow highlights">
         <div data-animate="fade-up">
-          <strong>100%</strong>
-          <span>online sessions</span>
+          <strong>{therapists.length >= 3 ? `${therapists.length}${therapists.length >= 12 ? "+" : ""}` : "100%"}</strong>
+          <span>{therapists.length >= 3 ? "verified therapists" : "online sessions"}</span>
         </div>
         <div data-animate="fade-up" data-delay="100">
-          <strong>1:1</strong>
-          <span>private matching</span>
+          <strong>Free</strong>
+          <span>personal matching</span>
         </div>
         <div data-animate="fade-up" data-delay="200">
-          <strong>2+</strong>
-          <span>language options</span>
+          <strong>{lowestFee ? `PKR ${lowestFee.toLocaleString("en-PK")}` : "Urdu + English"}</strong>
+          <span>{lowestFee ? "sessions starting from" : "and regional languages"}</span>
         </div>
         <div data-animate="fade-up" data-delay="300">
           <strong>Human</strong>
@@ -699,6 +708,8 @@ export default async function Home({
           <button type="submit">Send inquiry</button>
         </form>
       </section>
+
+      <HomeLeadPopup whatsappHref={whatsappHref} hasWhatsApp={hasWhatsApp} />
 
       <footer className="compliance-footer">
         <div className="footer-identity">

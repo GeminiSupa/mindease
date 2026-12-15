@@ -60,10 +60,13 @@ export async function POST(req: Request) {
     const normalizedContact = method === "email" ? rawContact.toLowerCase() : normalizePhone(rawContact);
     const consentAccepted = body.consentAccepted === true;
     const city = clean(body.city, 100);
+    const source = clean(body.source, 80) || "self_test_gate";
+    const interest = clean(body.interest, 80);
     if (!method || !normalizedContact || (method === "email" && !validEmail(normalizedContact))) {
       return NextResponse.json({ error: method === "whatsapp" ? "Enter a valid WhatsApp number with country code." : "Enter a valid email address." }, { status: 400 });
     }
-    if (!city) return NextResponse.json({ error: "City is required." }, { status: 400 });
+    // Content gates ask for a city; the homepage popup keeps it optional to reduce friction.
+    if (!city && source.endsWith("_gate")) return NextResponse.json({ error: "City is required." }, { status: 400 });
     if (!consentAccepted) return NextResponse.json({ error: "Consent is required to continue." }, { status: 400 });
     if (!WRITE_KEY) return NextResponse.json({ error: "Lead capture is not configured." }, { status: 500 });
 
@@ -71,10 +74,9 @@ export async function POST(req: Request) {
     const geoCity = headerValue(req, ["x-vercel-ip-city", "cf-ipcity"]);
     const region = headerValue(req, ["x-vercel-ip-country-region", "cf-region"]);
     const countryCode = headerValue(req, ["x-vercel-ip-country", "cf-ipcountry"]).toUpperCase().slice(0, 2);
-    const source = clean(body.source, 80) || "self_test_gate";
     const utmSource = clean(body.utmSource, 120);
     const utmCampaign = clean(body.utmCampaign, 160);
-    const leadScore = Math.min(100, 40 + (method === "whatsapp" ? 15 : 10) + (city ? 10 : 0) + (utmSource || utmCampaign ? 10 : 0));
+    const leadScore = Math.min(100, 40 + (method === "whatsapp" ? 15 : 10) + (city ? 10 : 0) + (interest ? 10 : 0) + (utmSource || utmCampaign ? 10 : 0));
 
     const ipHash = await hashIp(forwardedIp);
     if (ipHash) {
@@ -96,7 +98,8 @@ export async function POST(req: Request) {
           contact_method: method,
           contact_value: normalizedContact,
           name: clean(body.name, 120) || null,
-          city,
+          city: city || null,
+          notes: interest ? `Wants help with: ${interest}` : null,
           inferred_city: geoCity || null,
           region: region || null,
           country_code: countryCode || null,
