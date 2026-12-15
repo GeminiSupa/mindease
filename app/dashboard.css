@@ -200,10 +200,16 @@ html:has(.dash) { scrollbar-gutter: stable; }
 .dash .admin-panel .admin-kpis article { background: var(--fill); border-radius: var(--r-row); box-shadow: none; }
 .dash .admin-kpis article > span { color: var(--muted); font-size: var(--sub); font-weight: 500; }
 .dash .admin-kpis strong { color: var(--ink); font-size: var(--large); font-variant-numeric: tabular-nums; font-weight: 700; letter-spacing: -.03em; line-height: 1.1; margin: 4px 0 2px; }
+.dash .earnings-kpis { grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); }
+.dash .earnings-kpis strong { font-size: var(--title); overflow-wrap: anywhere; }
+.dash .earnings-table td strong { color: var(--ink); font-weight: 650; }
+.dash .earnings-table td { font-variant-numeric: tabular-nums; }
+.dash .earnings-note { color: var(--muted); font-size: var(--foot); line-height: 1.5; margin-top: 14px; max-width: 62ch; }
 .dash .admin-kpis p { color: var(--muted); font-size: var(--foot); line-height: 1.4; }
 
 .dash :is(.admin-command-grid, .therapist-quick-actions) { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); }
 .dash :is(.admin-command-grid, .therapist-quick-actions) button { align-content: start; background: #fff; border: 0; border-radius: var(--r-card); box-shadow: var(--card-shadow); display: grid; gap: 2px; min-height: 0; padding: 18px; text-align: left; }
+.dash .therapist-quick-actions { grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); }
 .dash .therapist-quick-actions button { background: var(--fill); border-radius: var(--r-row); box-shadow: none; }
 .dash :is(.admin-command-grid, .therapist-quick-actions) button:hover { background: var(--accent-tint); box-shadow: none; transform: none; }
 .dash :is(.admin-command-grid, .therapist-quick-actions) .dash-icon { background: var(--accent); border-radius: 11px; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .35); color: #fff; height: 38px; margin-bottom: 10px; padding: 8px; width: 38px; }
@@ -622,6 +628,7 @@ html:has(.dash) { scrollbar-gutter: stable; }
 
 @media (max-width: 620px) {
   .dash .admin-kpis { gap: 10px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .dash .earnings-kpis { grid-template-columns: minmax(0, 1fr); }
   .dash .admin-kpis article { padding: 14px 16px; }
   .dash .admin-kpis article:last-child:nth-child(odd) { grid-column: 1 / -1; }
   .dash .client-next .share-row > .whatsapp-share { flex: 1 1 100%; }

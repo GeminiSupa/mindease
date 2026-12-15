@@ -1,10 +1,13 @@
+import { splitFee } from "../../../fee-split";
 import {
   getRows,
+  getRowsResult,
   json,
   requireTherapist,
   serviceFetch,
   SUPABASE_SERVICE_ROLE_KEY,
   value,
+  type RecordLike,
   writeAuditLog,
 } from "../../_utils/mindease";
 
@@ -102,6 +105,51 @@ async function hasConflict(therapistId: string, slots: SlotDraft[]) {
   );
 }
 
+const EARNINGS_PAGE = 500;
+
+/** Whether the client has paid for a session, based on the payment date MindEase recorded. */
+function earningState(row: RecordLike) {
+  const status = value(row, ["status"]);
+  if (row.payment_recorded_at) return status === "cancelled" ? "cancelled_paid" : "received";
+  if (["cancelled", "no_show"].includes(status)) return "not_due";
+  if (["payment_pending", "confirmed", "completed", "reschedule_requested"].includes(status)) return "awaiting";
+  return "not_requested";
+}
+
+/** Every charged session of one therapist, newest first, with the fee split. */
+async function getEarnings(therapistId: string) {
+  const rows: RecordLike[] = [];
+  for (;;) {
+    const page = await getRowsResult(
+      "appointments",
+      `therapist_id=eq.${encodeURIComponent(therapistId)}&amount=gt.0&select=id,client_name,scheduled_at,status,amount,currency,payment_recorded_at&order=scheduled_at.desc.nullslast,id.asc&limit=${EARNINGS_PAGE}&offset=${rows.length}`,
+    );
+    // A partial list would show a wrong total, so report the failure instead.
+    if (page.error) return { sessions: [], unavailable: true };
+    rows.push(...page.rows);
+    if (page.rows.length < EARNINGS_PAGE) break;
+  }
+
+  return {
+    unavailable: false,
+    sessions: rows.map((row) => {
+      const fee = Number(row.amount) || 0;
+      const share = splitFee(fee);
+      return {
+        id: value(row, ["id"]),
+        client: value(row, ["client_name"], "Client"),
+        scheduledAt: value(row, ["scheduled_at"]),
+        fee,
+        therapistShare: share.therapist,
+        clinicShare: share.clinic,
+        currency: value(row, ["currency"], "PKR"),
+        state: earningState(row),
+        receivedAt: value(row, ["payment_recorded_at"]),
+      };
+    }),
+  };
+}
+
 export async function GET(request: Request) {
   const session = await requireTherapist(request);
 
@@ -110,7 +158,7 @@ export async function GET(request: Request) {
   }
 
   const therapistId = value(session.therapist, ["id"]);
-  const [appointmentsRows, slotRows, changeRows] = await Promise.all([
+  const [appointmentsRows, slotRows, changeRows, earnings] = await Promise.all([
     getRows(
       "appointments",
       `therapist_id=eq.${encodeURIComponent(therapistId)}&select=id,client_name,scheduled_at,status,concern,lifecycle_stage,client_confirmation_status,payment_reference&order=scheduled_at.asc&limit=20`,
@@ -123,6 +171,7 @@ export async function GET(request: Request) {
       "therapist_profile_change_requests",
       `therapist_id=eq.${encodeURIComponent(therapistId)}&select=id,status,created_at,admin_note,requested_changes&order=created_at.desc&limit=10`,
     ),
+    getEarnings(therapistId),
   ]);
 
   return json({
@@ -130,6 +179,7 @@ export async function GET(request: Request) {
       email: session.user.email,
     },
     therapist: session.therapist,
+    earnings,
     appointments: appointmentsRows.map((row) => ({
       id: value(row, ["id"]),
       client: value(row, ["client_name"], "Client"),

@@ -5315,6 +5315,7 @@ footer {
 .therapist-shell[data-active-section="profile"] #profile,
 .therapist-shell[data-active-section="availability"] #availability,
 .therapist-shell[data-active-section="appointments"] #appointments,
+.therapist-shell[data-active-section="earnings"] #earnings,
 .therapist-shell[data-active-section="referrals"] #referrals,
 .therapist-shell[data-active-section="reviews"] #reviews,
 .therapist-shell[data-active-section="clinical-records"] #clinical-records,

@@ -4,10 +4,12 @@ import { useCallback, useEffect, useState } from "react";
 import Image from "next/image";
 import { THERAPIST_COUNTRIES, countryFlag } from "../../countries";
 import ClinicalWorkspace from "./ClinicalWorkspace";
+import EarningsPanel, { type Earnings } from "./EarningsPanel";
 import ReferralInbox from "./ReferralInbox";
 import { DashboardIcon, type DashboardIconName } from "../../components/DashboardIcon";
 import { DashboardNav } from "../../components/DashboardNav";
 import { whenLabel } from "../../dashboard-format";
+import { feeLabel, splitFee, THERAPIST_SHARE_PERCENT } from "../../fee-split";
 
 type TherapistSession = {
   access_token?: string;
@@ -26,6 +28,7 @@ type TherapistProfile = {
   languages?: string[];
   profile_image_url?: string;
   session_fee?: number;
+  currency?: string;
   availability_status?: string;
   approval_status?: string;
   is_active?: boolean;
@@ -38,6 +41,7 @@ type DashboardData = {
     email?: string;
   };
   therapist?: TherapistProfile;
+  earnings?: Earnings;
   appointments?: Array<{
     id: string;
     client: string;
@@ -81,6 +85,7 @@ type TherapistSection =
   | "profile"
   | "availability"
   | "appointments"
+  | "earnings"
   | "referrals"
   | "reviews"
   | "clinical-records"
@@ -91,6 +96,7 @@ const therapistSections: Array<{ id: TherapistSection; label: string; tabLabel?:
   { id: "profile", label: "Profile", icon: "person" },
   { id: "availability", label: "Availability", icon: "clock" },
   { id: "appointments", label: "Appointments", tabLabel: "Sessions", icon: "calendar" },
+  { id: "earnings", label: "Earnings", icon: "card" },
   { id: "referrals", label: "Referral inbox", tabLabel: "Referrals", icon: "inbox" },
   { id: "reviews", label: "Review queue", icon: "check" },
   { id: "clinical-records", label: "Clinical records", tabLabel: "Records", icon: "clipboard" },
@@ -548,12 +554,14 @@ export default function TherapistDashboard() {
             <div className="therapist-quick-actions">
               <button onClick={() => showSection("availability")} type="button"><DashboardIcon name="clock" /><strong>Add availability</strong><small>Publish times clients can request</small></button>
               <button onClick={() => showSection("appointments")} type="button"><DashboardIcon name="calendar" /><strong>View appointments</strong><small>{appointments.length} currently assigned</small></button>
+              <button onClick={() => showSection("earnings")} type="button"><DashboardIcon name="card" /><strong>See your earnings</strong><small>Your {THERAPIST_SHARE_PERCENT}% share of session fees</small></button>
               <button onClick={() => showSection("profile")} type="button"><DashboardIcon name="person" /><strong>Update profile</strong><small>Submit public details for review</small></button>
               <button onClick={() => showSection("clinical-records")} type="button"><DashboardIcon name="clipboard" /><strong>Open clinical records</strong><small>Manage consented client cases</small></button>
             </div>
           </article>
 
           <ClinicalWorkspace appointments={appointments} />
+          <EarningsPanel currency={therapist?.currency || "PKR"} earnings={dashboard.earnings} sessionFee={Number(therapist?.session_fee) || 0} />
           <article className="admin-panel wide" id="profile">
             <div className="admin-panel-head">
               <div>
@@ -589,6 +597,7 @@ export default function TherapistDashboard() {
               <label>
                 Session fee
                 <input inputMode="numeric" value={form.sessionFee} onChange={(event) => updateField("sessionFee", event.target.value)} />
+                {Number(form.sessionFee) > 0 ? <small>You receive {THERAPIST_SHARE_PERCENT}%: {feeLabel(splitFee(Number(form.sessionFee)).therapist, therapist?.currency || "PKR")} per session.</small> : null}
               </label>
               <label className="wide-field image-upload-field">
                 <span>Profile photo from device</span>
