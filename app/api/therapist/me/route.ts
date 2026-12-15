@@ -254,6 +254,7 @@ export async function PATCH(request: Request) {
 
   if (slotStartsAt && slotEndsAt) {
     const slots = buildSlots(slotStartsAt, slotEndsAt, recurrenceRule, timeZone);
+    if (slots.length === 0) return json({ error: "The slot time could not be read. Choose the start time again." }, 400);
     const validationError = validateSlots(slots);
     if (validationError) return json({ error: validationError }, 400);
 
@@ -286,6 +287,7 @@ export async function PATCH(request: Request) {
       return json({ error: result?.message ?? "Could not add availability." }, response.status);
     }
     results.slots = Array.isArray(result) ? result : [result];
+    if (!(results.slots as unknown[]).length) return json({ error: "The slot was not saved. Please try again." }, 502);
   }
 
   if (Object.keys(results).length === 0) {

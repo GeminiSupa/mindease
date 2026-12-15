@@ -122,6 +122,7 @@ type Overview = {
     imageUrl: string;
     publishedAt: string;
   }>;
+  availabilityError?: string;
   availabilitySlots?: Array<{
     id: string;
     therapistId: string;
@@ -550,6 +551,19 @@ export function AdminConsole() {
     } finally {
       setSaving(false);
     }
+  }
+
+  // Therapists and clients change things while this page is open, so refresh when the admin comes back to it.
+  useEffect(() => {
+    if (!session) return;
+    const refresh = () => { if (document.visibilityState === "visible") void loadOverview(); };
+    document.addEventListener("visibilitychange", refresh);
+    return () => document.removeEventListener("visibilitychange", refresh);
+  }, [loadOverview, session]);
+
+  function openSection(id: AdminSection) {
+    setActiveSection(id);
+    if (session) void loadOverview();
   }
 
   useEffect(() => {
@@ -1169,7 +1183,7 @@ export function AdminConsole() {
           urgent: ["messages", "approvals", "appointments", "availability"].includes(section.id),
         }))}
         label="Admin sections"
-        onSelect={setActiveSection}
+        onSelect={openSection}
         onSignOut={signOut}
         tabs={["overview", "messages", "appointments", "clients"]}
       />
@@ -1840,7 +1854,8 @@ export function AdminConsole() {
                   </div>}
                 </div>
               ))}
-              {availabilitySlots.length === 0 ? (
+              {overview.availabilityError ? <p className="admin-error">{overview.availabilityError}</p> : null}
+              {availabilitySlots.length === 0 && !overview.availabilityError ? (
                 <div className="empty-state compact">
                   <strong>No availability submitted.</strong>
                   <p>Therapist recurring slots and blocked times will appear here for admin approval.</p>

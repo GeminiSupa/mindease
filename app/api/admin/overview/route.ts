@@ -135,6 +135,7 @@ type AdminOverview = {
     emailIsPlaceholder: boolean;
   };
   contactSettingsError?: string;
+  availabilityError?: string;
   setupSteps: string[];
 };
 
@@ -199,7 +200,7 @@ export async function GET(request: Request) {
       getRows("contact_messages", "select=*&order=created_at.desc&limit=20"),
       getRows("therapist_profile_change_requests", "select=*&order=created_at.desc&limit=30"),
       getRows("blog_posts", "select=*&order=created_at.desc&limit=20"),
-      getRows("availability_slots", `ends_at=gte.${encodeURIComponent(new Date().toISOString())}&select=*&order=starts_at.asc&limit=200`),
+      getRowsResult("availability_slots", `ends_at=gte.${encodeURIComponent(new Date().toISOString())}&select=*&order=starts_at.asc&limit=500`),
       getRows("admin_audit_logs", "select=*&order=created_at.desc&limit=30"),
       getRowsResult("site_settings", "id=eq.clinic&select=*&limit=1"),
       getRows("leads", "select=*&order=created_at.desc&limit=500"),
@@ -292,7 +293,9 @@ export async function GET(request: Request) {
     publishedAt: value(row, ["published_at"], ""),
   }));
 
-  const availabilitySlots = slotRows.map((row) => {
+  // A failed read must not look like "nothing submitted".
+  const availabilityError = slotRows.error ? `Therapist time slots could not be loaded: ${slotRows.error}` : undefined;
+  const availabilitySlots = slotRows.rows.map((row) => {
     const therapistId = value(row, ["therapist_id"], "");
     return {
       id: value(row, ["id"], ""),
@@ -383,6 +386,7 @@ export async function GET(request: Request) {
     auditLogs,
     leads,
     contactSettings,
+    availabilityError,
     contactSettingsError:
       settingsResult.error ??
       (settingsRow ? undefined : "No live contact settings were found. Run the site settings SQL migration."),
