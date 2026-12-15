@@ -597,7 +597,7 @@ export default function TherapistDashboard() {
               <label>
                 Current password
                 <input autoComplete="current-password" onChange={(event) => setEmailPassword(event.target.value)} required type="password" value={emailPassword} />
-                <small>We send a confirmation link to the new address. The change applies after you open it.</small>
+                <small>Your sign-in email changes straight away. Use the new address next time you sign in.</small>
               </label>
               <button disabled={saving || !newEmail || !emailPassword} type="submit">{saving ? "Saving..." : "Change email"}</button>
             </form>

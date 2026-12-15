@@ -51,7 +51,7 @@ export async function GET(request: Request) {
   const profile = profiles[0] ?? {};
   const now = Date.now();
   return json({
-    account: { email: user.email ?? "", pendingEmail: (user as { new_email?: string }).new_email ?? "" },
+    account: { email: user.email ?? "", pendingEmail: ((user as { new_email?: string }).new_email ?? "") === user.email ? "" : (user as { new_email?: string }).new_email ?? "" },
     profile: {
       fullName: value(profile, ["full_name"], value(lead ?? {}, ["name"], "")),
       preferredName: value(profile, ["preferred_name"]),

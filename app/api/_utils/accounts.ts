@@ -44,7 +44,8 @@ export function accountSummary(account: AuthAccount | null) {
   return {
     id: account.id,
     email: account.email ?? "",
-    pendingEmail: account.new_email ?? "",
+    // Emails change immediately now, so only show a leftover pending address if it differs.
+    pendingEmail: account.new_email && account.new_email !== account.email ? account.new_email : "",
     createdAt: account.created_at ?? "",
     lastSignInAt: account.last_sign_in_at ?? "",
     emailConfirmed: Boolean(account.email_confirmed_at),
@@ -141,6 +142,7 @@ export async function updateOwnAccount(token: string, attributes: { email?: stri
 /** Body handler for PATCH /account routes used by therapists and clients. */
 export async function changeOwnCredentials(input: {
   token: string;
+  userId: string;
   currentEmail: string;
   body: Record<string, unknown>;
   redirectTo: string;
@@ -162,16 +164,11 @@ export async function changeOwnCredentials(input: {
     const email = cleanEmail(input.body.newEmail);
     if (!email) return { status: 400, error: "Enter a valid email address." };
     if (email === input.currentEmail.toLowerCase()) return { status: 400, error: "That is already your sign-in email." };
-    const result = await updateOwnAccount(input.token, { email }, input.redirectTo);
+    // The current password was just verified, so apply the change directly with the
+    // admin API: no confirmation email is sent and the new address works right away.
+    const result = await updateAuthAccount(input.userId, { email, email_confirm: true });
     if (result.error) return { status: 400, error: result.error };
-    const applied = result.account?.email?.toLowerCase() === email;
-    return {
-      status: 200,
-      pendingEmail: applied ? "" : email,
-      message: applied
-        ? "Sign-in email changed."
-        : `We sent a confirmation link to ${email}. Your sign-in email changes after you open it (you may also get a link at your current address; open both). Until then, keep using your current email.`,
-    };
+    return { status: 200, pendingEmail: "", email, message: `Sign-in email changed to ${email}. Use it the next time you sign in.` };
   }
 
   return { status: 400, error: "Choose a valid account change." };
