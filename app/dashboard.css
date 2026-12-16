@@ -115,7 +115,7 @@ html:has(.dash) { scrollbar-gutter: stable; }
   z-index: 30;
 }
 .dash .admin-sidebar .admin-mini-brand { align-items: center; display: flex; gap: 10px; margin: 0; padding: 4px 10px 10px; }
-.dash .admin-sidebar .admin-mini-brand img { border-radius: 9px; height: 34px; width: 34px; }
+.dash .admin-sidebar .brand-mark { height: 40px; }
 .dash .admin-sidebar .admin-mini-brand span { color: var(--ink); font-size: var(--headline); font-weight: 700; }
 .dash .admin-sidebar nav { display: grid; gap: 2px; grid-template-columns: 1fr; }
 

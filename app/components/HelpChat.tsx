@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
+import { BrandMark } from "./Brand";
 
 type HelpTopic = "match" | "booking" | "checks" | "privacy" | "urgent";
 
@@ -79,7 +80,7 @@ export default function HelpChat({ whatsappNumber }: { whatsappNumber: string })
           tabIndex={-1}
         >
           <header className="help-chat-head">
-            <div className="help-chat-brand" aria-hidden="true">ME</div>
+            <BrandMark onDark />
             <div>
               <strong id={titleId}>MindEase help</strong>
               <span>Automated guidance</span>

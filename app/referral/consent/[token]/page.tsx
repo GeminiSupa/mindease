@@ -3,6 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { use, useEffect, useState } from "react";
+import { BrandMark, BrandName } from "../../../components/Brand";
 
 type ConsentData = { referral: { status: string; expiresAt: string; presentingConcern: string; preferredFormat: string }; therapist: { name: string; title: string; qualifications: string; photo?: string; specialization?: string; languages?: string[] } | null };
 
@@ -24,7 +25,7 @@ export default function ReferralConsentPage({ params }: { params: Promise<{ toke
   }
 
   return <main className="consent-page" id="main-content">
-    <header><Link href="/" aria-label="MindEase home"><Image src="/brand/mindease-app-icon.svg" alt="" width={44} height={44} /><strong>MindEase</strong></Link><span>Private referral</span></header>
+    <header><Link href="/" aria-label="MindEase home"><BrandMark /><strong><BrandName /></strong></Link><span>Private referral</span></header>
     <section className="consent-card">
       {error ? <div className="consent-state"><span>Link unavailable</span><h1>We could not open this request.</h1><p>{error}</p><Link href="/#contact">Contact the coordinator</Link></div> : done ? <div className="consent-state"><span>Choice recorded</span><h1>{done === "consent" ? "Your care handover is approved." : "Your preference has been respected."}</h1><p>{done === "consent" ? "The named therapist can now see your contact details and relevant referral information. The coordinator can help you choose a time." : "No contact details were shared with this therapist. The coordinator can offer another match."}</p><Link href="/">Return to MindEase</Link></div> : !data ? <div className="consent-state"><span>Secure check</span><h1>Loading your referral…</h1></div> : <>
         <div className="consent-progress"><span className="complete">1 · Matched</span><span className="complete">2 · Therapist accepted</span><span>3 · Your consent</span></div>

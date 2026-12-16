@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { BrandMark, BrandName } from "../components/Brand";
 
 export const metadata: Metadata = { title: "Terms & Clinical Safety | MindEase", description: "Important terms, self-check limitations, emergencies, payments, and clinical safety information." };
 
 export default function TermsPage() {
-  return <main className="policy-page" id="main-content"><nav className="site-nav"><Link className="brand" href="/"><span><strong>MindEase</strong><small>Terms & safety</small></span></Link><Link href="/">Back home</Link></nav><article>
+  return <main className="policy-page" id="main-content"><nav className="site-nav"><Link className="brand" href="/"><BrandMark /><span><strong><BrandName /></strong><small>Terms & safety</small></span></Link><Link href="/">Back home</Link></nav><article>
     <span className="eyebrow">Effective 4 November 2026</span><h1>Terms and clinical safety</h1>
     <h2>Not an emergency service</h2><p>MindEase does not provide emergency response. If someone may be in immediate danger, contact local emergency services or go to the nearest hospital emergency department.</p>
     <h2>Self-checks</h2><p>Website self-checks are informational conversation starters. They are not diagnoses, clinical assessments, or substitutes for evaluation by a qualified professional. Public self-check answers remain on the visitor’s device and are not added to marketing lead records.</p>

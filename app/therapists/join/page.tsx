@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { Metadata } from "next";
 import { THERAPIST_COUNTRIES } from "../../countries";
+import { BrandMark, BrandName } from "../../components/Brand";
 
 export const metadata: Metadata = {
   title: "Join the MindEase Therapist Network",
@@ -20,7 +21,7 @@ export default async function JoinTherapistsPage({ searchParams }: { searchParam
   return (
     <main className="join-page" id="main-content">
       <nav className="join-nav">
-        <Link className="admin-mini-brand" href="/">MindEase <small>Online Therapy</small></Link>
+        <Link className="admin-mini-brand" href="/"><BrandMark /><span><BrandName /> <small>Online Therapy</small></span></Link>
         <div><Link href="/therapists">Meet the team</Link><Link href="/therapist/login">Therapist portal</Link></div>
       </nav>
       <section className="join-hero">

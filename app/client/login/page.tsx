@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Image from "next/image";
 import Link from "next/link";
+import { BrandMark, BrandName } from "../../components/Brand";
 
 export default function ClientLogin() {
   const [email, setEmail] = useState("");
@@ -75,8 +75,8 @@ export default function ClientLogin() {
       <section className="admin-login client-login">
         <div className="admin-login-copy">
           <Link className="admin-mini-brand" href="/">
-            <Image src="/brand/mindease-app-icon.svg" alt="" width={44} height={44} />
-            <span>MindEase Client Portal</span>
+            <BrandMark />
+            <span><BrandName /> Client Portal</span>
           </Link>
           <p className="admin-kicker">Your care, in one private place</p>
           <h1>See your sessions, questionnaires and care plan.</h1>

@@ -4,6 +4,7 @@ import TherapistDirectory, { TherapistProfile } from "./TherapistDirectory";
 import { headers } from "next/headers";
 import { getPublicContactSettings } from "../site-settings";
 import { getLocalPricing } from "../local-currency";
+import { BrandMark, BrandName } from "../components/Brand";
 
 export const metadata: Metadata = {
   title: "Find an Online Therapist",
@@ -91,8 +92,9 @@ export default async function TherapistsDirectoryPage({
       {/* ── Nav ─────────────────────────────────────────────────── */}
       <nav className="dir-nav site-nav" aria-label="MindEase navigation">
         <Link className="brand" href="/">
+          <BrandMark />
           <span>
-            <strong>MindEase</strong>
+            <strong><BrandName /></strong>
             <small>Online Therapy</small>
           </span>
         </Link>

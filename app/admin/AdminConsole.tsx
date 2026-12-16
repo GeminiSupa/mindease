@@ -14,6 +14,7 @@ import { DashboardNav } from "../components/DashboardNav";
 import { useKeepSignedIn } from "../components/useKeepSignedIn";
 import { whenLabel } from "../dashboard-format";
 import type { PaymentStatus } from "../payment-details";
+import { BrandMark, BrandName } from "../components/Brand";
 
 type AdminSession = {
   access_token?: string;
@@ -1093,8 +1094,8 @@ export function AdminConsole() {
         <section className="admin-login">
           <div className="admin-login-copy">
             <Link className="admin-mini-brand" href="/">
-              <Image src="/brand/mindease-app-icon.svg" alt="" width={44} height={44} />
-              <span>MindEase Admin</span>
+              <BrandMark />
+              <span><BrandName /> Admin</span>
             </Link>
             <p className="admin-kicker">Clinic operations</p>
             <h1>Manage therapist approvals, messages, and bookings.</h1>

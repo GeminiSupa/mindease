@@ -248,18 +248,6 @@ button {
   padding: 16px;
 }
 
-.help-chat-brand {
-  align-items: center;
-  background: var(--teal);
-  border-radius: 7px;
-  display: flex;
-  font-size: 0.76rem;
-  font-weight: 950;
-  height: 38px;
-  justify-content: center;
-  width: 38px;
-}
-
 .help-chat-head strong,
 .help-chat-head span {
   display: block;
@@ -435,7 +423,7 @@ p {
   justify-content: space-between;
   margin: 0 auto;
   max-width: 100%;
-  padding: 0 clamp(16px,4vw,40px);
+  padding: 7px clamp(16px,4vw,40px);
   position: sticky;
   top: 0;
   transition: box-shadow var(--transition);
@@ -454,21 +442,30 @@ p {
   gap: 10px;
 }
 
-.brand-icon,
-.footer-brand img,
-.admin-mini-brand img {
-  border-radius: 10px;
-  box-shadow: 0 4px 16px rgba(10, 140, 131, 0.22);
-  height: 42px;
-  object-fit: cover;
-  transition: transform var(--transition-bounce), box-shadow var(--transition);
-  width: 42px;
+.brand-mark,
+.brand-tile {
+  flex: none;
+  transition: transform var(--transition-bounce);
 }
 
-.brand:hover .brand-icon,
-.brand:hover img {
-  transform: scale(1.07) rotate(-2deg);
-  box-shadow: 0 8px 24px rgba(10, 140, 131, 0.32);
+.brand-mark {
+  height: 46px;
+  width: auto;
+}
+
+.brand-tile {
+  border-radius: 10px;
+  height: 44px;
+  width: 44px;
+}
+
+.brand:hover .brand-mark {
+  transform: scale(1.05);
+}
+
+.brand-ease {
+  color: #01705e;
+  font-weight: inherit;
 }
 
 .brand span,
@@ -2391,8 +2388,8 @@ footer {
 /* Therapist network application */
 .join-page { background: linear-gradient(145deg, #effaf7 0%, #f7f5ef 55%, #eef6f5 100%); color: var(--ink); min-height: 100vh; }
 .join-nav { align-items: center; display: flex; justify-content: space-between; margin: 0 auto; max-width: 1240px; padding: 24px clamp(18px, 5vw, 64px); }
-.join-nav .admin-mini-brand { color: var(--ink); display: flex; flex-direction: column; font-weight: 950; margin: 0; }
-.join-nav small { color: var(--muted); font-size: .68rem; }
+.join-nav .admin-mini-brand { margin: 0; }
+.join-nav small { color: var(--muted); display: block; font-size: .68rem; }
 .join-nav > div { display: flex; gap: 22px; }
 .join-nav a { color: var(--ink); font-weight: 800; }
 .join-hero, .join-application { display: grid; gap: clamp(28px, 6vw, 76px); grid-template-columns: minmax(0, .85fr) minmax(460px, 1.15fr); margin: 0 auto; max-width: 1240px; padding: clamp(48px, 8vw, 110px) clamp(18px, 5vw, 64px); }
@@ -3186,10 +3183,6 @@ footer {
 }
 
 @media (max-width: 820px) {
-  .site-nav {
-    align-items: flex-start;
-  }
-
   .nav-links {
     display: none;
   }
@@ -3282,10 +3275,6 @@ footer {
 
   .hero-shell {
     padding-top: 14px;
-  }
-
-  .brand span {
-    display: none;
   }
 
   .nav-cta {
@@ -3534,13 +3523,6 @@ footer {
 
 .landing-page .brand span {
   display: grid;
-}
-
-.landing-page .brand-icon {
-  border-radius: 14px;
-  box-shadow: 0 10px 25px rgba(25, 124, 120, 0.2);
-  height: 44px;
-  width: 44px;
 }
 
 .landing-page .brand strong {
@@ -5251,7 +5233,6 @@ footer {
 }
 
 .admin-sidebar .admin-mini-brand { align-items: center; display: flex; gap: 10px; padding: 4px 7px 13px; }
-.admin-sidebar .admin-mini-brand img { height: 34px; width: 34px; }
 .admin-sidebar nav { gap: 3px; }
 .admin-sidebar nav .admin-nav-button {
   align-items: center;

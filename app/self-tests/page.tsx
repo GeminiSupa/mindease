@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import LeadCaptureModal from "../components/LeadCaptureModal";
+import { BrandMark, BrandName } from "../components/Brand";
 
 type Assessment = {
   id: string;
@@ -232,9 +233,9 @@ export default function SelfTestsPage() {
       <section className="test-hero">
         <nav className="site-nav" aria-label="Self-check navigation">
           <Link className="brand" href="/">
-            <Image src="/brand/mindease-app-icon.svg" alt="" width={42} height={42} className="brand-icon" />
+            <BrandMark />
             <span>
-              <strong>MindEase</strong>
+              <strong><BrandName /></strong>
               <small>Self-checks</small>
             </span>
           </Link>

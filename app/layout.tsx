@@ -34,9 +34,12 @@ export const metadata: Metadata = {
     google: "bKFKY0iWJq1rU7Yf6BRQ4_2WIh9L62O6fLYZtE5pXkg",
   },
   icons: {
-    icon: "/brand/mindease-app-icon.svg",
-    shortcut: "/brand/mindease-app-icon.svg",
-    apple: "/brand/mindease-app-icon.svg",
+    icon: [
+      { url: "/favicon.ico", sizes: "16x16 32x32 48x48" },
+      { url: "/favicon.svg", type: "image/svg+xml", sizes: "any" },
+      { url: "/favicon.png", type: "image/png", sizes: "96x96" },
+    ],
+    apple: { url: "/apple-touch-icon.png", sizes: "180x180" },
   },
   openGraph: {
     title: SITE_NAME,

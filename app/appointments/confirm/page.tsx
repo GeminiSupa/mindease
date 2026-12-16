@@ -2,8 +2,8 @@
 
 import { useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
-import Image from "next/image";
 import Link from "next/link";
+import { BrandMark, BrandName } from "../../components/Brand";
 
 function AppointmentConfirmContent() {
   const searchParams = useSearchParams();
@@ -53,8 +53,8 @@ function AppointmentConfirmContent() {
       <section className="admin-login">
         <div className="admin-login-copy">
           <Link className="admin-mini-brand" href="/">
-            <Image src="/brand/mindease-app-icon.svg" alt="" width={44} height={44} />
-            <span>MindEase</span>
+            <BrandMark />
+            <span><BrandName /></span>
           </Link>
           <p className="admin-kicker">Client confirmation</p>
           <h1>Confirm or decline your suggested therapist match.</h1>

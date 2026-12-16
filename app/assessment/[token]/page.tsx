@@ -3,6 +3,7 @@
 import { use, useEffect, useState } from "react";
 import Link from "next/link";
 import { RESPONSE_OPTIONS } from "../../assessment-tools";
+import { BrandMark, BrandName } from "../../components/Brand";
 
 type Assessment = { instrument: string; title: string; period: string; questions: readonly string[] };
 
@@ -30,7 +31,7 @@ export default function AssessmentPage({ params }: { params: Promise<{ token: st
     setResult(body);
   }
 
-  return <main className="directory-page" id="main-content"><section className="test-hero"><nav className="site-nav"><Link className="brand" href="/"><span><strong>MindEase</strong><small>Clinical check-in</small></span></Link></nav>
+  return <main className="directory-page" id="main-content"><section className="test-hero"><nav className="site-nav"><Link className="brand" href="/"><BrandMark /><span><strong><BrandName /></strong><small>Clinical check-in</small></span></Link></nav>
     <div className="directory-copy"><span className="eyebrow">Private therapist-requested check-in</span><h1>{assessment?.title ?? "Clinical assessment"}</h1><p>{assessment?.period ?? "Loading…"}</p></div></section>
     <section className="section"><div className="admin-panel wide">
       {error ? <p className="admin-error" role="alert">{error}</p> : null}

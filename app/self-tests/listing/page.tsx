@@ -3,6 +3,7 @@ import Image from 'next/image';
 import type { Metadata } from 'next';
 import { cookies } from 'next/headers';
 import LeadCaptureModal from '../../components/LeadCaptureModal';
+import { BrandMark, BrandName } from "../../components/Brand";
 
 export const metadata: Metadata = {
   title: 'Mental Health Self-Check Directory',
@@ -70,8 +71,9 @@ export default async function SelfTestsListingPage() {
       <section className="test-hero">
         <nav className="site-nav" aria-label="Self-check navigation">
           <Link className="brand" href="/">
+            <BrandMark />
             <span>
-              <strong>MindEase</strong>
+              <strong><BrandName /></strong>
               <small>Self-checks</small>
             </span>
           </Link>

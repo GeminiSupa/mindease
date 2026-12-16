@@ -7,6 +7,7 @@ import { headers } from "next/headers";
 import { countryFlag, countryName } from "./countries";
 import { getLocalPricing } from "./local-currency";
 import { feeWithLocal, RATES_SOURCE } from "./local-price";
+import { BrandMark, BrandName } from "./components/Brand";
 
 const SUPABASE_URL =
   process.env.SUPABASE_URL ??
@@ -222,16 +223,9 @@ export default async function Home({
       <section className="hero-shell therapy-hero" id="top">
         <nav className="site-nav" aria-label="Primary navigation">
           <a className="brand" href="#top" aria-label="MindEase Online Clinic home">
-            <Image
-              src="/brand/mindease-app-icon.svg"
-              alt=""
-              width={42}
-              height={42}
-              className="brand-icon"
-              priority
-            />
+            <BrandMark priority />
             <span>
-              <strong>MindEase</strong>
+              <strong><BrandName /></strong>
               <small>Online Clinic</small>
             </span>
           </a>
@@ -713,7 +707,7 @@ export default async function Home({
 
       <footer className="compliance-footer">
         <div className="footer-identity">
-          <a className="footer-brand" href="#top"><Image src="/brand/mindease-app-icon.svg" alt="" width={36} height={36} /><span><strong>MindEase Online Clinic</strong><small>Confidential online therapy coordination.</small></span></a>
+          <a className="footer-brand" href="#top"><BrandMark onDark /><span><strong>MindEase Online Clinic</strong><small>Confidential online therapy coordination.</small></span></a>
           <p>Privacy-conscious care coordination designed around informed consent, limited data collection, controlled access, and secure clinical records.</p>
         </div>
         <nav className="footer-link-group" aria-label="Clinic links"><strong>Clinic</strong><a href={whatsappHref}>{hasWhatsApp ? "WhatsApp" : "Contact"}</a><a href="/therapists">Therapists</a><a href="/self-tests">Self-checks</a><a href="/therapist/login">Therapist portal</a></nav>

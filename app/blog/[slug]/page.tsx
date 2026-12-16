@@ -4,6 +4,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getBlogPostBySlug } from "../posts";
 import { SITE_NAME, SITE_URL } from "../../seo";
+import { BrandMark, BrandName } from "../../components/Brand";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -127,15 +128,9 @@ export default async function BlogPostPage({
       <section className="blog-hero">
         <nav className="site-nav" aria-label="Blog navigation">
           <Link className="brand" href="/">
-            <Image
-              src="/brand/mindease-app-icon.svg"
-              alt=""
-              width={42}
-              height={42}
-              className="brand-icon"
-            />
+            <BrandMark />
             <span>
-              <strong>MindEase</strong>
+              <strong><BrandName /></strong>
               <small>Wellbeing journal</small>
             </span>
           </Link>

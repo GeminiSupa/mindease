@@ -1,9 +1,9 @@
 "use client";
 
 import { useRef } from "react";
-import Image from "next/image";
 import Link from "next/link";
 import { DashboardIcon, type DashboardIconName } from "./DashboardIcon";
+import { BrandMark, BrandName } from "./Brand";
 
 export type DashboardNavItem<Id extends string> = {
   id: Id;
@@ -51,8 +51,8 @@ export function DashboardNav<Id extends string>({ label, items, tabs, active, on
     <>
       <aside className="admin-sidebar">
         <Link className="admin-mini-brand" href="/">
-          <Image src="/brand/mindease-app-icon.svg" alt="" width={44} height={44} />
-          <span>MindEase</span>
+          <BrandMark />
+          <span><BrandName /></span>
         </Link>
         <nav aria-label={label}>{items.map(row)}</nav>
         <button className="admin-signout" onClick={onSignOut} type="button">Sign out</button>

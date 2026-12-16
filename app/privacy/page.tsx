@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { BrandMark, BrandName } from "../components/Brand";
 
 export const metadata: Metadata = { title: "Privacy Notice | MindEase", description: "How MindEase collects, uses, and protects website, inquiry, lead, and clinical information." };
 
 export default function PrivacyPage() {
-  return <main className="policy-page" id="main-content"><nav className="site-nav"><Link className="brand" href="/"><span><strong>MindEase</strong><small>Privacy notice</small></span></Link><Link href="/">Back home</Link></nav><article>
+  return <main className="policy-page" id="main-content"><nav className="site-nav"><Link className="brand" href="/"><BrandMark /><span><strong><BrandName /></strong><small>Privacy notice</small></span></Link><Link href="/">Back home</Link></nav><article>
     <span className="eyebrow">Effective 4 November 2026</span><h1>Privacy notice</h1><p>MindEase aims to collect only the information needed to coordinate care, respond to inquiries, protect the service, and maintain clinical records where a client has consented.</p>
     <h2>Information we collect</h2><p>Inquiry and lead information may include your name, email or WhatsApp number, city, consent record, coarse network location, masked and hashed network identifier, campaign source, landing page, referrer, device category, language, and timezone. We do not attach self-check answers or selected self-check topics to marketing leads.</p>
     <h2>Clinical information</h2><p>When care begins, assigned clinicians may maintain intake information, treatment plans, progress notes, separately protected psychotherapy notes, assessment results, and documents. Access is limited to authorised staff and the assigned clinician according to their role. The MindEase care team can read a client&rsquo;s goals and treatment plan to coordinate care. Session notes, clinical formulation and risk records stay with the assigned clinician.</p>
