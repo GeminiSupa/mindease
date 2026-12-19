@@ -61,7 +61,7 @@ export default function ClinicEarnings({ active }: { active: boolean }) {
                 </tr>
               ))}</tbody>
             </table></div>
-          ) : <div className="empty-state compact"><strong>No payments recorded yet.</strong><p>Use Record payment in Appointments when a client pays.</p></div>}
+          ) : <div className="empty-state compact"><strong>No payments recorded yet.</strong><p>Use Record payment in Appointments, or under the client in Clients, when a client pays.</p></div>}
           <p className="earnings-note">Only payments you recorded are counted. Transfers you make to therapists are not tracked here.</p>
         </>
       ) : error ? null : <p className="account-muted">Loading earnings…</p>}

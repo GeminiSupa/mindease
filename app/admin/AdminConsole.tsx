@@ -6,6 +6,7 @@ import Link from "next/link";
 import AccountAccess from "./AccountAccess";
 import ClientManager from "./ClientManager";
 import ClinicEarnings from "./ClinicEarnings";
+import RecordPayment, { paidOnLabel } from "./RecordPayment";
 import ReferralConsole from "./ReferralConsole";
 import TreatmentPlans from "./TreatmentPlans";
 import { THERAPIST_COUNTRIES, countryFlag } from "../countries";
@@ -91,6 +92,10 @@ type Overview = {
     paymentStatus: PaymentStatus;
     paymentInstructions: string;
     amount: string;
+    fee: number;
+    currency: string;
+    paymentProvider: string;
+    paidAt: string;
   }>;
   therapists?: AdminTherapist[];
   pendingTherapists?: AdminTherapist[];
@@ -323,7 +328,8 @@ export function AdminConsole() {
   const [uploading, setUploading] = useState(false);
   const [lastCreatedTherapist, setLastCreatedTherapist] = useState<{ email: string; loginUrl: string } | null>(null);
   const [messageDrafts, setMessageDrafts] = useState<Record<string, { therapistId: string; note: string; status: string; slotId: string; paymentInstructions: string }>>({});
-  const [appointmentDrafts, setAppointmentDrafts] = useState<Record<string, { paymentReference: string; adminNotes: string }>>({});
+  const [appointmentDrafts, setAppointmentDrafts] = useState<Record<string, string>>({});
+  const [payingId, setPayingId] = useState("");
   const [leadsFilter, setLeadsFilter] = useState<"all" | "email" | "whatsapp">("all");
   const [leadStatusFilter, setLeadStatusFilter] = useState("all");
   const [leadSearch, setLeadSearch] = useState("");
@@ -619,17 +625,6 @@ export function AdminConsole() {
         status: current[id]?.status ?? "in_progress",
         slotId: current[id]?.slotId ?? "",
         paymentInstructions: current[id]?.paymentInstructions ?? "",
-        [field]: value,
-      },
-    }));
-  }
-
-  function updateAppointmentDraft(id: string, field: "paymentReference" | "adminNotes", value: string) {
-    setAppointmentDrafts((current) => ({
-      ...current,
-      [id]: {
-        paymentReference: current[id]?.paymentReference ?? "",
-        adminNotes: current[id]?.adminNotes ?? "",
         [field]: value,
       },
     }));
@@ -960,10 +955,9 @@ export function AdminConsole() {
     }
   }
 
-  async function updateAppointment(id: string, action: "mark_payment_pending" | "record_payment" | "confirm_session" | "complete" | "cancel") {
+  async function updateAppointment(id: string, action: "mark_payment_pending" | "confirm_session" | "complete" | "cancel") {
     if (!session) return;
 
-    const draft = appointmentDrafts[id] ?? { paymentReference: "", adminNotes: "" };
     setSaving(true);
     setError("");
     setNotice("");
@@ -975,8 +969,7 @@ export function AdminConsole() {
         body: JSON.stringify({
           id,
           action,
-          paymentReference: draft.paymentReference,
-          adminNotes: draft.adminNotes,
+          adminNotes: appointmentDrafts[id] ?? "",
         }),
       });
       const body = await response.json();
@@ -1602,6 +1595,10 @@ export function AdminConsole() {
                 <h2>Appointment requests</h2>
               </div>
             </div>
+            <div className="share-row appointments-hint">
+              <span className="account-muted">Session already took place but is not listed here? Open the client and select Record a past session.</span>
+              <button className="secondary" onClick={() => setActiveSection("clients")} type="button">Open Clients</button>
+            </div>
             <div className="appointment-list">
               {appointments.map((appointment) => (
                 <article className="appointment-card" key={appointment.id}>
@@ -1613,26 +1610,29 @@ export function AdminConsole() {
                     <div><span>Therapist</span><strong>{appointment.therapist || "Not assigned"}</strong></div>
                     <div><span>Schedule</span><strong>{whenLabel(appointment.time)}</strong></div>
                     <div><span>Progress</span><strong>{friendlyLabel(appointment.lifecycleStage)} · {friendlyLabel(appointment.confirmationStatus)}</strong></div>
-                    <div><span>Amount</span><strong>{appointment.amount}{PAYMENT_NOTE[appointment.paymentStatus] ? ` · ${PAYMENT_NOTE[appointment.paymentStatus]}` : ""}</strong></div>
+                    <div><span>Amount</span><strong>{appointment.amount}{PAYMENT_NOTE[appointment.paymentStatus] ? ` · ${PAYMENT_NOTE[appointment.paymentStatus]}` : ""}{appointment.paymentStatus === "paid" ? ` ${paidOnLabel(appointment.paidAt)}` : ""}</strong></div>
                   </div>
                   {appointment.paymentStatus === "checking" ? <p className="payment-check">The client says they paid by JazzCash. Transaction ID: <strong>{appointment.paymentReference}</strong>. Find it in JazzCash, check the amount, then select Record payment.</p> : null}
                   <div className="appointment-fields">
-                    <label>Payment reference<input value={appointmentDrafts[appointment.id]?.paymentReference ?? appointment.paymentReference ?? ""} onChange={(event) => updateAppointmentDraft(appointment.id, "paymentReference", event.target.value)} placeholder="Receipt or transaction ID" /></label>
-                    <label>Admin note<input value={appointmentDrafts[appointment.id]?.adminNotes ?? ""} onChange={(event) => updateAppointmentDraft(appointment.id, "adminNotes", event.target.value)} placeholder="Private internal note" /></label>
+                    <label>Admin note<input value={appointmentDrafts[appointment.id] ?? ""} onChange={(event) => setAppointmentDrafts((current) => ({ ...current, [appointment.id]: event.target.value }))} placeholder="Private internal note" /></label>
                   </div>
+                  {payingId === appointment.id ? <RecordPayment
+                    adminNotes={appointmentDrafts[appointment.id]}
+                    onCancel={() => setPayingId("")}
+                    onSaved={async (message, warning) => { setPayingId(""); setNotice(message); await loadOverview(); setError(warning); }}
+                    session={{ ...appointment, scheduledAt: appointment.time, payment: appointment.paymentStatus }} token={session?.access_token}
+                  /> : null}
                   <div className="appointment-actions">
-                    <button disabled={saving} onClick={() => void updateAppointment(appointment.id, "mark_payment_pending")} type="button">
+                    <button disabled={saving || appointment.paymentStatus === "paid"} onClick={() => void updateAppointment(appointment.id, "mark_payment_pending")} type="button">
                       Payment pending
                     </button>
                     <button
-                      disabled={saving || appointment.paymentStatus === "paid"}
-                      onClick={() => confirmAction(
-                        `Record ${appointment.amount} as received from ${appointment.client}? Check the payment in JazzCash first.`,
-                        () => void updateAppointment(appointment.id, "record_payment"),
-                      )}
+                      aria-expanded={payingId === appointment.id}
+                      disabled={saving}
+                      onClick={() => setPayingId((current) => current === appointment.id ? "" : appointment.id)}
                       type="button"
                     >
-                      Record payment
+                      {appointment.paymentStatus === "paid" ? "Correct payment" : "Record payment"}
                     </button>
                     <button disabled={saving} onClick={() => void updateAppointment(appointment.id, "confirm_session")} type="button">
                       Confirm session

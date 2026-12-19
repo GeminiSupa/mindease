@@ -3,21 +3,22 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { feeLabel } from "../fee-split";
 import { PAYMENT_LABEL, type PaymentStatus } from "../payment-details";
+import RecordPayment, { paidOnLabel } from "./RecordPayment";
 import { formatInZone, isValidTimezone, zonedTimeToUtc } from "../session-utils";
 
 type Session = {
   id: string; therapistId: string; therapist: string; scheduledAt: string; durationMinutes: number; status: string;
-  amount: number; currency: string; payment: PaymentStatus; paymentReference: string; paidAt: string; mode: string; hasReferral: boolean;
+  amount: number; currency: string; payment: PaymentStatus; paymentReference: string; paymentProvider: string; paidAt: string; mode: string; hasReferral: boolean;
 };
 type Therapist = { id: string; name: string; fee: number; currency: string; active: boolean };
-type Props = { leadId: string; clientName: string; timezone: string; token?: string };
+type Props = { leadId: string; clientName: string; timezone: string; token?: string; onChanged?: () => void };
 
 const LENGTHS = [30, 45, 50, 60, 75, 90];
 const STATUS: Record<string, string> = { completed: "Completed", no_show: "Did not attend", cancelled: "Cancelled", confirmed: "Upcoming", payment_pending: "Upcoming", requested: "Requested", reschedule_requested: "Reschedule asked" };
 const emptyForm = { therapistId: "", when: "", duration: "50", outcome: "completed", mode: "online", amount: "", paid: true, paymentMethod: "jazzcash", paymentReference: "", paidOn: "", note: "", continueWithTherapist: true };
 
 /** A client's sessions and payments, and a form to add a session that already took place. */
-export default function ClientSessions({ leadId, clientName, timezone, token }: Props) {
+export default function ClientSessions({ leadId, clientName, timezone, token, onChanged }: Props) {
   const headers = useMemo(() => ({ "content-type": "application/json", ...(token ? { authorization: `Bearer ${token}` } : {}) }), [token]);
   const zone = isValidTimezone(timezone) ? timezone : "Asia/Karachi";
   const [sessions, setSessions] = useState<Session[]>([]);
@@ -29,6 +30,7 @@ export default function ClientSessions({ leadId, clientName, timezone, token }: 
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [inFuture, setInFuture] = useState(false);
+  const [payingId, setPayingId] = useState("");
 
   const load = useCallback(async () => {
     const response = await fetch(`/api/admin/client-sessions?leadId=${encodeURIComponent(leadId)}`, { headers, cache: "no-store" });
@@ -72,6 +74,7 @@ export default function ClientSessions({ leadId, clientName, timezone, token }: 
     if (body.notice) setError(body.notice);
     setForm(emptyForm); setOpen(false); setInFuture(false);
     await load().catch(() => undefined);
+    onChanged?.();
   }
 
   return <section className="account-access client-sessions">
@@ -82,13 +85,19 @@ export default function ClientSessions({ leadId, clientName, timezone, token }: 
     {sessions.length ? <ul className="client-session-list">
       {sessions.map((item) => <li key={item.id}>
         <div><strong>{formatInZone(item.scheduledAt, zone)}</strong><small>{item.therapist} · {item.durationMinutes} min · {item.mode === "in_person" ? "In person" : "Online"}</small></div>
-        <div><b>{STATUS[item.status] ?? item.status.replaceAll("_", " ")}</b><small>{item.amount > 0 ? feeLabel(item.amount, item.currency) : "No fee"} · {PAYMENT_LABEL[item.payment]}{item.paymentReference ? ` · Ref ${item.paymentReference}` : ""}</small></div>
+        <div><b>{STATUS[item.status] ?? item.status.replaceAll("_", " ")}</b><small>{item.amount > 0 ? feeLabel(item.amount, item.currency) : "No fee"} · {PAYMENT_LABEL[item.payment]}{item.payment === "paid" ? ` ${paidOnLabel(item.paidAt, zone)}` : ""}{item.paymentReference ? ` · Ref ${item.paymentReference}` : ""}</small></div>
+        {item.payment !== "no_charge" && payingId !== item.id ? <div className="share-row"><button className={item.payment === "paid" ? "secondary" : undefined} onClick={() => { setPayingId(item.id); setNotice(""); setError(""); }} type="button">{item.payment === "paid" ? "Correct payment" : "Record payment"}</button></div> : null}
+        {payingId === item.id ? <RecordPayment
+          onCancel={() => setPayingId("")}
+          onSaved={async (message, warning) => { setPayingId(""); setNotice(message); setError(warning); await load().catch(() => undefined); onChanged?.(); }}
+          session={{ ...item, fee: item.amount }} token={token} zone={zone}
+        /> : null}
       </li>)}
     </ul> : null}
-    {due.length ? <p className="account-muted">{due.length === 1 ? "One session has" : `${due.length} sessions have`} a payment to collect or check. Record it in Appointments when it arrives.</p> : null}
+    {due.length ? <p className="account-muted">{due.length === 1 ? "One session has" : `${due.length} sessions have`} a payment to collect or check. Select Record payment when it arrives.</p> : null}
 
     {!open ? <div className="share-row"><button className="secondary" onClick={() => setOpen(true)} type="button">＋ Record a past session</button></div> : <form className="admin-form-grid client-session-form" onSubmit={save}>
-      <p className="account-muted wide-field">For a session that already took place, for example before {clientName} was added here. Book upcoming sessions from Referrals.</p>
+      <p className="account-muted wide-field">For a session that already took place, for example before {clientName} was added here. Book upcoming sessions from Referrals.{sessions.length ? " If the session is already in the list above, use Record payment there instead, so it is not counted twice." : ""}</p>
       <label>Therapist<select onChange={(event) => pickTherapist(event.target.value)} required value={form.therapistId}><option value="">Choose therapist</option>{therapists.map((item) => <option key={item.id} value={item.id}>{item.name}{item.active ? "" : " (inactive)"}</option>)}</select></label>
       <label>Date &amp; time (client&apos;s time, {zone})<input onChange={(event) => { const next = zonedTimeToUtc(event.target.value, zone); setForm({ ...form, when: event.target.value }); setInFuture(Boolean(next && next.getTime() > Date.now())); }} required type="datetime-local" value={form.when} /></label>
       <label>Duration<select onChange={(event) => setForm({ ...form, duration: event.target.value })} value={form.duration}>{LENGTHS.map((minutes) => <option key={minutes} value={minutes}>{minutes} minutes</option>)}</select></label>

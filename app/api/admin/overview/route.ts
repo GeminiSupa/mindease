@@ -221,6 +221,10 @@ export async function GET(request: Request) {
     paymentStatus: paymentStatus(row),
     paymentInstructions: value(row, ["payment_instructions"], ""),
     amount: money(row.amount ?? row.fee ?? row.price),
+    fee: Number(row.amount) || 0,
+    currency: value(row, ["currency"], "PKR"),
+    paymentProvider: value(row, ["payment_provider"]),
+    paidAt: value(row, ["payment_recorded_at"]),
   }));
 
   const therapists = therapistRows.map((row) => ({

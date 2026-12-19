@@ -101,7 +101,7 @@ function ClientEditor({ lead, token, onSaved }: { lead: ClientLead; token?: stri
       <label className="wide-field">Private coordinator notes<textarea onChange={(event) => update("notes", event.target.value)} placeholder="Never shown to therapists or the client" value={draft.notes} /></label>
       <button disabled={busy || !changed} type="submit">{busy ? "Saving…" : changed ? "Save client details" : "No changes"}</button>
     </form>
-    <ClientSessions clientName={lead.name || "The client"} leadId={lead.id} timezone={lead.timezone} token={token} />
+    <ClientSessions clientName={lead.name || "The client"} leadId={lead.id} onChanged={() => void onSaved()} timezone={lead.timezone} token={token} />
     <AccountAccess id={lead.id} kind="client" name={lead.name || "this client"} onChanged={() => void onSaved()} suggestedEmail={lead.contactMethod === "email" ? lead.contactValue : ""} token={token} />
   </div>;
 }

@@ -8,6 +8,48 @@ export function cleanFee(input: unknown) {
   return Number.isFinite(fee) && fee >= 0 && fee <= 1_000_000 ? Math.round(fee) : null;
 }
 
+const PAYMENT_METHODS = ["jazzcash", "bank", "cash", "other"] as const;
+const DAY = 86400000;
+
+type PaymentInput = { method: string; provider: string; reference: string; amount: number; paidAt: string; sessionDone: boolean; sessionAt: string };
+
+/**
+ * Checks the Record payment form for a booked session: what was paid, how, on
+ * which day and, when the session has taken place, when that was.
+ */
+export async function readPayment(appointment: RecordLike, body: Record<string, unknown>): Promise<{ error: string; status: number } | PaymentInput> {
+  const now = Date.now();
+  const method = PAYMENT_METHODS.find((item) => item === body.paymentMethod);
+  if (!method) return { error: "Choose how the client paid.", status: 400 };
+
+  const amount = Math.round(Number(body.amount) * 100) / 100;
+  if (!(amount > 0 && amount <= 1_000_000)) return { error: "Enter the amount the client paid, for example 2500.", status: 400 };
+
+  const reference = method === "jazzcash" ? cleanTransactionId(body.paymentReference) : String(body.paymentReference ?? "").trim().slice(0, 160);
+  if (method === "jazzcash" && !reference) return { error: "Enter the JazzCash transaction ID (at least 6 letters or numbers), or choose another payment method.", status: 400 };
+  if (reference) {
+    const [used] = await getRows("appointments", `payment_reference=eq.${encodeURIComponent(reference)}&id=neq.${encodeURIComponent(value(appointment, ["id"]))}&select=id&limit=1`);
+    if (used) return { error: "This payment reference is already used for another session. Check the number.", status: 409 };
+  }
+
+  // Noon UTC is the same calendar day in Pakistan and for clients from the Americas to Japan.
+  const paidAt = /^\d{4}-\d{2}-\d{2}$/.test(String(body.paidOn ?? "")) ? new Date(`${body.paidOn}T12:00:00Z`) : new Date(NaN);
+  if (Number.isNaN(paidAt.getTime())) return { error: "Enter the date the client paid.", status: 400 };
+  if (paidAt.getTime() > now + DAY || paidAt.getTime() < now - 5 * 365 * DAY) return { error: "Check the payment date.", status: 400 };
+
+  const sessionDone = body.sessionDone === true;
+  let sessionAt = "";
+  if (sessionDone) {
+    const before = new Date(value(appointment, ["scheduled_at"])).getTime();
+    const at = body.sessionAt ? new Date(String(body.sessionAt)).getTime() : before;
+    if (Number.isNaN(at)) return { error: "Enter the date and time the session took place.", status: 400 };
+    if (at > now) return { error: "The session time is in the future. Enter when it took place, or untick that it has taken place.", status: 400 };
+    if (at < now - 5 * 365 * DAY) return { error: "Check the session date: it is more than five years ago.", status: 400 };
+    if (at !== before) sessionAt = new Date(at).toISOString();
+  }
+  return { method, provider: method === "jazzcash" ? "jazzcash" : "manual", reference, amount, paidAt: paidAt.toISOString(), sessionDone, sessionAt };
+}
+
 /** A session is paid only after MindEase has recorded the payment. */
 export function paymentStatus(row: RecordLike): PaymentStatus {
   const status = value(row, ["status"]);

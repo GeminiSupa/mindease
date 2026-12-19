@@ -9,6 +9,7 @@ import {
 } from "../../_utils/mindease";
 import { releaseSlot } from "../../_utils/slots";
 import { cancelMeetEvents } from "../../_utils/google";
+import { readPayment } from "../../_utils/payments";
 
 const actionMap = {
   mark_payment_pending: {
@@ -80,24 +81,40 @@ export async function PATCH(request: Request) {
   const appointment = appointments[0];
   if (!appointment) return json({ error: "Appointment not found." }, 404);
 
-  if (action === "record_payment" && appointment.payment_recorded_at) return json({ error: "Payment is already recorded for this session." }, 409);
+  const recording = action === "record_payment";
+  const correcting = recording && body.correction === true;
+  if (recording && !correcting && appointment.payment_recorded_at) return json({ error: "Payment is already recorded for this session." }, 409);
+  if (correcting && !appointment.payment_recorded_at) return json({ error: "No payment is recorded for this session yet." }, 409);
+
+  const payment = recording ? await readPayment(appointment, body) : null;
+  if (payment && "error" in payment) return json({ error: payment.error }, payment.status);
 
   const paymentReference =
-    typeof body.paymentReference === "string" ? body.paymentReference.trim().slice(0, 160) : "";
+    payment?.reference ?? (typeof body.paymentReference === "string" ? body.paymentReference.trim().slice(0, 160) : "");
   const adminNotes = typeof body.adminNotes === "string" ? body.adminNotes.trim().slice(0, 1000) : "";
   const mapped = actionMap[action as keyof typeof actionMap];
   // Recording a payment after the session must not turn it back into an upcoming one.
   const held = ["completed", "no_show"].includes(value(appointment, ["status"])) && ["record_payment", "mark_payment_pending"].includes(action);
+  const unchanged = { status: appointment.status, lifecycle_stage: appointment.lifecycle_stage };
+  const movedFromFuture = Boolean(payment?.sessionAt) && new Date(value(appointment, ["scheduled_at"])).getTime() > Date.now();
+  const notes = adminNotes || value(appointment, ["admin_notes"], "");
   const update = {
     ...mapped,
     ...(held ? { status: appointment.status } : {}),
-    notification_status: "queued",
-    payment_reference: paymentReference || value(appointment, ["payment_reference"], ""),
-    payment_recorded_at: action === "record_payment" ? new Date().toISOString() : appointment.payment_recorded_at ?? null,
-    admin_notes: adminNotes || value(appointment, ["admin_notes"], ""),
+    ...(recording && (held || correcting || appointment.status === "cancelled") ? unchanged : {}),
+    ...(payment?.sessionDone ? { status: "completed", lifecycle_stage: "completed", client_confirmation_status: "confirmed" } : {}),
+    ...(payment?.sessionAt ? { scheduled_at: payment.sessionAt } : {}),
+    ...(movedFromFuture ? { availability_slot_id: null } : {}),
+    ...(payment ? { amount: payment.amount, payment_provider: payment.provider } : {}),
+    ...(correcting ? {} : { notification_status: "queued" }),
+    payment_reference: payment ? paymentReference || null : paymentReference || value(appointment, ["payment_reference"], ""),
+    payment_recorded_at: payment?.paidAt ?? appointment.payment_recorded_at ?? null,
+    admin_notes: payment ? `${notes.replace(/\s*Paid by (jazzcash|bank|cash|other)\./g, "")} Paid by ${payment.method}.`.trim() : notes,
   };
 
-  const response = await serviceFetch(`/rest/v1/appointments?id=eq.${encodeURIComponent(id)}`, {
+  // The payment filter makes sure two clicks cannot record the same payment twice.
+  const onlyUnpaid = recording && !correcting ? "&payment_recorded_at=is.null" : "";
+  const response = await serviceFetch(`/rest/v1/appointments?id=eq.${encodeURIComponent(id)}${onlyUnpaid}`, {
     method: "PATCH",
     headers: { prefer: "return=representation" },
     body: JSON.stringify(update),
@@ -109,38 +126,56 @@ export async function PATCH(request: Request) {
   }
 
   const updatedAppointment = Array.isArray(result) ? result[0] : result;
+  if (!updatedAppointment) return json({ error: "Payment is already recorded for this session." }, 409);
 
-  if (action === "cancel") await releaseSlot(appointment.availability_slot_id, id);
-  const calendarProblems = action === "cancel" ? await cancelMeetEvents([appointment]) : [];
+  // A session that took place earlier than booked no longer needs its future slot or calendar event.
+  const freesTime = action === "cancel" || movedFromFuture;
+  if (freesTime) await releaseSlot(appointment.availability_slot_id, id);
+  const calendarProblems = freesTime ? await cancelMeetEvents([appointment]) : [];
 
-  if (action === "record_payment") {
-    await serviceFetch("/rest/v1/payments", {
-      method: "POST",
-      headers: { prefer: "return=minimal" },
-      body: JSON.stringify({
-        appointment_id: id,
-        provider: value(appointment, ["payment_provider"]) === "jazzcash" ? "jazzcash" : "manual",
-        provider_payment_id: value(updatedAppointment, ["payment_reference"]) || null,
-        amount: Number(appointment.amount) || 0,
-        currency: value(appointment, ["currency"], "PKR"),
-        status: "paid",
-        paid_at: new Date().toISOString(),
-      }),
-    });
+  let ledgerProblem = false;
+  if (payment) {
+    const entry = {
+      provider: payment.provider,
+      provider_payment_id: payment.reference || null,
+      amount: payment.amount,
+      paid_at: payment.paidAt,
+    };
+    let updatedEntry = false;
+    if (correcting) {
+      const changed = await serviceFetch(`/rest/v1/payments?appointment_id=eq.${encodeURIComponent(id)}&status=eq.paid`, {
+        method: "PATCH", headers: { prefer: "return=representation" }, body: JSON.stringify(entry),
+      });
+      const rows = changed.ok ? await changed.json() : [];
+      updatedEntry = Array.isArray(rows) && rows.length > 0;
+      ledgerProblem = !changed.ok;
+    }
+    if (!updatedEntry && !ledgerProblem) {
+      const added = await serviceFetch("/rest/v1/payments", {
+        method: "POST",
+        headers: { prefer: "return=minimal" },
+        body: JSON.stringify({ ...entry, appointment_id: id, client_id: appointment.client_id ?? null, currency: value(appointment, ["currency"], "PKR"), status: "paid" }),
+      });
+      ledgerProblem = !added.ok;
+    }
   }
 
-  await queuePlaceholderNotification(updatedAppointment, action);
+  if (!correcting) await queuePlaceholderNotification(updatedAppointment, action);
   await writeAuditLog({
     actorId: admin.id,
-    action: `appointment_${action}`,
+    action: correcting ? "appointment_correct_payment" : `appointment_${action}`,
     subjectTable: "appointments",
     subjectId: id,
-    details: { paymentReference, adminNotes, update },
+    details: {
+      paymentReference, adminNotes, update,
+      ...(payment ? { previous: { status: appointment.status, scheduledAt: appointment.scheduled_at, amount: appointment.amount, paidAt: appointment.payment_recorded_at, paymentReference: appointment.payment_reference } } : {}),
+    },
   });
 
   return json({
     appointment: updatedAppointment,
     notificationConfigured: false,
-    ...(calendarProblems.length ? { warning: `The session was cancelled. ${calendarProblems[0]} Delete the event in Google Calendar by hand.` } : {}),
+    ...(calendarProblems.length ? { warning: `The ${action === "cancel" ? "session was cancelled" : "payment was saved"}. ${calendarProblems[0]} Delete the event in Google Calendar by hand.` } : {}),
+    ...(ledgerProblem ? { warning: "The session shows the payment, but its entry in the payments list could not be saved. Select Correct payment and save it again." } : {}),
   });
 }

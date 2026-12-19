@@ -32,6 +32,7 @@ export async function GET(request: Request) {
       currency: value(row, ["currency"], "PKR"),
       payment: paymentStatus(row),
       paymentReference: value(row, ["payment_reference"]),
+      paymentProvider: value(row, ["payment_provider"]),
       paidAt: value(row, ["payment_recorded_at"]),
       mode: value(row, ["session_mode"], "online"),
       hasReferral: Boolean(row.referral_id),
