@@ -1,54 +1,20 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import Image from "next/image";
+import Link from "next/link";
 import { countryFlag, countryName } from "../countries";
 import { feeWithLocal, RATES_SOURCE, type LocalPricing } from "../local-price";
-
-export type TherapistProfile = {
-  id: string;
-  full_name: string;
-  title: string;
-  qualifications?: string;
-  years_experience?: number;
-  bio?: string;
-  specialization?: string;
-  languages?: string[];
-  session_fee?: number;
-  currency?: string;
-  availability_status?: string;
-  profile_image_url?: string;
-  rating?: number;
-  review_count?: number;
-  country_of_origin?: string;
-  country_code?: string;
-};
-
-function initials(name: string) {
-  return name.split(" ").map((p) => p[0]).slice(0, 2).join("");
-}
-
-function focusAreas(value?: string) {
-  return (value ?? "")
-    .split(/[,;/|]+/)
-    .map((s) => s.trim())
-    .filter((s) => s.length > 1)
-    .slice(0, 5);
-}
-
-function cleanLanguages(languages?: string[]) {
-  return (languages ?? ["Urdu", "English"])
-    .flatMap((l) => l.split(","))
-    .map((l) => l.replace(/\s+proficiency:.*$/i, "").trim())
-    .filter((l) => l.length > 1);
-}
+import type { TherapistProfile } from "../therapist-data";
+import { cleanLanguages, experienceLabel, focusAreas, initials, registrationLabel } from "../therapist-format";
 
 function feeLabel(t: TherapistProfile, local?: LocalPricing | null) {
-  return t.session_fee ? feeWithLocal(t.session_fee, t.currency ?? "PKR", local) : "Fee on request";
+  return Number(t.session_fee) > 0 ? feeWithLocal(Number(t.session_fee), t.currency ?? "PKR", local) : "Fee on request";
 }
 
-function StarRating({ rating, count }: { rating?: number; count?: number }) {
-  if (!rating) return null;
+function StarRating({ rating, count }: { rating?: number | null; count?: number | null }) {
+  // A rating is only shown when approved client reviews stand behind it.
+  if (!rating || !count) return null;
   const full = Math.floor(rating);
   const half = rating - full >= 0.5;
   return (
@@ -58,16 +24,16 @@ function StarRating({ rating, count }: { rating?: number; count?: number }) {
           ★
         </span>
       ))}
-      {count != null && count > 0 && <span className="dir-star-count">({count})</span>}
+      <span className="dir-star-count">({count})</span>
     </div>
   );
 }
 
-function ProfileImage({ therapist, large = false }: { therapist: TherapistProfile; large?: boolean }) {
-  const size = large ? 120 : 100;
+function ProfileImage({ therapist }: { therapist: TherapistProfile }) {
+  const size = 100;
   return therapist.profile_image_url ? (
     <Image
-      className={`dir-photo${large ? " is-large" : ""}`}
+      className="dir-photo"
       src={therapist.profile_image_url}
       alt={`Portrait of ${therapist.full_name}`}
       width={size}
@@ -75,7 +41,7 @@ function ProfileImage({ therapist, large = false }: { therapist: TherapistProfil
       unoptimized
     />
   ) : (
-    <div className={`dir-avatar${large ? " is-large" : ""}`} aria-hidden="true">
+    <div className="dir-avatar" aria-hidden="true">
       {initials(therapist.full_name)}
     </div>
   );
@@ -94,11 +60,6 @@ export default function TherapistDirectory({
   const [query, setQuery]       = useState("");
   const [language, setLanguage] = useState("all");
   const [focus, setFocus]       = useState("all");
-  const [activeId, setActiveId] = useState<string | null>(null);
-  const modalRef = useRef<HTMLElement>(null);
-  const lastFocusedEl = useRef<HTMLButtonElement | null>(null);
-
-  const activeTherapist = therapists.find((t) => t.id === activeId) ?? null;
 
   const languageOptions = useMemo(
     () => Array.from(new Set(therapists.flatMap((t) => cleanLanguages(t.languages)))).sort(),
@@ -114,7 +75,7 @@ export default function TherapistDirectory({
     return therapists.filter((t) => {
       const langs = cleanLanguages(t.languages);
       const specs = focusAreas(t.specialization);
-      const blob = [t.full_name, t.title, t.qualifications, t.bio, ...specs, ...langs]
+      const blob = [t.full_name, t.title, t.qualifications, t.bio, t.specialization, ...langs]
         .filter(Boolean).join(" ").toLowerCase();
       return (
         (!q || blob.includes(q)) &&
@@ -124,34 +85,10 @@ export default function TherapistDirectory({
     });
   }, [focus, language, query, therapists]);
 
-  useEffect(() => {
-    if (!activeTherapist) return;
-    modalRef.current?.focus();
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") { setActiveId(null); return; }
-      if (e.key !== "Tab" || !modalRef.current) return;
-      const focusable = Array.from(
-        modalRef.current.querySelectorAll<HTMLElement>(
-          'a[href], button:not([disabled]), input, select, textarea, [tabindex]:not([tabindex="-1"])',
-        ),
-      );
-      if (!focusable.length) return;
-      const first = focusable[0], last = focusable[focusable.length - 1];
-      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
-      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
-    };
-    document.addEventListener("keydown", onKey);
-    document.body.style.overflow = "hidden";
-    return () => { document.removeEventListener("keydown", onKey); document.body.style.overflow = ""; lastFocusedEl.current?.focus(); };
-  }, [activeTherapist]);
-
-  const waHref = (t?: TherapistProfile) => {
-    const msg = t
-      ? `Hello MindEase, I would like to inquire about ${t.full_name}.`
-      : "Hello MindEase, I need help choosing a therapist.";
-    const n = whatsappNumber.replace(/\D/g, "");
-    return /^\d{8,15}$/.test(n) ? `https://wa.me/${n}?text=${encodeURIComponent(msg)}` : "/#contact";
-  };
+  const number = whatsappNumber.replace(/\D/g, "");
+  const helpHref = /^\d{8,15}$/.test(number)
+    ? `https://wa.me/${number}?text=${encodeURIComponent("Hello MindEase, I need help choosing a therapist.")}`
+    : "/book";
 
   const hasFilters = query || language !== "all" || focus !== "all";
 
@@ -188,7 +125,7 @@ export default function TherapistDirectory({
           )}
         </div>
         <p className="dir-result-count" aria-live="polite">
-          Showing <strong>{filtered.length}</strong> {filtered.length === 1 ? "specialist" : "specialists"}
+          Showing <strong>{filtered.length}</strong> {filtered.length === 1 ? "therapist" : "therapists"}
         </p>
         {local && therapists.some((t) => t.session_fee && (t.currency ?? "PKR") !== local.currency) ? (
           <p className="fee-local-note">
@@ -223,9 +160,10 @@ export default function TherapistDirectory({
 
                 {/* Name + title */}
                 <div className="dir-card-info">
-                  <h3 className="dir-card-name">{t.full_name}</h3>
+                  <h2 className="dir-card-name"><Link href={`/therapists/${t.slug}`}>{t.full_name}</Link></h2>
                   <p className="dir-card-title">{t.title}</p>
                   {t.qualifications && <p className="dir-card-quals">{t.qualifications}</p>}
+                  {registrationLabel(t) && <p className="dir-card-registration">{t.registration_checked_at ? "✓ " : ""}{registrationLabel(t)}</p>}
                   <StarRating rating={t.rating} count={t.review_count} />
                 </div>
 
@@ -238,11 +176,11 @@ export default function TherapistDirectory({
 
                 {/* Meta row */}
                 <div className="dir-card-meta">
-                  <span className="dir-country" role="img" aria-label={countryName(t.country_code)} title={countryName(t.country_code)}>{countryFlag(t.country_code)}</span>
-                  {t.years_experience && (
+                  {t.country_code ? <span className="dir-country" role="img" aria-label={countryName(t.country_code)} title={countryName(t.country_code)}>{countryFlag(t.country_code)}</span> : null}
+                  {experienceLabel(t.years_experience) && (
                     <span>
                       <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
-                      {t.years_experience}+ yrs
+                      {experienceLabel(t.years_experience)}
                     </span>
                   )}
                   {langs.length > 0 && (
@@ -251,7 +189,7 @@ export default function TherapistDirectory({
                       {langs.slice(0, 2).join(", ")}
                     </span>
                   )}
-                  {t.session_fee && (
+                  {Number(t.session_fee) > 0 && (
                     <span>
                       <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
                       {feeLabel(t, local)}
@@ -261,17 +199,11 @@ export default function TherapistDirectory({
 
                 {/* Actions */}
                 <div className="dir-card-actions">
-                  <button
-                    className="dir-profile-btn"
-                    type="button"
-                    onClick={(e) => { lastFocusedEl.current = e.currentTarget; setActiveId(t.id); }}
-                  >
-                    View Profile
-                  </button>
+                  <Link className="dir-profile-btn" href={`/therapists/${t.slug}`}>View profile</Link>
                   {isUnavailable ? (
                     <span className="dir-book-btn unavailable" aria-label={`${t.full_name} is not accepting new appointments`}>Currently unavailable</span>
                   ) : (
-                    <a href={waHref(t)} target="_blank" rel="noreferrer" className="dir-book-btn">Ask availability</a>
+                    <Link className="dir-book-btn" href={`/book?therapist=${encodeURIComponent(t.slug)}`}>Book</Link>
                   )}
                 </div>
               </article>
@@ -281,75 +213,12 @@ export default function TherapistDirectory({
       ) : (
         <div className="dir-empty">
           <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
-          <strong>No specialists found</strong>
+          <strong>No therapists found</strong>
           <p>Try adjusting your filters or ask our coordinator for help.</p>
-          <a href={waHref()} target="_blank" rel="noreferrer" className="dir-book-btn">
-            Ask on WhatsApp
-          </a>
+          <a href={helpHref} className="dir-book-btn">Get help choosing</a>
         </div>
       )}
 
-      {/* ── Profile modal ───────────────────────────────────────── */}
-      {activeTherapist && (
-        <div
-          className="profile-modal-backdrop"
-          onMouseDown={(e) => { if (e.target === e.currentTarget) setActiveId(null); }}
-        >
-          <section
-            className="profile-modal"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="profile-modal-title"
-            ref={modalRef}
-            tabIndex={-1}
-          >
-            <button className="profile-modal-close" type="button" onClick={() => setActiveId(null)} aria-label="Close profile">×</button>
-
-            <header className="profile-modal-header">
-              <ProfileImage therapist={activeTherapist} large />
-              <div>
-                <span className="dir-verified-badge">✓ Verified MindEase Profile</span>
-                <h2 id="profile-modal-title">{activeTherapist.full_name}</h2>
-                <p>{activeTherapist.title}</p>
-                {activeTherapist.qualifications && <small>{activeTherapist.qualifications}</small>}
-                <StarRating rating={activeTherapist.rating} count={activeTherapist.review_count} />
-              </div>
-            </header>
-
-            <div className="profile-modal-content">
-              <div className="profile-modal-about">
-                <span>About</span>
-                <p>{activeTherapist.bio || "A reviewed MindEase therapist offering confidential online support."}</p>
-                <div className="directory-pills">
-                  {(focusAreas(activeTherapist.specialization).length
-                    ? focusAreas(activeTherapist.specialization)
-                    : ["Online therapy"]
-                  ).map((item) => <span key={item}>{item}</span>)}
-                </div>
-              </div>
-              <dl className="profile-modal-facts">
-                <div><dt>Country of origin</dt><dd><span role="img" aria-label={countryName(activeTherapist.country_code)} title={countryName(activeTherapist.country_code)}>{countryFlag(activeTherapist.country_code)}</span></dd></div>
-                <div><dt>Experience</dt><dd>{activeTherapist.years_experience ? `${activeTherapist.years_experience}+ years` : "Reviewed profile"}</dd></div>
-                <div><dt>Languages</dt><dd>{cleanLanguages(activeTherapist.languages).join(", ") || "Confirm with coordinator"}</dd></div>
-                <div><dt>Availability</dt><dd>{activeTherapist.availability_status || "Ask coordinator"}</dd></div>
-                <div><dt>Session fee</dt><dd>{feeLabel(activeTherapist, local)}</dd></div>
-              </dl>
-            </div>
-
-            <footer className="profile-modal-footer">
-              <div>
-                <strong>Think this could be a fit?</strong>
-                <span>The coordinator will confirm timing before you book.</span>
-              </div>
-              {activeTherapist.availability_status?.toLowerCase() === "unavailable" ? (
-                <span className="profile-unavailable">Not accepting new appointments</span>
-              ) : (
-                <a href={waHref(activeTherapist)} target="_blank" rel="noreferrer">Ask availability</a>
-              )}
-            </footer>
-          </section>
-        </div>
-      )}
     </section>
   );
 }

@@ -1,4 +1,6 @@
+import type { Metadata } from "next";
 import Image from "next/image";
+import Link from "next/link";
 import ScrollRailControls from "./components/ScrollRailControls";
 import HomeLeadPopup from "./components/HomeLeadPopup";
 import { getPublishedBlogPosts } from "./blog/posts";
@@ -8,45 +10,31 @@ import { countryFlag, countryName } from "./countries";
 import { getLocalPricing } from "./local-currency";
 import { feeWithLocal, RATES_SOURCE } from "./local-price";
 import { BrandMark, BrandName } from "./components/Brand";
-
-const SUPABASE_URL =
-  process.env.SUPABASE_URL ??
-  process.env.NEXT_PUBLIC_SUPABASE_URL ??
-  "https://lhcjubkyyikirliafwfd.supabase.co";
-const SUPABASE_ANON_KEY =
-  process.env.SUPABASE_ANON_KEY ?? process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-const SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
-const PUBLIC_READ_KEY = SUPABASE_SERVICE_ROLE_KEY ?? SUPABASE_ANON_KEY;
+import ClientReviews from "./components/ClientReviews";
+import { RegisteredDetails } from "./components/SiteChrome";
+import { acceptsClients, getApprovedReviews, getApprovedTherapists } from "./therapist-data";
+import { cleanLanguages, experienceLabel, focusAreas, initials } from "./therapist-format";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
 
-const DEMO_MODE = process.env.NEXT_PUBLIC_DEMO_MODE === "true";
+const HOME_TITLE = "Online Therapy and Psychologists in Pakistan | MindEase";
+const HOME_DESCRIPTION = "Talk to a psychologist or therapist online from Pakistan or abroad. Compare qualifications, languages and fees, then book a private video session with MindEase.";
 
-type LiveTherapist = {
-  id: string;
-  full_name: string;
-  title: string;
-  qualifications?: string;
-  years_experience?: number;
-  bio?: string;
-  specialization?: string;
-  languages?: string[];
-  session_fee?: number;
-  currency?: string;
-  availability_status?: string;
-  profile_image_url?: string;
-  country_of_origin?: string;
-  country_code?: string;
+export const metadata: Metadata = {
+  title: { absolute: HOME_TITLE },
+  description: HOME_DESCRIPTION,
+  alternates: { canonical: "/" },
+  openGraph: { title: HOME_TITLE, description: HOME_DESCRIPTION, url: "/", images: [{ url: "/og.png", width: 1200, height: 630, alt: "MindEase Online Clinic" }] },
 };
 
 const supportFormats = [
   ["Online Psychiatrist", "PMDC-licensed psychiatrists for assessment and medication guidance when clinically appropriate.", "/therapists", "Find a psychiatrist"],
-  ["Online Psychologist", "Verified, qualified clinical psychologists for evidence-based talk therapy and counselling.", "/therapists", "Meet psychologists"],
+  ["Online Psychologist", "Qualified psychologists for evidence-based talk therapy and counselling.", "/therapists", "Meet psychologists"],
   ["Therapy & Counselling", "Structured video or audio sessions for low mood, worry, and everyday life challenges.", "/therapists", "Find a counsellor"],
   ["Child & Teen Specialists", "Specialists for behaviour, school, family, and emotional concerns affecting young people.", "/therapists", "Explore specialists"],
   ["Relationship & Marriage", "Counselling for couples and families working through conflict, trust, and communication.", "/therapists", "Find relationship support"],
-  ["Text Chat Counselling", "Prefer to write? Ask the coordinator which clinicians currently offer text-based support.", "#contact", "Check availability"],
+  ["Text Chat Counselling", "Prefer to write? Ask the coordinator which clinicians currently offer text-based support.", "#contact", "Ask about text support"],
   ["International Panel", "Consult experienced clinicians from abroad, designed for Pakistanis at home and overseas.", "/therapists", "View international panel"],
   ["Corporate Wellness", "Employee wellbeing programmes, webinars, and workplace emotional wellbeing assessments.", "#contact", "Discuss a programme"],
 ];
@@ -55,43 +43,37 @@ const services = [
   {
     title: "Anxiety & panic",
     description: "Structured therapy for worry, panic attacks, fears, and overthinking.",
-    assessment: "anxiety-patterns",
-    check: "Check anxiety patterns",
+    topic: "anxiety",
     image: "https://images.unsplash.com/photo-1499209974431-9dddcece7f88?auto=format&fit=crop&q=85&w=900&h=620",
   },
   {
     title: "Depression",
     description: "Support for low mood, motivation, sleep, energy, and daily functioning.",
-    assessment: "low-mood-functioning",
-    check: "Check mood and functioning",
+    topic: "depression",
     image: "https://images.unsplash.com/photo-1500530855697-b586d89ba3ee?auto=format&fit=crop&q=85&w=900&h=620",
   },
   {
     title: "Relationship issues",
     description: "Individual, couple, and family counselling for conflict and trust.",
-    assessment: "relationship-adjustment",
-    check: "Check relationship adjustment",
+    topic: "relationships",
     image: "https://images.unsplash.com/photo-1491438590914-bc09fcaaf77a?auto=format&fit=crop&q=85&w=900&h=620",
   },
   {
     title: "Stress & burnout",
     description: "Practical support for professionals, students, caregivers, and parents.",
-    assessment: "stress-load",
-    check: "Check current stress load",
+    topic: "stress-and-burnout",
     image: "https://images.unsplash.com/photo-1506126613408-eca07ce68773?auto=format&fit=crop&q=85&w=900&h=620",
   },
   {
     title: "Trauma & grief",
     description: "Confidential care for loss, adjustment, traumatic stress, and transitions.",
-    assessment: "grounding-recovery",
-    check: "Check grounding and recovery",
+    topic: "trauma-and-grief",
     image: "https://images.unsplash.com/photo-1474418397713-7ede21d49118?auto=format&fit=crop&q=85&w=900&h=620",
   },
   {
     title: "Child & family",
     description: "Parent guidance, child concerns, academic stress, and family therapy.",
-    assessment: "family-support",
-    check: "Check family support patterns",
+    topic: "child-and-family",
     image: "https://images.unsplash.com/photo-1476703993599-0035a21b17a9?auto=format&fit=crop&q=85&w=900&h=620",
   },
 ];
@@ -103,109 +85,29 @@ const journey = [
   ["Continue with support", "Keep follow-ups and schedule changes simple through one care contact."],
 ];
 
-const fallbackTherapists: LiveTherapist[] = [
-  {
-    id: "sample-ishrat",
-    full_name: "Ishrat Noureen",
-    title: "Clinical Psychologist",
-    qualifications: "MS Clinical Psychology",
-    years_experience: 6,
-    specialization: "Anxiety, depression, relationship stress",
-    languages: ["Urdu", "English"],
-    session_fee: 4500,
-    currency: "PKR",
-    availability_status: "Evening slots by request",
-    profile_image_url: "/team/ishrat-noureen.jpeg",
-    bio: "A calm, structured therapy style for clients who want practical tools and reflective support.",
-    country_of_origin: "Pakistan", country_code: "PK",
-  },
-  {
-    id: "sample-aisha",
-    full_name: "Aisha Rahman",
-    title: "Counselling Psychologist",
-    qualifications: "MPhil Psychology",
-    years_experience: 5,
-    specialization: "Stress, self-esteem, family transitions",
-    languages: ["Urdu", "English", "Punjabi"],
-    session_fee: 4000,
-    currency: "PKR",
-    availability_status: "Weekend intake available",
-    profile_image_url:
-      "https://images.unsplash.com/photo-1551836022-d5d88e9218df?auto=format&fit=crop&q=80&w=500&h=620",
-    bio: "Focused on helping clients build steadier routines, boundaries, and emotional regulation.",
-    country_of_origin: "Pakistan", country_code: "PK",
-  },
-  {
-    id: "sample-hamza",
-    full_name: "Hamza Ali",
-    title: "Psychotherapist",
-    qualifications: "Advanced Diploma in Counselling",
-    years_experience: 7,
-    specialization: "Burnout, sleep, life transitions",
-    languages: ["Urdu", "English"],
-    session_fee: 5000,
-    currency: "PKR",
-    availability_status: "Limited weekday mornings",
-    profile_image_url:
-      "https://images.unsplash.com/photo-1582750433449-648ed127bb54?auto=format&fit=crop&q=80&w=500&h=620",
-    bio: "A collaborative approach for professionals and students managing overload and uncertainty.",
-    country_of_origin: "Pakistan", country_code: "PK",
-  },
-];
-
-function initials(name: string) {
-  return name
-    .split(" ")
-    .map((part) => part[0])
-    .slice(0, 2)
-    .join("");
-}
-
-function splitFocus(value?: string) {
-  return (value ?? "")
-    .split(/[,;/|]+/)
-    .map((item) => item.trim())
-    .filter(Boolean)
-    .slice(0, 3);
-}
-
-async function getApprovedTherapists() {
-  if (!PUBLIC_READ_KEY) return DEMO_MODE ? fallbackTherapists : [];
-
-  try {
-    const fields = "id,full_name,title,qualifications,years_experience,bio,specialization,languages,session_fee,currency,availability_status,profile_image_url";
-    const load = (select: string) => {
-      const query = new URLSearchParams({ select, is_active: "eq.true", approval_status: "eq.approved", order: "is_featured.desc,created_at.desc", limit: "12" });
-      return fetch(`${SUPABASE_URL}/rest/v1/therapists?${query}`, { headers: { apikey: PUBLIC_READ_KEY, authorization: `Bearer ${PUBLIC_READ_KEY}` }, cache: "no-store" });
-    };
-    let response = await load(`${fields},country_of_origin,country_code`);
-    if (!response.ok) response = await load(fields);
-
-    if (!response.ok) return DEMO_MODE ? fallbackTherapists : [];
-    const therapists = (await response.json()) as LiveTherapist[];
-    return therapists.length ? therapists : DEMO_MODE ? fallbackTherapists : [];
-  } catch {
-    return DEMO_MODE ? fallbackTherapists : [];
-  }
-}
-
 export default async function Home({
   searchParams,
 }: {
   searchParams: Promise<{ contact?: string; country?: string | string[] }>;
 }) {
   const params = await searchParams;
-  const [therapists, posts, contactSettings, local] = await Promise.all([
+  const [therapists, reviews, posts, contactSettings, local] = await Promise.all([
     getApprovedTherapists(),
+    getApprovedReviews(),
     getPublishedBlogPosts(),
     getPublicContactSettings(),
     headers().then((list) => getLocalPricing(list, params.country)),
   ]);
   const featuredTherapists = therapists.slice(0, 3);
+  // Only describe the support that people on the current list really offer.
+  const hasPsychiatrist = therapists.some((t) => /psychiatr/i.test(t.title ?? ""));
+  const hasInternational = therapists.some((t) => t.country_code && t.country_code.toUpperCase() !== "PK");
+  const shownFormats = supportFormats.filter(([title]) =>
+    title === "Online Psychiatrist" ? hasPsychiatrist : title === "International Panel" ? hasInternational : true);
   // Lowest PKR fee among listed therapists, for a truthful "sessions from" price anchor.
   const pkrFees = therapists
-    .filter((t) => (t.currency ?? "PKR") === "PKR" && (t.session_fee ?? 0) > 0)
-    .map((t) => t.session_fee as number);
+    .filter((t) => (t.currency ?? "PKR") === "PKR" && Number(t.session_fee) > 0)
+    .map((t) => Number(t.session_fee));
   const lowestFee = pkrFees.length ? Math.min(...pkrFees) : null;
   const hasWhatsApp = /^\d{8,15}$/.test(contactSettings.whatsappNumber);
   const hasPhone = /\d{8,15}/.test(contactSettings.displayPhone.replace(/\D/g, ""));
@@ -231,14 +133,15 @@ export default async function Home({
           </a>
 
           <div className="nav-links">
-            <a href="/therapists">Therapists</a>
-            <a href="/self-tests">Self-checks</a>
-            <a href="#services">How we help</a>
+            <Link href="/therapists">Therapists</Link>
+            <Link href="/therapy">What we help with</Link>
+            <Link href="/self-tests">Self-checks</Link>
+            <Link href="/about">About</Link>
             <a href="#contact">Contact</a>
           </div>
 
           <div className="nav-actions">
-            <a className="nav-cta" href="#booking">Get matched</a>
+            <Link className="nav-cta" href="/book">Book a session</Link>
           </div>
         </nav>
 
@@ -247,15 +150,13 @@ export default async function Home({
             <p className="eyebrow">Online therapy, made more human</p>
             <h1>Find a therapist who fits your <span className="text-gradient">concern, language, and schedule.</span></h1>
             <p className="hero-lede">
-              Share what you need once. We will help you compare qualified therapists in Pakistan and choose
-              a comfortable next step.
+              Meet a psychologist or therapist online, from anywhere in Pakistan or abroad. Compare their
+              qualifications, languages and fees, or let us suggest someone.
             </p>
             <div className="hero-actions">
-              <a className="primary-btn" href={whatsappHref}>
-                {hasWhatsApp ? "Get matched" : "Contact MindEase"}
-              </a>
+              <Link className="primary-btn" href="/book">Book a session</Link>
               {featuredTherapists.length ? (
-                <a className="ghost-btn" href="/therapists">View therapist directory</a>
+                <Link className="ghost-btn" href="/therapists">See our therapists</Link>
               ) : (
                 <a className="ghost-btn" href={whatsappHref}>
                   {hasWhatsApp ? "Get help choosing" : "Send a private inquiry"}
@@ -266,7 +167,7 @@ export default async function Home({
               {lowestFee ? (
                 <span className="trust-highlight">Sessions from {feeWithLocal(lowestFee, "PKR", local)}</span>
               ) : null}
-              <span>Reviewed profiles</span>
+              <span>Approved profiles</span>
               <span>Free private matching</span>
               <span>Urdu &amp; English</span>
             </div>
@@ -349,8 +250,8 @@ export default async function Home({
 
       <section className="metrics-band" aria-label="Clinic workflow highlights">
         <div data-animate="fade-up">
-          <strong>{therapists.length >= 3 ? `${therapists.length}${therapists.length >= 12 ? "+" : ""}` : "100%"}</strong>
-          <span>{therapists.length >= 3 ? "verified therapists" : "online sessions"}</span>
+          <strong>{therapists.length >= 3 ? therapists.length : "100%"}</strong>
+          <span>{therapists.length >= 3 ? "therapist profiles" : "online sessions"}</span>
         </div>
         <div data-animate="fade-up" data-delay="100">
           <strong>Free</strong>
@@ -385,7 +286,7 @@ export default async function Home({
             </article>
             <article data-animate="fade-up" data-delay="300">
               <strong>03</strong>
-              <div><h3>Confirm with a person</h3><p>A coordinator helps verify the fit before a session is arranged.</p></div>
+              <div><h3>Confirm with a person</h3><p>A coordinator checks the fit with you before a session is arranged.</p></div>
             </article>
           </div>
         </div>
@@ -396,7 +297,7 @@ export default async function Home({
             <div className="tech-console-head"><span>MindEase match</span><i>Private</i></div>
             <div className="tech-profile-row">
               <span className="tech-avatar" aria-hidden="true">ME</span>
-              <div><strong>Finding a suitable fit</strong><small>Comparing verified profile details</small></div>
+              <div><strong>Finding a suitable fit</strong><small>Comparing profile details</small></div>
               <b>72%</b>
             </div>
             <div className="tech-progress"><span /></div>
@@ -444,10 +345,10 @@ export default async function Home({
 
         <div className="therapist-grid">
           {featuredTherapists.map((therapist, idx) => {
-            const focus = splitFocus(therapist.specialization).slice(0, 3);
+            const focus = focusAreas(therapist.specialization, 3);
             const delays = ["100", "200", "300"] as const;
-            const langs = therapist.languages?.join(", ") || "Urdu, English";
-            const exp = therapist.years_experience ? `${therapist.years_experience}+ yrs` : null;
+            const langs = cleanLanguages(therapist.languages).join(", ");
+            const exp = experienceLabel(therapist.years_experience);
             return (
               <article className="therapist-card" key={therapist.id} data-animate="fade-up" data-tilt data-delay={delays[idx % 3]}>
                 <div className="therapist-top">
@@ -455,7 +356,7 @@ export default async function Home({
                     <Image
                       className="therapist-photo"
                       src={therapist.profile_image_url}
-                      alt={therapist.full_name}
+                      alt={`Portrait of ${therapist.full_name}`}
                       width={88}
                       height={88}
                       unoptimized
@@ -464,13 +365,14 @@ export default async function Home({
                     <div className="avatar" aria-hidden="true">{initials(therapist.full_name)}</div>
                   )}
                   <div>
-                    <h3>{therapist.full_name}</h3>
+                    <h3><Link href={`/therapists/${therapist.slug}`}>{therapist.full_name}</Link></h3>
                     <p>{therapist.title}</p>
+                    {therapist.qualifications ? <p className="therapist-quals">{therapist.qualifications}</p> : null}
                     {/* Compact stat chips: exp · languages */}
                     <div className="therapist-stats">
-                      <span role="img" aria-label={countryName(therapist.country_code)} title={countryName(therapist.country_code)}>{countryFlag(therapist.country_code)}</span>
+                      {therapist.country_code ? <span role="img" aria-label={countryName(therapist.country_code)} title={countryName(therapist.country_code)}>{countryFlag(therapist.country_code)}</span> : null}
                       {exp && <span>{exp}</span>}
-                      <span>{langs}</span>
+                      {langs && <span>{langs}</span>}
                     </div>
                   </div>
                 </div>
@@ -489,12 +391,12 @@ export default async function Home({
                   <div>
                     <span>Session fee</span>
                     <strong>
-                      {therapist.session_fee
-                        ? feeWithLocal(therapist.session_fee, therapist.currency ?? "PKR", local)
-                        : "Ask admin"}
+                      {Number(therapist.session_fee) > 0
+                        ? feeWithLocal(Number(therapist.session_fee), therapist.currency ?? "PKR", local)
+                        : "Ask us"}
                     </strong>
                   </div>
-                  <a href={whatsappHref}>Ask availability</a>
+                  {acceptsClients(therapist) ? <Link href={`/book?therapist=${encodeURIComponent(therapist.slug)}`}>Book</Link> : <Link href={`/therapists/${therapist.slug}`}>View profile</Link>}
                 </div>
               </article>
             );
@@ -517,10 +419,10 @@ export default async function Home({
       <section className="section support-formats" aria-labelledby="support-formats-title">
         <div className="section-heading" data-animate="fade-up">
           <span>Care, your way</span><h2 id="support-formats-title">Specialist support for Pakistan and beyond.</h2>
-          <p>Choose the kind of support you need. A MindEase coordinator can help confirm credentials, fit, language, fee, and availability.</p>
+          <p>Choose the kind of support you need. A MindEase coordinator can help with fit, language, fee, and availability.</p>
         </div>
         <div className="support-format-grid">
-          {supportFormats.map(([title, description, href, label], index) => (
+          {shownFormats.map(([title, description, href, label], index) => (
             <article key={title} data-animate="fade-up" data-tilt data-delay={`${(index % 4 + 1) * 100}` as "100" | "200" | "300" | "400"}>
               <span>{String(index + 1).padStart(2, "0")}</span><h3>{title}</h3><p>{description}</p><a href={href}>{label} →</a>
             </article>
@@ -552,9 +454,9 @@ export default async function Home({
           {services.map((service, index) => (
             <a
               className="service-card"
-              href={`/self-tests#${service.assessment}`}
+              href={`/therapy/${service.topic}`}
               key={service.title}
-              aria-label={`${service.title}: ${service.check}`}
+              aria-label={`${service.title}: how therapy can help`}
               data-animate="scale-in"
               data-tilt
               data-delay={(["100","200","300","400","500"][index % 5]) as "100"|"200"|"300"|"400"|"500"}
@@ -564,12 +466,19 @@ export default async function Home({
               <div className="service-card-copy">
                 <h3>{service.title}</h3>
                 <p>{service.description}</p>
-                <strong>{service.check}<span aria-hidden="true">&#8594;</span></strong>
+                <strong>Read more<span aria-hidden="true">&#8594;</span></strong>
               </div>
             </a>
           ))}
         </div>
       </section>
+
+      {reviews.length ? (
+        <section className="section" id="reviews">
+          <div className="section-heading" data-animate="fade-up"><span>Client reviews</span><h2>What clients have told us.</h2></div>
+          <ClientReviews reviews={reviews.slice(0, 6)} therapistNames={new Map(therapists.map((t) => [t.id, t.full_name]))} />
+        </section>
+      ) : null}
 
       <section className="section self-check-band" data-animate="fade-up">
         <div className="section-heading">
@@ -708,11 +617,12 @@ export default async function Home({
       <footer className="compliance-footer">
         <div className="footer-identity">
           <a className="footer-brand" href="#top"><BrandMark onDark /><span><strong>MindEase Online Clinic</strong><small>Confidential online therapy coordination.</small></span></a>
-          <p>Privacy-conscious care coordination designed around informed consent, limited data collection, controlled access, and secure clinical records.</p>
+          <p>Online therapy with psychologists and therapists in Pakistan and abroad.</p>
+          <RegisteredDetails settings={contactSettings} />
         </div>
-        <nav className="footer-link-group" aria-label="Clinic links"><strong>Clinic</strong><a href={whatsappHref}>{hasWhatsApp ? "WhatsApp" : "Contact"}</a><a href="/therapists">Therapists</a><a href="/self-tests">Self-checks</a><a href="/therapist/login">Therapist portal</a></nav>
-        <nav className="footer-link-group" aria-label="Privacy and standards links"><strong>Privacy & standards</strong><a href="/privacy">Privacy notice</a><a href="/terms">Terms & clinical safety</a><a href="https://www.moitt.gov.pk/Legislations" target="_blank" rel="noreferrer">Pakistan MoITT legislation ↗</a><a href="https://www.hhs.gov/hipaa/for-professionals/privacy/guidance/hipaa-online-tracking/index.html" target="_blank" rel="noreferrer">HHS health-data guidance ↗</a><a href="https://www.apa.org/practice/guidelines/record-keeping.html" target="_blank" rel="noreferrer">APA record-keeping guidance ↗</a><a href="https://www.who.int/publications/i/item/9789240025707" target="_blank" rel="noreferrer">WHO rights-based care ↗</a></nav>
-        <div className="footer-legal"><span>© {new Date().getFullYear()} MindEase Online Clinic</span><span>External guidance informs our privacy and care design; links do not imply certification, endorsement, or that every referenced law applies in every jurisdiction.</span><a href="/admin">Admin login</a></div>
+        <nav className="footer-link-group" aria-label="Clinic links"><strong>Clinic</strong><Link href="/about">About MindEase</Link><Link href="/therapists">Therapists</Link><Link href="/therapy">What we help with</Link><Link href="/book">Book a session</Link><Link href="/self-tests">Self-checks</Link><a href={whatsappHref}>{hasWhatsApp ? "WhatsApp" : "Contact"}</a><Link href="/therapist/login">Therapist portal</Link></nav>
+        <nav className="footer-link-group" aria-label="Privacy and standards links"><strong>Privacy & standards</strong><Link href="/privacy">Privacy notice</Link><Link href="/terms">Terms & clinical safety</Link><a href="https://www.moitt.gov.pk/Legislations" target="_blank" rel="noreferrer">Pakistan MoITT legislation ↗</a><a href="https://www.hhs.gov/hipaa/for-professionals/privacy/guidance/hipaa-online-tracking/index.html" target="_blank" rel="noreferrer">HHS health-data guidance ↗</a><a href="https://www.apa.org/practice/guidelines/record-keeping.html" target="_blank" rel="noreferrer">APA record-keeping guidance ↗</a><a href="https://www.who.int/publications/i/item/9789240025707" target="_blank" rel="noreferrer">WHO rights-based care ↗</a></nav>
+        <div className="footer-legal"><span>© {new Date().getFullYear()} {contactSettings.registeredName || "MindEase Online Clinic"}</span><span>External guidance informs our privacy and care design; links do not imply certification, endorsement, or that every referenced law applies in every jurisdiction.</span><a href="/admin">Admin login</a></div>
       </footer>
     </main>
   );

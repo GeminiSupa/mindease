@@ -12,7 +12,13 @@ type SettingsRow = {
   contact_email?: string;
   email_is_placeholder?: boolean;
   updated_at?: string;
+  registered_name?: string | null;
+  business_registration?: string | null;
+  business_address?: string | null;
 };
+
+const IDENTITY_LIMITS = { registeredName: 200, businessRegistration: 120, businessAddress: 400 } as const;
+const IDENTITY_MIGRATION = "Run supabase/migrations/business_identity_registrations_reviews.sql in Supabase first. Then the business details can be saved.";
 
 function publicSettings(row: SettingsRow) {
   return {
@@ -21,13 +27,17 @@ function publicSettings(row: SettingsRow) {
     contactEmail: row.contact_email ?? "",
     emailIsPlaceholder: row.email_is_placeholder !== false,
     updatedAt: row.updated_at ?? "",
+    registeredName: row.registered_name ?? "",
+    businessRegistration: row.business_registration ?? "",
+    businessAddress: row.business_address ?? "",
+    identityReady: "registered_name" in row,
   };
 }
 
 async function readPersistedSettings() {
   const query = new URLSearchParams({
     id: "eq.clinic",
-    select: "whatsapp_number,display_phone,contact_email,email_is_placeholder,updated_at",
+    select: "*",
     limit: "1",
   });
   const response = await serviceFetch(`/rest/v1/site_settings?${query}`, {
@@ -109,7 +119,24 @@ export async function PATCH(request: Request) {
   const normalized = normalizePayload(body);
   if (normalized.error || !normalized.payload) return json({ error: normalized.error }, 400);
 
-  const payload = { ...normalized.payload, updated_by: admin.id };
+  const identity = Object.fromEntries(
+    Object.entries(IDENTITY_LIMITS).map(([field, max]) => [field, typeof body[field] === "string" ? (body[field] as string).trim().slice(0, max) : ""]),
+  );
+  let identityReady = false;
+  try {
+    identityReady = (await readPersistedSettings()).identityReady;
+  } catch { /* The first save creates the row. */ }
+  if (!identityReady && Object.values(identity).some(Boolean)) return json({ error: IDENTITY_MIGRATION }, 409);
+
+  const payload = {
+    ...normalized.payload,
+    ...(identityReady ? {
+      registered_name: identity.registeredName || null,
+      business_registration: identity.businessRegistration || null,
+      business_address: identity.businessAddress || null,
+    } : {}),
+    updated_by: admin.id,
+  };
   const response = await serviceFetch("/rest/v1/site_settings?on_conflict=id", {
     method: "POST",
     headers: { prefer: "resolution=merge-duplicates,return=representation" },
@@ -130,6 +157,7 @@ export async function PATCH(request: Request) {
       displayPhone: payload.display_phone,
       contactEmail: payload.contact_email,
       emailIsPlaceholder: payload.email_is_placeholder,
+      ...(identityReady ? identity : {}),
     },
   });
 

@@ -20,6 +20,8 @@ function sanitizeChanges(input: unknown) {
     "availability_status",
     "country_of_origin",
     "country_code",
+    "registration_body",
+    "registration_number",
   ];
 
   return Object.fromEntries(
@@ -62,6 +64,8 @@ export async function PATCH(request: Request) {
     const therapistId =
       typeof changeRequest.therapist_id === "string" ? changeRequest.therapist_id : "";
     changes = sanitizeChanges(body.editedChanges ?? changeRequest.requested_changes);
+    // New registration details have not been checked yet, whatever was ticked before.
+    if ("registration_body" in changes || "registration_number" in changes) changes.registration_checked_at = null;
 
     const therapistResponse = await serviceFetch(
       `/rest/v1/therapists?id=eq.${encodeURIComponent(therapistId)}`,

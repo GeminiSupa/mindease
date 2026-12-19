@@ -48,6 +48,7 @@ export default function HomeLeadPopup({ whatsappHref, hasWhatsApp }: HomeLeadPop
   const [open, setOpen] = useState(false);
   const [eligible, setEligible] = useState(false);
   const [showTab, setShowTab] = useState(false);
+  const [pastHero, setPastHero] = useState(false);
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [concern, setConcern] = useState("");
   const [method, setMethod] = useState<"whatsapp" | "email">("whatsapp");
@@ -85,6 +86,14 @@ export default function HomeLeadPopup({ whatsappHref, hasWhatsApp }: HomeLeadPop
         setEligible(true);
       });
     return () => { cancelled = true; };
+  }, []);
+
+  // At the top of the page the tab would cover the main booking buttons.
+  useEffect(() => {
+    const onScroll = () => setPastHero(window.scrollY > window.innerHeight * 0.8);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
   }, []);
 
   // Triggers: exit intent (desktop), scroll depth, or time on page — whichever comes first.
@@ -228,7 +237,7 @@ export default function HomeLeadPopup({ whatsappHref, hasWhatsApp }: HomeLeadPop
 
   return (
     <>
-      {showTab && !open ? (
+      {showTab && pastHero && !open ? (
         <button className="lead-pop-tab" type="button" onClick={reopen}>
           <span aria-hidden="true">✨</span> Get matched free
         </button>

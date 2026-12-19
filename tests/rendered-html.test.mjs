@@ -32,16 +32,16 @@ test("server-renders the MindEase clinic landing page", async () => {
   assert.match(response.headers.get("content-type") ?? "", /^text\/html\b/i);
 
   const html = await response.text();
-  assert.match(html, /<title>MindEase Online Clinic<\/title>/i);
-  assert.match(html, /Find a therapist who fits your concern/i);
-  assert.match(html, /Contact MindEase/i);
+  assert.match(html, /<title>Online Therapy and Psychologists in Pakistan \| MindEase<\/title>/i);
+  assert.match(html, /Find a therapist who fits your/i);
+  assert.match(html, /href="\/book"/);
   assert.match(html, /Send a private inquiry/i);
   assert.match(html, /Send private inquiry/i);
   assert.match(html, /Direct contact details are being updated/i);
   assert.doesNotMatch(html, /\+92 300 1234567|923001234567/i);
   assert.match(html, /Informational self-checks/i);
-  assert.match(html, /Check anxiety patterns/i);
-  assert.match(html, /self-tests#relationship-adjustment/i);
+  assert.match(html, /href="\/therapy\/anxiety"/);
+  assert.match(html, /href="\/therapy\/relationships"/);
   assert.match(html, /Wellbeing journal/i);
   assert.match(html, /MindEase is not an emergency service/i);
   assert.doesNotMatch(html, /codex-preview|react-loading-skeleton|SkeletonPreview/i);
@@ -55,7 +55,9 @@ test("removes starter preview code and metadata", async () => {
   ]);
 
   assert.match(page, /MindEase Online Clinic/);
-  assert.match(layout, /title:\s*"MindEase Online Clinic"/);
+  assert.match(layout, /default:\s*SITE_NAME/);
+  // Sample people must never be shown as real therapists.
+  assert.doesNotMatch(page, /sample-|fallbackTherapists/);
   assert.doesNotMatch(page, /SkeletonPreview|codex-preview|_sites-preview/);
   assert.doesNotMatch(layout, /Starter Project|codex-preview|_sites-preview/);
   assert.doesNotMatch(packageJson, /react-loading-skeleton/);

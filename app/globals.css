@@ -5289,6 +5289,7 @@ footer {
 .admin-shell[data-active-section="therapists"] #therapists,
 .admin-shell[data-active-section="appointments"] #appointments,
 .admin-shell[data-active-section="availability"] #availability,
+.admin-shell[data-active-section="reviews"] #reviews,
 .admin-shell[data-active-section="site-settings"] #site-settings,
 .admin-shell[data-active-section="blog"] #blog { display: block; }
 

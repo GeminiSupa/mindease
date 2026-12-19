@@ -85,7 +85,8 @@ export async function PATCH(request: Request) {
   const [current] = appointmentId ? await getRows("appointments", `id=eq.${encodeURIComponent(appointmentId)}&select=id,status,therapist_id,availability_slot_id,payment_recorded_at&limit=1`) : [];
   // A booked or paid session must not go back to "requested" because someone saved a note here.
   // Messages sent from the client portal are about an existing session, so they never change one either.
-  const canPlan = !value(message, ["request_type"]) && (!current || (["requested", "cancelled"].includes(value(current, ["status"])) && !current.payment_recorded_at));
+  // Closing, reopening or marking as spam without other edits only changes the status.
+  const canPlan = body.statusOnly !== true && !value(message, ["request_type"]) && (!current || (["requested", "cancelled"].includes(value(current, ["status"])) && !current.payment_recorded_at));
   const heldSlot = value(current ?? {}, ["availability_slot_id"]);
 
   let assignedTo: string | null = null;

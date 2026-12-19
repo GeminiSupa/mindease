@@ -7,9 +7,11 @@ import PayWithJazzCash from "../../components/PayWithJazzCash";
 import type { PaymentStatus } from "../../payment-details";
 import { formatInZone } from "../../session-utils";
 import { BrandMark, BrandName } from "../../components/Brand";
+import SessionReview from "./SessionReview";
 
 type SessionData = {
   session: { scheduledAt: string; durationMinutes: number; endsAt: string; opensAt: string; phase: "upcoming" | "open" | "ended" | "cancelled"; clientTimezone: string | null; provider: string };
+  review: "open" | "sent" | null;
   payment: { amount: number; currency: string; status: PaymentStatus; reference: string };
   therapist: { name: string; title?: string; qualifications?: string; photo?: string; languages?: string[] } | null;
 };
@@ -118,6 +120,7 @@ export default function SessionJoinPage({ params }: { params: Promise<{ token: s
               <li>Do not record the session or share this link with anyone.</li>
             </ul></div>
           </> : null}
+          {data.review ? <SessionReview sent={data.review === "sent"} therapist={data.therapist?.name ?? "your therapist"} token={token} /> : null}
           {phase === "open" ? <PayWithJazzCash {...data.payment} onReport={reportPayment} /> : null}
           <p className="consent-footnote">MindEase is not an emergency service. If you or someone else is in immediate danger, contact local emergency services now.</p>
         </>}

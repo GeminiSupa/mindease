@@ -45,6 +45,8 @@ type DashboardData = {
     email?: string;
   };
   therapist?: TherapistProfile;
+  /** null until the migration that adds the registration columns has been run. */
+  registration?: { body: string; number: string; checked: boolean } | null;
   earnings?: Earnings;
   calendarPath?: string;
   appointments?: Appointment[];
@@ -68,6 +70,8 @@ type ProfileForm = {
   sessionFee: string;
   countryOfOrigin: string;
   countryCode: string;
+  registrationBody: string;
+  registrationNumber: string;
 };
 
 type TherapistSection =
@@ -109,6 +113,8 @@ const blankForm: ProfileForm = {
   sessionFee: "",
   countryOfOrigin: "Pakistan",
   countryCode: "PK",
+  registrationBody: "",
+  registrationNumber: "",
 };
 
 const profileFieldNames: Record<string, string> = {
@@ -121,6 +127,8 @@ const profileFieldNames: Record<string, string> = {
   session_fee: "Session fee",
   country_of_origin: "Country of origin",
   country_code: "Country code",
+  registration_body: "Registered with",
+  registration_number: "Registration number",
 };
 
 function friendlyLabel(value: string) {
@@ -182,6 +190,8 @@ export default function TherapistDashboard() {
         sessionFee: therapist.session_fee ? String(therapist.session_fee) : "",
         countryOfOrigin: therapist.country_of_origin ?? "Pakistan",
         countryCode: therapist.country_code ?? "PK",
+        registrationBody: body.registration?.body ?? "",
+        registrationNumber: body.registration?.number ?? "",
       });
     }
     return body;
@@ -529,6 +539,17 @@ export default function TherapistDashboard() {
                 Qualifications
                 <input value={form.qualifications} onChange={(event) => updateField("qualifications", event.target.value)} />
               </label>
+              {dashboard.registration ? <>
+                <label>
+                  Registered with
+                  <input maxLength={160} onChange={(event) => updateField("registrationBody", event.target.value)} placeholder="Council or association" value={form.registrationBody} />
+                </label>
+                <label>
+                  Registration number
+                  <input maxLength={80} onChange={(event) => updateField("registrationNumber", event.target.value)} value={form.registrationNumber} />
+                  <small>{dashboard.registration.checked ? "Checked by MindEase. " : ""}Shown on your public profile. Leave empty if you are not registered.</small>
+                </label>
+              </> : null}
               <label>
                 Focus areas
                 <input value={form.specialization} onChange={(event) => updateField("specialization", event.target.value)} />

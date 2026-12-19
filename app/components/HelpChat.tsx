@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
+import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { BrandMark } from "./Brand";
 
@@ -53,6 +54,7 @@ export default function HelpChat({ whatsappNumber }: { whatsappNumber: string })
 
   if (
     pathname.startsWith("/admin") ||
+    pathname === "/book" ||
     pathname.startsWith("/therapist") ||
     pathname.startsWith("/appointments")
   ) {
@@ -109,9 +111,9 @@ export default function HelpChat({ whatsappNumber }: { whatsappNumber: string })
                 <button type="button" onClick={() => setTopic(null)}>Back to topics</button>
                 <strong>{activeTopic.title}</strong>
                 <p>{activeTopic.body}</p>
-                {topic === "match" && <a href="/therapists">View therapists</a>}
-                {topic === "checks" && <a href="/self-tests">Open self-checks</a>}
-                {topic === "booking" && <a href="/therapists">Check profiles and fees</a>}
+                {topic === "match" && <Link href="/therapists">View therapists</Link>}
+                {topic === "checks" && <Link href="/self-tests">Open self-checks</Link>}
+                {topic === "booking" && <Link href="/book">Book a session</Link>}
               </div>
             ) : (
               <div className="help-chat-topics" aria-label="Help topics">

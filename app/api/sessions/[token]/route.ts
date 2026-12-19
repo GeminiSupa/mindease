@@ -1,4 +1,4 @@
-import { getRows, json, serviceFetch, value } from "../../_utils/mindease";
+import { getRows, getRowsResult, json, serviceFetch, value } from "../../_utils/mindease";
 import { paymentStatus } from "../../_utils/payments";
 import { JOIN_CLOSES_MINUTES_AFTER, JOIN_OPENS_MINUTES_BEFORE } from "../../../session-utils";
 
@@ -30,7 +30,10 @@ export async function GET(_request: Request, context: { params: Promise<{ token:
   if (!session) return json({ error: "This session link is not valid. Please ask the MindEase coordinator for a new one." }, 404);
   const [therapist] = await getRows("therapists", `id=eq.${encodeURIComponent(value(session, ["therapist_id"]))}&select=full_name,title,qualifications,profile_image_url,languages&limit=1`);
   const { phase, opensAt, endsAt } = sessionWindow(session);
+  // Only a completed session can be reviewed. null also covers a database without the review columns.
+  const reviews = session.status === "completed" && session.therapist_id ? await getRowsResult("reviews", `appointment_id=eq.${value(session, ["id"])}&select=id&limit=1`) : null;
   return json({
+    review: !reviews || reviews.error ? null : reviews.rows.length ? "sent" : "open",
     session: {
       scheduledAt: session.scheduled_at, durationMinutes: Number(session.duration_minutes) || 50, endsAt, opensAt, phase,
       clientTimezone: session.client_timezone ?? null,

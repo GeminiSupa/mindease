@@ -65,7 +65,7 @@ export default async function JoinTherapistsPage({ searchParams }: { searchParam
           </div>
         </form>
       </section>
-      <footer className="simple-footer"><strong>MindEase Online Clinic</strong><span>Applications are reviewed before any profile is published.</span><Link href="/">Return home</Link></footer>
+      <footer className="simple-footer"><strong>MindEase Online Clinic</strong><span>Applications are reviewed before any profile is published.</span><Link href="/privacy">Privacy</Link><Link href="/about">About</Link><Link href="/">Home</Link></footer>
     </main>
   );
 }

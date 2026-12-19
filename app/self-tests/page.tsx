@@ -242,7 +242,9 @@ export default function SelfTestsPage() {
           <div className="nav-links">
             <Link href="/">Home</Link>
             <Link href="/therapists">Therapists</Link>
-            <Link href="/#contact">Contact</Link>
+            <Link href="/about">About</Link>
+          <Link href="/privacy">Privacy</Link>
+          <Link href="/#contact">Contact</Link>
           </div>
         </nav>
         <div className="test-hero-layout">
@@ -361,6 +363,8 @@ export default function SelfTestsPage() {
         <nav>
           <Link href="/">Home</Link>
           <Link href="/therapists">Therapists</Link>
+          <Link href="/about">About</Link>
+          <Link href="/privacy">Privacy</Link>
           <Link href="/#contact">Contact</Link>
           <Link href="/therapist/login">Therapist portal</Link>
         </nav>

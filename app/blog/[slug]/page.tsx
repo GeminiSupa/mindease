@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 import { getBlogPostBySlug } from "../posts";
 import { SITE_NAME, SITE_URL } from "../../seo";
 import { BrandMark, BrandName } from "../../components/Brand";
+import { SiteFooter } from "../../components/SiteChrome";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -58,19 +59,12 @@ export async function generateMetadata({
   const post = await getBlogPostBySlug(slug);
 
   if (!post) {
-    return { title: "Article not found | MindEase" };
+    return { title: "Article not found", robots: { index: false } };
   }
 
   return {
     title: post.title,
     description: post.excerpt,
-    keywords: [
-      "divorce rate in Pakistan",
-      "family counselling Pakistan",
-      "marriage counselling Pakistan",
-      "family counselor Pakistan",
-      "couples therapy Pakistan",
-    ],
     alternates: { canonical: `/blog/${post.slug}` },
     openGraph: {
       title: post.title,
@@ -120,6 +114,7 @@ export default async function BlogPostPage({
   };
 
   return (
+    <>
     <main className="blog-page" id="main-content">
       <script
         type="application/ld+json"
@@ -167,7 +162,7 @@ export default async function BlogPostPage({
               post.image_url ||
               "https://images.unsplash.com/photo-1493836512294-502baa1986e2?auto=format&fit=crop&q=80&w=1200&h=720"
             }
-            alt="A Pakistani couple speaking with a family counsellor in a private session"
+            alt=""
             width={1200}
             height={720}
             className="blog-article-image"
@@ -192,8 +187,8 @@ export default async function BlogPostPage({
             </aside>
           ) : null}
           <div className="blog-article-actions">
-            <Link className="primary-btn" href="/#contact">
-              Talk to the care coordinator
+            <Link className="primary-btn" href="/book">
+              Book a session
             </Link>
             <Link className="ghost-btn" href="/self-tests">
               Try a self-check
@@ -202,5 +197,7 @@ export default async function BlogPostPage({
         </article>
       </section>
     </main>
+    <SiteFooter />
+    </>
   );
 }

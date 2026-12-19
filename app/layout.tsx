@@ -2,9 +2,10 @@ import type { Metadata } from "next";
 import "./globals.css";
 import "./dashboard.css";
 import "./brand-refresh.css";
+import "./trust-pages.css";
 import HelpChat from "./components/HelpChat";
 import ScrollAnimations from "./components/ScrollAnimations";
-import { getPublicContactSettings } from "./site-settings";
+import { contactRoutes, getPublicContactSettings } from "./site-settings";
 import { SITE_NAME, SITE_URL } from "./seo";
 
 export const dynamic = "force-dynamic";
@@ -16,11 +17,10 @@ export const metadata: Metadata = {
   metadataBase,
   title: {
     default: SITE_NAME,
-    template: `%s | ${SITE_NAME}`,
+    template: "%s | MindEase",
   },
   description:
-    "Private online therapy sessions with qualified clinical psychologists and experienced therapists.",
-  alternates: { canonical: "/" },
+    "Private online therapy sessions with psychologists and therapists in Pakistan and abroad.",
   applicationName: SITE_NAME,
   category: "health",
   keywords: [
@@ -53,9 +53,7 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: "summary_large_image",
-    title: SITE_NAME,
-    description: "Confidential online therapy with qualified psychologists and therapists.",
-    images: ["/og.png"],
+    // Title, text and image come from each page's own Open Graph details.
   },
   robots: {
     index: true,
@@ -70,6 +68,7 @@ export default async function RootLayout({
   children: React.ReactNode;
 }>) {
   const contactSettings = await getPublicContactSettings();
+  const { phone, email } = contactRoutes(contactSettings);
   const structuredData = {
     "@context": "https://schema.org",
     "@graph": [
@@ -79,6 +78,13 @@ export default async function RootLayout({
         name: SITE_NAME,
         url: SITE_URL,
         logo: `${SITE_URL}/brand/mindease-app-icon.png`,
+        description: "Online therapy with psychologists and therapists in Pakistan and abroad.",
+        areaServed: { "@type": "Country", name: "Pakistan" },
+        // Only what an admin has filled in is published here.
+        ...(contactSettings.registeredName ? { legalName: contactSettings.registeredName } : {}),
+        ...(contactSettings.businessAddress ? { address: contactSettings.businessAddress } : {}),
+        ...(phone ? { telephone: phone } : {}),
+        ...(email ? { email } : {}),
       },
       {
         "@type": "WebSite",

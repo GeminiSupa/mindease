@@ -233,6 +233,22 @@ export async function PATCH(request: Request) {
         ? trimmedText(body.countryCode, 2).toUpperCase()
         : "PK",
     };
+
+    const registrationBody = trimmedText(body.registrationBody, 160);
+    const registrationNumber = trimmedText(body.registrationNumber, 80);
+    const [existing] = await getRows("therapists", `id=eq.${encodeURIComponent(id)}&select=*&limit=1`);
+    if (existing && "registration_body" in existing) {
+      // "Checked" needs something to check, and keeps its first date until it is unticked or the details change.
+      const same = (existing.registration_body ?? "") === registrationBody && (existing.registration_number ?? "") === registrationNumber;
+      const checked = body.registrationChecked === true && Boolean(registrationBody || registrationNumber);
+      Object.assign(update, {
+        registration_body: registrationBody || null,
+        registration_number: registrationNumber || null,
+        registration_checked_at: checked ? (same && existing.registration_checked_at) || new Date().toISOString() : null,
+      });
+    } else if (registrationBody || registrationNumber) {
+      return json({ error: "Run supabase/migrations/business_identity_registrations_reviews.sql in Supabase first. Then the registration details can be saved." }, 409);
+    }
   } else {
     update =
       action === "approve"

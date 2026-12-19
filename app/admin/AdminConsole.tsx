@@ -6,6 +6,7 @@ import Link from "next/link";
 import AccountAccess from "./AccountAccess";
 import ClientManager from "./ClientManager";
 import ClinicEarnings from "./ClinicEarnings";
+import ReviewsPanel from "./ReviewsPanel";
 import RecordPayment, { paidOnLabel } from "./RecordPayment";
 import ReferralConsole from "./ReferralConsole";
 import TreatmentPlans from "./TreatmentPlans";
@@ -15,6 +16,7 @@ import { DashboardNav } from "../components/DashboardNav";
 import { useKeepSignedIn } from "../components/useKeepSignedIn";
 import { whenLabel } from "../dashboard-format";
 import type { PaymentStatus } from "../payment-details";
+import { slotLabel } from "../therapist-format";
 import { BrandMark, BrandName } from "../components/Brand";
 
 type AdminSession = {
@@ -50,6 +52,9 @@ type AdminTherapist = {
   countryOfOrigin: string;
   countryCode: string;
   userId?: string;
+  registrationBody?: string;
+  registrationNumber?: string;
+  registrationChecked?: boolean;
 };
 
 type ContactSettingsForm = {
@@ -57,6 +62,10 @@ type ContactSettingsForm = {
   displayPhone: string;
   contactEmail: string;
   emailIsPlaceholder: boolean;
+  registeredName: string;
+  businessRegistration: string;
+  businessAddress: string;
+  identityReady?: boolean;
 };
 
 const defaultContactSettings: ContactSettingsForm = {
@@ -64,6 +73,9 @@ const defaultContactSettings: ContactSettingsForm = {
   displayPhone: "",
   contactEmail: "",
   emailIsPlaceholder: true,
+  registeredName: "",
+  businessRegistration: "",
+  businessAddress: "",
 };
 
 type Overview = {
@@ -110,6 +122,10 @@ type Overview = {
     suggestedTherapistName?: string;
     coordinatorNote?: string;
     appointmentId?: string;
+    message?: string;
+    preferredLanguage?: string;
+    preferredTime?: string;
+    source?: string;
   }>;
   pendingProfileChanges?: Array<{
     id: string;
@@ -152,6 +168,7 @@ type Overview = {
   }>;
   contactSettings?: ContactSettingsForm;
   contactSettingsError?: string;
+  registrationReady?: boolean;
   setupSteps?: string[];
 };
 
@@ -211,6 +228,9 @@ type TherapistEditForm = {
   availabilityStatus: string;
   countryOfOrigin: string;
   countryCode: string;
+  registrationBody: string;
+  registrationNumber: string;
+  registrationChecked: boolean;
 };
 
 const blankTherapistEditForm: TherapistEditForm = {
@@ -226,6 +246,9 @@ const blankTherapistEditForm: TherapistEditForm = {
   availabilityStatus: "Available",
   countryOfOrigin: "Pakistan",
   countryCode: "PK",
+  registrationBody: "",
+  registrationNumber: "",
+  registrationChecked: false,
 };
 
 const blankTherapistForm: TherapistForm = {
@@ -271,6 +294,10 @@ const profileFieldNames: Record<string, string> = {
   profile_image_url: "Profile photo",
   session_fee: "Session fee",
   availability_status: "Availability",
+  country_of_origin: "Country of origin",
+  country_code: "Country code",
+  registration_body: "Registered with",
+  registration_number: "Registration number",
 };
 
 function friendlyLabel(value: string) {
@@ -292,7 +319,7 @@ function confirmAction(message: string, action: () => void) {
   if (window.confirm(message)) action();
 }
 
-type AdminSection = "overview" | "leads" | "clients" | "referrals" | "messages" | "create-therapist" | "approvals" | "profile-changes" | "therapists" | "appointments" | "treatment-plans" | "earnings" | "availability" | "site-settings" | "blog";
+type AdminSection = "overview" | "leads" | "clients" | "referrals" | "messages" | "create-therapist" | "approvals" | "profile-changes" | "therapists" | "appointments" | "treatment-plans" | "earnings" | "availability" | "reviews" | "site-settings" | "blog";
 
 const adminSections: Array<{ id: AdminSection; label: string; shortLabel: string; icon: DashboardIconName }> = [
   { id: "overview", label: "Overview", shortLabel: "Overview", icon: "home" },
@@ -308,7 +335,8 @@ const adminSections: Array<{ id: AdminSection; label: string; shortLabel: string
   { id: "approvals", label: "Approval queue", shortLabel: "Approvals", icon: "check" },
   { id: "profile-changes", label: "Profile edits", shortLabel: "Profile edits", icon: "pencil" },
   { id: "availability", label: "Availability", shortLabel: "Availability", icon: "clock" },
-  { id: "site-settings", label: "Contact settings", shortLabel: "Site contact", icon: "globe" },
+  { id: "reviews", label: "Client reviews", shortLabel: "Reviews", icon: "star" },
+  { id: "site-settings", label: "Contact and business details", shortLabel: "Site contact", icon: "globe" },
   { id: "blog", label: "Wellbeing journal", shortLabel: "Blog", icon: "document" },
 ];
 
@@ -516,6 +544,9 @@ export function AdminConsole() {
       availabilityStatus: therapist.status,
       countryOfOrigin: therapist.countryOfOrigin || "Pakistan",
       countryCode: therapist.countryCode || "PK",
+      registrationBody: therapist.registrationBody ?? "",
+      registrationNumber: therapist.registrationNumber ?? "",
+      registrationChecked: therapist.registrationChecked === true,
     });
     setError("");
     setNotice("");
@@ -526,7 +557,7 @@ export function AdminConsole() {
     setTherapistEditForm(blankTherapistEditForm);
   }
 
-  function updateTherapistEditField(field: keyof TherapistEditForm, value: string) {
+  function updateTherapistEditField(field: keyof TherapistEditForm, value: string | boolean) {
     setTherapistEditForm((current) => ({ ...current, [field]: value }));
   }
 
@@ -616,17 +647,23 @@ export function AdminConsole() {
     setContactSettings((current) => ({ ...current, [field]: value }));
   }
 
+  /** What the inquiry form shows: the admin's unsaved edits, or else what is already saved or was asked for. */
+  function messageDraft(id: string) {
+    if (messageDrafts[id]) return messageDrafts[id];
+    const message = overview.messages?.find((item) => item.id === id);
+    const therapistId = message?.suggestedTherapistId ?? "";
+    const asked = message?.source === "booking_page" && message.status.toLowerCase() === "open" && therapistId
+      ? overview.availabilitySlots?.find((slot) => slot.therapistId === therapistId && slot.approvalStatus === "approved" && slot.slotType === "available" && !slot.isBooked && slotLabel(slot.startsAt) === message.preferredTime)
+      : undefined;
+    return { therapistId, note: message?.coordinatorNote ?? "", status: message?.status.toLowerCase() === "open" ? "in_progress" : message?.status ?? "in_progress", slotId: asked?.id ?? "", paymentInstructions: "" };
+  }
+
   function updateMessageDraft(id: string, field: "therapistId" | "note" | "status" | "slotId" | "paymentInstructions", value: string) {
+    const base = messageDraft(id);
     setMessageDrafts((current) => ({
       ...current,
-      [id]: {
-        therapistId: current[id]?.therapistId ?? "",
-        note: current[id]?.note ?? "",
-        status: current[id]?.status ?? "in_progress",
-        slotId: current[id]?.slotId ?? "",
-        paymentInstructions: current[id]?.paymentInstructions ?? "",
-        [field]: value,
-      },
+      // A time belongs to one therapist, so choosing another therapist clears it.
+      [id]: { ...(current[id] ?? base), ...(field === "therapistId" ? { slotId: "" } : {}), [field]: value },
     }));
   }
 
@@ -702,6 +739,20 @@ export function AdminConsole() {
             placeholder="MS Clinical Psychology"
           />
         </label>
+        {overview.registrationReady ? <>
+          <label>
+            Registered with
+            <input maxLength={160} value={therapistEditForm.registrationBody} onChange={(event) => updateTherapistEditField("registrationBody", event.target.value)} placeholder="Council or association" />
+          </label>
+          <label>
+            Registration number
+            <input maxLength={80} value={therapistEditForm.registrationNumber} onChange={(event) => updateTherapistEditField("registrationNumber", event.target.value)} />
+          </label>
+          <label className="wide-field consent-check">
+            <input checked={therapistEditForm.registrationChecked} disabled={!therapistEditForm.registrationBody.trim() && !therapistEditForm.registrationNumber.trim()} onChange={(event) => updateTherapistEditField("registrationChecked", event.target.checked)} type="checkbox" />
+            <span>I have checked this registration with the body that issued it. The public profile will say &ldquo;Registration checked by MindEase&rdquo;.</span>
+          </label>
+        </> : null}
         <label>
           Country of origin
           <select value={therapistEditForm.countryCode} onChange={(event) => {
@@ -809,7 +860,8 @@ export function AdminConsole() {
   async function updateInquiry(id: string, statusOverride?: "open" | "in_progress" | "closed" | "spam") {
     if (!session) return;
 
-    const draft = messageDrafts[id] ?? { therapistId: "", note: "", status: "in_progress" };
+    const draft = messageDraft(id);
+    const statusOnly = Boolean(statusOverride) && !messageDrafts[id];
     setSaving(true);
     setError("");
     setNotice("");
@@ -823,8 +875,9 @@ export function AdminConsole() {
           status: (statusOverride ?? draft.status) || "in_progress",
           suggestedTherapistId: draft.therapistId,
           coordinatorNote: draft.note,
-          slotId: draft.slotId,
+          slotId: statusOnly ? "" : draft.slotId,
           paymentInstructions: draft.paymentInstructions,
+          statusOnly,
         }),
       });
       const body = await response.json();
@@ -833,7 +886,9 @@ export function AdminConsole() {
         throw new Error(body?.error ?? "Could not update inquiry.");
       }
 
-      setNotice("Inquiry updated with coordinator note and therapist suggestion.");
+      setNotice("Inquiry updated.");
+      // Show the saved values again, not the old edits.
+      setMessageDrafts((current) => { const next = { ...current }; delete next[id]; return next; });
       await loadOverview();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not update inquiry.");
@@ -1751,6 +1806,8 @@ export function AdminConsole() {
                   <div className="inquiry-brief">
                     <span>Inquiry</span>
                     <p>{message.topic || "General website inquiry"}</p>
+                    {message.message && message.message !== message.topic ? <p className="inquiry-message">{message.message}</p> : null}
+                    {message.preferredLanguage || message.preferredTime ? <small>{[message.preferredLanguage ? `Language: ${message.preferredLanguage}` : "", message.preferredTime ? `Time: ${message.preferredTime}` : ""].filter(Boolean).join(" · ")}</small> : null}
                     {message.suggestedTherapistName ? <small>Current match: {message.suggestedTherapistName}</small> : null}
                     {message.coordinatorNote ? <small>Last note: {message.coordinatorNote}</small> : null}
                   </div>
@@ -1758,23 +1815,23 @@ export function AdminConsole() {
                   <div className="inquiry-fields">
                     <label>
                       Therapist
-                      <select value={messageDrafts[message.id]?.therapistId ?? message.suggestedTherapistId ?? ""} onChange={(event) => updateMessageDraft(message.id, "therapistId", event.target.value)}>
+                      <select value={messageDraft(message.id).therapistId} onChange={(event) => updateMessageDraft(message.id, "therapistId", event.target.value)}>
                         <option value="">Not assigned</option>
                         {therapists.map((therapist) => <option key={therapist.id} value={therapist.id}>{therapist.name} — {therapist.status}</option>)}
                       </select>
                     </label>
                     <label>
                       Available slot
-                      <select value={messageDrafts[message.id]?.slotId ?? ""} onChange={(event) => updateMessageDraft(message.id, "slotId", event.target.value)}>
+                      <select value={messageDraft(message.id).slotId} onChange={(event) => updateMessageDraft(message.id, "slotId", event.target.value)}>
                         <option value="">Not selected</option>
-                        {availabilitySlots.filter((slot) => slot.approvalStatus === "approved" && slot.slotType === "available" && !slot.isBooked && (!messageDrafts[message.id]?.therapistId || slot.therapistId === messageDrafts[message.id]?.therapistId)).slice(0, 20).map((slot) => (
+                        {availabilitySlots.filter((slot) => slot.approvalStatus === "approved" && slot.slotType === "available" && !slot.isBooked && (!messageDraft(message.id).therapistId || slot.therapistId === messageDraft(message.id).therapistId)).slice(0, 60).map((slot) => (
                           <option key={slot.id} value={slot.id}>{slot.therapistName} — {slot.startsAt ? whenLabel(slot.startsAt) : "slot"}</option>
                         ))}
                       </select>
                     </label>
                     <label>
                       Status
-                      <select value={messageDrafts[message.id]?.status ?? message.status ?? "in_progress"} onChange={(event) => updateMessageDraft(message.id, "status", event.target.value)}>
+                      <select value={messageDraft(message.id).status} onChange={(event) => updateMessageDraft(message.id, "status", event.target.value)}>
                         <option value="open">Open</option><option value="in_progress">In progress</option><option value="closed">Closed</option><option value="spam">Spam</option>
                       </select>
                     </label>
@@ -1783,8 +1840,8 @@ export function AdminConsole() {
                   <details className="inquiry-notes">
                     <summary>Coordinator notes &amp; payment</summary>
                     <div>
-                      <label>Coordinator note<textarea value={messageDrafts[message.id]?.note ?? message.coordinatorNote ?? ""} onChange={(event) => updateMessageDraft(message.id, "note", event.target.value)} placeholder="Add a concise internal note…" /></label>
-                      <label>Extra payment note<textarea value={messageDrafts[message.id]?.paymentInstructions ?? ""} onChange={(event) => updateMessageDraft(message.id, "paymentInstructions", event.target.value)} placeholder="Optional. Clients already see the JazzCash steps." /></label>
+                      <label>Coordinator note<textarea value={messageDraft(message.id).note} onChange={(event) => updateMessageDraft(message.id, "note", event.target.value)} placeholder="Add a concise internal note…" /></label>
+                      <label>Extra payment note<textarea value={messageDraft(message.id).paymentInstructions} onChange={(event) => updateMessageDraft(message.id, "paymentInstructions", event.target.value)} placeholder="Optional. Clients already see the JazzCash steps." /></label>
                     </div>
                   </details>
 
@@ -1866,11 +1923,13 @@ export function AdminConsole() {
             </div>
           </article>
 
+          <ReviewsPanel active={activeSection === "reviews"} />
+
           <article className="admin-panel wide" id="site-settings">
             <div className="admin-panel-head">
               <div>
                 <span>Public website</span>
-                <h2>WhatsApp, phone, and email</h2>
+                <h2>Contact and business details</h2>
               </div>
             </div>
             <form className="admin-form-grid" onSubmit={saveContactSettings}>
@@ -1916,6 +1975,23 @@ export function AdminConsole() {
                   Mark this email as temporary. Temporary addresses are displayed as a notice and are not clickable.
                 </span>
               </label>
+              {contactSettings.identityReady ? <>
+                <label>
+                  Registered business name
+                  <input maxLength={200} onChange={(event) => updateContactSetting("registeredName", event.target.value)} value={contactSettings.registeredName} />
+                  <small>Exactly as on the registration. Shown in the footer, on the About page and to Google.</small>
+                </label>
+                <label>
+                  Registration number
+                  <input maxLength={120} onChange={(event) => updateContactSetting("businessRegistration", event.target.value)} placeholder="SECP or NTN number" value={contactSettings.businessRegistration} />
+                  <small>Optional. This is public, so never enter a CNIC number.</small>
+                </label>
+                <label className="wide-field">
+                  Business address
+                  <textarea maxLength={400} onChange={(event) => updateContactSetting("businessAddress", event.target.value)} value={contactSettings.businessAddress} />
+                  <small>Empty fields are not shown on the website.</small>
+                </label>
+              </> : <p className="wide-field">To add the registered business name, number and address, first run supabase/migrations/business_identity_registrations_reviews.sql in Supabase.</p>}
               <button
                 disabled={
                   saving ||

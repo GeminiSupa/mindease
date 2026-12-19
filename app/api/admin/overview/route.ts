@@ -62,6 +62,9 @@ type AdminOverview = {
     bio: string;
     countryOfOrigin: string;
     countryCode: string;
+    registrationBody: string;
+    registrationNumber: string;
+    registrationChecked: boolean;
   }>;
   pendingTherapists: Array<{
     id: string;
@@ -80,6 +83,9 @@ type AdminOverview = {
     bio: string;
     countryOfOrigin: string;
     countryCode: string;
+    registrationBody: string;
+    registrationNumber: string;
+    registrationChecked: boolean;
   }>;
   messages: Array<{
     id: string;
@@ -93,6 +99,10 @@ type AdminOverview = {
     suggestedTherapistName?: string;
     coordinatorNote?: string;
     appointmentId?: string;
+    message: string;
+    preferredLanguage: string;
+    preferredTime: string;
+    source: string;
   }>;
   pendingProfileChanges: Array<{
     id: string;
@@ -133,7 +143,13 @@ type AdminOverview = {
     displayPhone: string;
     contactEmail: string;
     emailIsPlaceholder: boolean;
+    registeredName: string;
+    businessRegistration: string;
+    businessAddress: string;
+    /** False until the migration that adds the business columns has been run. */
+    identityReady: boolean;
   };
+  registrationReady: boolean;
   contactSettingsError?: string;
   availabilityError?: string;
   setupSteps: string[];
@@ -170,7 +186,12 @@ function emptyOverview(user: SupabaseUser): AdminOverview {
       displayPhone: "",
       contactEmail: "",
       emailIsPlaceholder: true,
+      registeredName: "",
+      businessRegistration: "",
+      businessAddress: "",
+      identityReady: false,
     },
+    registrationReady: false,
     setupSteps,
   };
 }
@@ -250,6 +271,9 @@ export async function GET(request: Request) {
     countryOfOrigin: value(row, ["country_of_origin"], "Pakistan"),
     countryCode: value(row, ["country_code"], "PK"),
     userId: value(row, ["user_id"], ""),
+    registrationBody: value(row, ["registration_body"], ""),
+    registrationNumber: value(row, ["registration_number"], ""),
+    registrationChecked: Boolean(row.registration_checked_at),
   }));
   const activeTherapists = therapists.filter((therapist) => therapist.isActive);
   const pendingTherapists = therapists.filter(
@@ -270,6 +294,10 @@ export async function GET(request: Request) {
       therapistById.get(value(row, ["suggested_therapist_id"], ""))?.name ?? "",
     coordinatorNote: value(row, ["coordinator_note"], ""),
     appointmentId: value(row, ["appointment_id"], ""),
+    message: value(row, ["message"], ""),
+    preferredLanguage: value(row, ["preferred_language"], ""),
+    preferredTime: value(row, ["preferred_time"], ""),
+    source: value(row, ["source"], ""),
   }));
 
   const pendingProfileChanges = changeRows.map((row) => {
@@ -335,6 +363,10 @@ export async function GET(request: Request) {
       ? value(settingsRow, ["contact_email"], "")
       : "",
     emailIsPlaceholder: settingsRow ? settingsRow.email_is_placeholder !== false : true,
+    registeredName: settingsRow ? value(settingsRow, ["registered_name"], "") : "",
+    businessRegistration: settingsRow ? value(settingsRow, ["business_registration"], "") : "",
+    businessAddress: settingsRow ? value(settingsRow, ["business_address"], "") : "",
+    identityReady: Boolean(settingsRow && "registered_name" in settingsRow),
   };
 
   const paidThisMonth = paymentRows
@@ -390,6 +422,7 @@ export async function GET(request: Request) {
     auditLogs,
     leads,
     contactSettings,
+    registrationReady: Boolean(therapistRows[0] && "registration_body" in therapistRows[0]),
     availabilityError,
     contactSettingsError:
       settingsResult.error ??

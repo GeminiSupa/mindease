@@ -1,0 +1,315 @@
+/* ==========================================================================
+   Public information pages: therapist profiles, booking, topics, about and
+   policies, plus mobile and readability fixes for the directory and homepage.
+   Loaded last. Mobile first.
+   ========================================================================== */
+
+.site-page,
+.dir-page,
+.policy-page,
+main.landing-page { --muted: #4d686c; }
+
+.site-page {
+  --tp-teal: #0f766e;
+  --tp-dark: #075f59;
+  --tp-line: #d7e6e3;
+  background: #f7faf9;
+  color: var(--ink);
+  min-height: 100vh;
+}
+
+/* ── Header ───────────────────────────────────────────────────────────── */
+.site-head {
+  align-items: center;
+  background: #fff;
+  border-bottom: 1px solid #d7e6e3;
+  display: grid;
+  gap: 4px 16px;
+  grid-template-columns: 1fr auto;
+  padding: 10px 16px 0;
+}
+.site-head nav {
+  display: flex;
+  gap: 4px;
+  grid-column: 1 / -1;
+  grid-row: 2;
+  margin: 0 -16px;
+  overflow-x: auto;
+  padding: 0 10px;
+  scrollbar-width: none;
+}
+.site-head nav::-webkit-scrollbar { display: none; }
+.site-head nav a {
+  align-items: center;
+  color: #35524f;
+  display: inline-flex;
+  flex: none;
+  font-size: 0.9rem;
+  font-weight: 600;
+  min-height: 44px;
+  padding: 0 8px;
+}
+.site-head nav a:hover { color: #0f766e; text-decoration: underline; text-underline-offset: 4px; }
+.site-head-cta,
+.page-btn {
+  align-items: center;
+  background: #0f766e;
+  border: 1px solid #0f766e;
+  border-radius: 10px;
+  color: #fff;
+  cursor: pointer;
+  display: inline-flex;
+  font-size: 0.95rem;
+  font-weight: 700;
+  justify-content: center;
+  min-height: 46px;
+  padding: 0 18px;
+  text-align: center;
+}
+.site-head-cta { min-height: 44px; padding: 0 14px; }
+.site-head-cta:hover,
+.page-btn:hover { background: #075f59; border-color: #075f59; color: #fff; }
+.page-btn:disabled { cursor: progress; opacity: 0.65; }
+.page-btn.is-quiet { background: #fff; border-color: #9cc5bf; color: #075f59; }
+.page-btn.is-quiet:hover { background: #ecf6f4; }
+.site-head a:focus-visible,
+.site-foot a:focus-visible,
+.site-page main a:focus-visible,
+.page-btn:focus-visible { outline: 3px solid #f0a35c; outline-offset: 2px; }
+
+/* ── Page frame ───────────────────────────────────────────────────────── */
+.site-main { margin: 0 auto; max-width: 1080px; padding: 28px 16px 64px; }
+.site-main.is-narrow { max-width: 760px; }
+.site-main h1 { color: var(--ink); font-size: clamp(1.9rem, 6vw, 2.9rem); font-weight: 800; letter-spacing: -0.03em; line-height: 1.12; margin: 0; text-wrap: balance; }
+.site-main h2 { color: var(--ink); font-size: 1.25rem; font-weight: 750; letter-spacing: -0.01em; line-height: 1.3; margin: 0 0 10px; }
+.site-main h2 small { color: #4d686c; font-size: 0.9rem; font-weight: 500; letter-spacing: 0; }
+.site-main h3 { color: var(--ink); font-size: 1rem; font-weight: 700; margin: 0 0 4px; }
+.site-main p { color: #3d5659; line-height: 1.65; margin: 0 0 12px; }
+.site-main > section { margin-top: 36px; }
+.site-main > section.is-text { max-width: 720px; }
+.site-main section p > a,
+.site-main .book-consent a,
+.contact-list a { color: #075f59; font-weight: 650; text-decoration: underline; text-underline-offset: 3px; }
+.page-intro { margin-bottom: 28px; max-width: 720px; }
+.page-intro > p:not(.page-kicker) { font-size: 1.05rem; margin: 14px 0 0; }
+.site-main .page-kicker { color: #0f766e; font-size: 0.9rem; font-weight: 700; margin: 0 0 8px; }
+.page-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
+.site-main .page-small { font-size: 0.88rem; margin-top: 32px; }
+.site-main .page-alert { background: #fff4e8; border: 1px solid #f0cfa8; border-radius: 12px; color: #6b3d0c; margin: 0 0 24px; padding: 14px 16px; }
+.page-band { align-items: flex-start; background: #e6f3f0; border-radius: 16px; display: flex; flex-direction: column; gap: 14px; margin-top: 40px; padding: 22px 20px; }
+.page-band h2 { margin-bottom: 4px; }
+.page-band p { margin: 0; }
+.page-band .page-btn { flex: none; }
+.crumbs { align-items: center; color: #4d686c; display: flex; flex-wrap: wrap; font-size: 0.9rem; gap: 8px; margin-bottom: 10px; }
+.crumbs a { color: #075f59; display: inline-flex; align-items: center; font-weight: 650; min-height: 44px; }
+
+/* ── Therapist profile ────────────────────────────────────────────────── */
+.tp-photo { border-radius: 50%; flex: none; object-fit: cover; object-position: center top; }
+.tp-initials { align-items: center; background: #d9eeea; color: #075f59; display: inline-flex; font-size: 1.4rem; font-weight: 750; justify-content: center; }
+.tp-head { align-items: flex-start; display: flex; flex-direction: column; gap: 18px; }
+.tp-head h1 { font-size: clamp(1.8rem, 6vw, 2.5rem); }
+.tp-head p { font-size: 1.05rem; margin: 6px 0 0; }
+.tp-checked { background: #e2f3ec; border-radius: 8px; color: #0b5a43; display: inline-block; font-size: 0.88rem; font-weight: 700; margin-top: 10px; padding: 5px 10px; }
+.tp-closed { align-items: center; color: #6b3d0c; display: inline-flex; font-weight: 700; min-height: 46px; }
+.tp-layout { display: grid; gap: 32px; margin-top: 32px; }
+.tp-layout > div { display: grid; gap: 28px; align-content: start; }
+.site-main .tp-bio { margin: 0; white-space: pre-line; }
+.tp-tags { display: flex; flex-wrap: wrap; gap: 8px; list-style: none; margin: 0; padding: 0; }
+.tp-tags li { background: #e6f3f0; border-radius: 8px; color: #1f4b46; font-size: 0.92rem; padding: 6px 11px; }
+.tp-slots { display: grid; gap: 8px; list-style: none; margin: 0; padding: 0; }
+.tp-slots li { background: #fff; border: 1px solid var(--tp-line); border-radius: 10px; color: var(--ink); padding: 11px 14px; }
+.tp-facts { background: #fff; border: 1px solid var(--tp-line); border-radius: 16px; padding: 20px; }
+.tp-facts dl,
+.contact-list,
+.book-done dl { margin: 0; }
+.tp-facts dl > div,
+.contact-list > div,
+.book-done dl > div { border-top: 1px solid #e6efed; padding: 11px 0; }
+.tp-facts dl > div:last-child { padding-bottom: 0; }
+.tp-facts dt,
+.contact-list dt,
+.book-done dt { color: #4d686c; font-size: 0.88rem; font-weight: 500; letter-spacing: 0; text-transform: none; }
+.tp-facts dd,
+.contact-list dd,
+.book-done dd { color: var(--ink); font-weight: 600; line-height: 1.5; margin: 2px 0 0; overflow-wrap: anywhere; }
+.contact-list a { align-items: center; display: inline-flex; min-height: 44px; }
+
+/* ── Reviews ──────────────────────────────────────────────────────────── */
+.review-grid { display: grid; gap: 16px; }
+.review-grid figure { background: #fff; border: 1px solid #d7e6e3; border-radius: 16px; margin: 0; padding: 20px; }
+.review-stars { color: #b86b00; font-size: 1.05rem; letter-spacing: 2px; }
+.review-stars span { color: #d5dedd; }
+.review-grid blockquote { color: var(--ink); line-height: 1.6; margin: 10px 0 14px; overflow-wrap: anywhere; white-space: pre-line; }
+.review-grid figcaption { display: grid; gap: 2px; }
+.review-grid figcaption strong { color: var(--ink); }
+.review-grid figcaption span { color: #4d686c; font-size: 0.88rem; }
+.review-note,
+.site-main .review-note { color: #4d686c; font-size: 0.88rem; margin: 14px 0 0; }
+
+/* ── Booking ──────────────────────────────────────────────────────────── */
+.book-layout { display: grid; gap: 24px; }
+.book-card { background: #fff; border: 1px solid var(--tp-line); border-radius: 18px; display: grid; gap: 26px; min-width: 0; padding: 20px 16px; }
+.book-card fieldset { border: 0; display: grid; gap: 14px; margin: 0; min-width: 0; padding: 0; }
+.book-card legend { color: var(--ink); font-size: 1.1rem; font-weight: 750; margin-bottom: 10px; padding: 0; }
+.book-card label { color: #27403f; display: grid; font-size: 0.94rem; font-weight: 600; gap: 6px; }
+.book-card label small { color: #4d686c; font-size: 0.86rem; font-weight: 500; }
+.book-row { display: grid; gap: 14px; }
+.book-card input:not([type="radio"]):not([type="checkbox"]),
+.book-card select,
+.book-card textarea { background: #fff; border: 1px solid #a9c3bf; border-radius: 10px; color: var(--ink); font: inherit; font-size: 1rem; font-weight: 500; min-height: 48px; min-width: 0; padding: 0 12px; width: 100%; }
+.book-card textarea { line-height: 1.5; min-height: 104px; padding: 11px 12px; resize: vertical; }
+.book-card input:focus-visible,
+.book-card select:focus-visible,
+.book-card textarea:focus-visible { border-color: #0f766e; outline: 3px solid rgba(15, 118, 110, 0.22); }
+.book-card [aria-invalid="true"] { border-color: #b42318 !important; }
+.site-main .book-hint { font-size: 0.92rem; margin: 0; }
+.book-times { display: grid; gap: 8px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.book-times label { cursor: pointer; display: block; position: relative; }
+.book-times input { height: 100%; inset: 0; margin: 0; min-height: 0; opacity: 0; position: absolute; width: 100%; }
+.book-times span { align-content: center; border: 1px solid #a9c3bf; border-radius: 10px; display: grid; justify-items: center; line-height: 1.35; min-height: 58px; padding: 6px 8px; text-align: center; }
+.book-times b { font-weight: 700; }
+.book-times input:checked + span { background: #0f766e; border-color: #0f766e; color: #fff; }
+.book-times input:focus-visible + span { outline: 3px solid #f0a35c; outline-offset: 2px; }
+.book-more { background: none; border: 0; color: #075f59; cursor: pointer; font-size: 0.95rem; font-weight: 700; justify-self: start; min-height: 44px; padding: 0; text-decoration: underline; text-underline-offset: 3px; }
+.book-trap { height: 1px; left: -9999px; overflow: hidden; position: absolute; width: 1px; }
+.book-card .book-consent { align-items: start; display: grid; font-weight: 500; gap: 10px; grid-template-columns: 24px 1fr; line-height: 1.5; }
+.book-consent input { accent-color: #0f766e; height: 22px; margin: 1px 0 0; min-height: 0; width: 22px; }
+.site-main .book-error { background: #fdecea; border-radius: 10px; color: #8f1d13; font-weight: 600; margin: 0; padding: 12px 14px; }
+.book-card > .page-btn { width: 100%; }
+.book-done { align-content: start; gap: 14px; }
+.book-done:focus { outline: none; }
+.book-steps { background: #e6f3f0; border-radius: 18px; padding: 20px; }
+.book-steps ol { display: grid; gap: 14px; margin: 0 0 18px; padding-left: 20px; }
+.book-steps li::marker { color: #075f59; font-weight: 750; }
+.book-steps strong { color: var(--ink); display: block; }
+.book-steps span { color: #3d5659; font-size: 0.94rem; line-height: 1.5; }
+.book-steps p { font-size: 0.9rem; margin: 0; }
+
+/* ── Topics ───────────────────────────────────────────────────────────── */
+.topic-grid { display: grid; gap: 14px; }
+.topic-grid a { background: #fff; border: 1px solid var(--tp-line); border-radius: 16px; display: flex; flex-direction: column; padding: 20px; }
+.topic-grid a:hover { border-color: #0f766e; }
+.topic-grid p { flex: 1; margin: 0 0 12px; }
+.topic-grid span { color: #075f59; font-weight: 700; }
+.topic-columns { display: grid; gap: 16px; }
+.topic-columns section { background: #fff; border: 1px solid var(--tp-line); border-radius: 16px; padding: 20px; }
+.topic-columns ul { color: #3d5659; display: grid; gap: 8px; line-height: 1.5; list-style: disc; margin: 0; padding-left: 20px; }
+.topic-therapists { display: grid; gap: 12px; }
+.topic-therapists a { align-items: center; background: #fff; border: 1px solid var(--tp-line); border-radius: 14px; display: flex; gap: 14px; padding: 14px; }
+.topic-therapists a:hover { border-color: #0f766e; }
+.topic-therapists p { line-height: 1.4; margin: 0 0 3px; }
+.topic-therapists small { color: #4d686c; font-size: 0.88rem; line-height: 1.4; }
+.topic-question { border-top: 1px solid var(--tp-line); padding: 14px 0 4px; }
+
+/* ── Policies ─────────────────────────────────────────────────────────── */
+.policy-text section { margin-top: 30px; }
+.policy-text ul { color: #3d5659; display: grid; gap: 8px; line-height: 1.6; list-style: disc; margin: 0 0 12px; padding-left: 20px; }
+.policy-text li strong { color: var(--ink); }
+.site-main .policy-callout { background: #e6f3f0; border: 0; border-radius: 12px; color: #1f4b46; margin: 32px 0 0; padding: 16px; }
+
+/* ── Registered details and footer ────────────────────────────────────── */
+.registered-details { display: grid; font-size: 0.92rem; font-style: normal; gap: 3px; line-height: 1.5; }
+.registered-details span { white-space: pre-line; }
+footer.site-foot { background: #0f3532; border: 0; color: #cfe2df; display: block; margin: 0; max-width: none; padding: 40px 16px 88px; }
+.site-foot-grid { display: grid; gap: 28px 20px; grid-template-columns: 1fr 1fr; margin: 0 auto; max-width: 1080px; }
+.site-foot-grid > div:first-child { grid-column: 1 / -1; max-width: 420px; }
+.site-foot strong { color: #fff; display: block; }
+.site-foot-brand { font-size: 1.1rem; }
+.site-foot p { color: #cfe2df; font-size: 0.92rem; line-height: 1.6; margin: 8px 0 12px; }
+.site-foot-grid a { align-items: center; color: #cfe2df; display: flex; font-size: 0.92rem; min-height: 44px; overflow-wrap: anywhere; }
+.site-foot-grid a:hover { color: #fff; text-decoration: underline; text-underline-offset: 3px; }
+.site-foot p.site-foot-legal { border-top: 1px solid rgba(255, 255, 255, 0.16); font-size: 0.84rem; margin: 28px auto 0; max-width: 1080px; padding-top: 18px; }
+
+/* ── Directory ────────────────────────────────────────────────────────── */
+.dir-card-name a { color: inherit; }
+.dir-card-name a:hover { color: #0f766e; text-decoration: underline; text-underline-offset: 3px; }
+.dir-card-registration { color: #0b5a43; font-size: 0.8rem; font-weight: 650; line-height: 1.4; margin: 4px 0 0; }
+.dir-hero .dir-hero-pills span { font-size: 0.86rem; }
+
+/* ── Homepage additions ───────────────────────────────────────────────── */
+main.landing-page .therapist-card h3 a { color: inherit; }
+main.landing-page .therapist-card h3 a:hover { text-decoration: underline; text-underline-offset: 3px; }
+main.landing-page .therapist-quals { color: var(--me-body); font-size: 0.86rem; margin: 4px 0 0; }
+main.landing-page .review-grid figure { border-color: rgba(108, 76, 241, 0.16); }
+main.landing-page .compliance-footer .footer-identity p,
+main.landing-page .compliance-footer .registered-details span,
+main.landing-page .compliance-footer .footer-legal span { color: rgba(255, 255, 255, 0.78); }
+
+@media (max-width: 768px) {
+  .dir-filter-inner { align-items: stretch; }
+  .dir-filter-search { flex: none; }
+  .dir-filter-search input,
+  .dir-filter-inner select,
+  .landing-page .search-form input,
+  .landing-page .search-form select,
+  .landing-page .search-form textarea,
+  .landing-page .contact-form input,
+  .landing-page .contact-form select,
+  .landing-page .contact-form textarea { font-size: 16px; }
+  .dir-card-info { min-height: 0; }
+  .support-format-grid article { min-height: 0; }
+  .support-format-grid article a,
+  .landing-page .footer-link-group a { align-items: center; display: inline-flex; min-height: 44px; }
+  .landing-page .footer-legal a { align-items: center; display: inline-flex; min-height: 44px; }
+}
+
+@media (min-width: 600px) {
+  .book-row { grid-template-columns: 1fr 1fr; }
+  .book-times { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .topic-grid,
+  .topic-therapists,
+  .topic-columns,
+  .review-grid { grid-template-columns: 1fr 1fr; }
+  .tp-head { align-items: center; flex-direction: row; gap: 26px; }
+  .book-card { padding: 26px; }
+  .page-band { align-items: center; flex-direction: row; justify-content: space-between; padding: 24px 26px; }
+}
+
+@media (min-width: 900px) {
+  .site-head { display: flex; justify-content: space-between; padding: 12px max(24px, calc((100vw - 1080px) / 2)); }
+  .site-head nav { margin: 0 0 0 auto; padding: 0; }
+  .site-main { padding-top: 44px; }
+  .site-foot-grid { grid-template-columns: 1.5fr 1fr 1fr 1fr; }
+  .site-foot-grid > div:first-child { grid-column: auto; }
+  .site-foot-grid a { min-height: 34px; }
+  footer.site-foot { padding-bottom: 36px; }
+  .topic-grid { grid-template-columns: repeat(3, 1fr); }
+  .tp-layout { grid-template-columns: minmax(0, 1fr) 380px; }
+  .tp-layout.is-single { grid-template-columns: minmax(0, 560px); }
+  .dir-card-info { min-height: 112px; }
+  .book-layout { align-items: start; grid-template-columns: minmax(0, 1fr) 320px; }
+  .book-steps { position: sticky; top: 20px; }
+}
+
+/* ── Review form on the private session page ──────────────────────────── */
+.session-review { border-top: 1px solid #d7e6e3; display: grid; gap: 14px; margin-top: 22px; padding-top: 22px; }
+.session-review h2 { font-size: 1.15rem; line-height: 1.35; margin: 0; }
+.session-review p { color: #4d686c; line-height: 1.55; margin: 0; }
+.session-review label { color: var(--ink); display: grid; font-size: 0.94rem; font-weight: 600; gap: 6px; }
+.session-review label small { color: #4d686c; font-weight: 500; }
+.session-review input:not([type="checkbox"]),
+.session-review select,
+.session-review textarea { background: #fff; border: 1px solid #a9c3bf; border-radius: 10px; color: var(--ink); font: inherit; font-size: 1rem; font-weight: 500; min-height: 48px; padding: 0 12px; width: 100%; }
+.session-review textarea { line-height: 1.5; min-height: 100px; padding: 11px 12px; resize: vertical; }
+.session-review .session-review-consent { align-items: start; font-weight: 500; gap: 10px; grid-template-columns: 24px 1fr; line-height: 1.5; }
+.session-review-consent input { accent-color: #0f766e; height: 22px; margin: 1px 0 0; min-height: 0; width: 22px; }
+.session-review button { background: #0f766e; border: 0; border-radius: 10px; color: #fff; cursor: pointer; font: inherit; font-weight: 700; min-height: 48px; padding: 0 20px; }
+.session-review button:hover { background: #075f59; }
+.session-review button:disabled { opacity: 0.65; }
+
+/* ── Admin: the client's own words in an inquiry ──────────────────────── */
+.dash .inquiry-brief .inquiry-message { max-height: 9.5em; overflow-y: auto; overflow-wrap: anywhere; white-space: pre-line; }
+
+/* The homepage menu is a scrolling row on phones: start at the first link, never in the middle. */
+@media (max-width: 1019px) {
+  .landing-page .nav-links { justify-content: flex-start; }
+}
+
+/* Directory cards: booking is the main action, the profile the second. */
+.dir-page .dir-card-actions .dir-profile-btn,
+.dir-page .dir-card-actions .dir-book-btn { align-items: center; display: inline-flex; justify-content: center; min-height: 44px; text-align: center; }
+.dir-page .dir-card-actions .dir-profile-btn { background: #fff; border: 1px solid #9cc5bf; color: #075f59; }
+.dir-page .dir-card-actions .dir-profile-btn:hover { background: #ecf6f4; }
+.dir-page .dir-card-actions a.dir-book-btn { background: #0f766e; border: 1px solid #0f766e; color: #fff; }
+.dir-page .dir-card-actions a.dir-book-btn:hover { background: #075f59; }
+.dir-page .dir-card-quals { color: #4d686c; }

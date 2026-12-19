@@ -3,6 +3,7 @@ import { calendarPath } from "../../_utils/calendar";
 import { chargedSessions } from "../../_utils/earnings";
 import {
   getRows,
+  getRowsResult,
   json,
   requireTherapist,
   serviceFetch,
@@ -51,6 +52,8 @@ function normalizeProfileChanges(body: Record<string, unknown>) {
       typeof body.countryCode === "string" && /^[A-Za-z]{2}$/.test(body.countryCode.trim())
         ? body.countryCode.trim().toUpperCase()
         : undefined,
+    registration_body: typeof body.registrationBody === "string" ? body.registrationBody.trim().slice(0, 160) : undefined,
+    registration_number: typeof body.registrationNumber === "string" ? body.registrationNumber.trim().slice(0, 80) : undefined,
   };
 }
 
@@ -114,7 +117,7 @@ export async function GET(request: Request) {
   }
 
   const therapistId = value(session.therapist, ["id"]);
-  const [appointmentsRows, slotRows, changeRows, earnings] = await Promise.all([
+  const [appointmentsRows, slotRows, changeRows, earnings, registrationRows] = await Promise.all([
     getRows(
       "appointments",
       `therapist_id=eq.${encodeURIComponent(therapistId)}&select=id,client_name,scheduled_at,duration_minutes,status,concern,lifecycle_stage,client_confirmation_status,client_timezone,meeting_url,referral_id&order=scheduled_at.desc.nullslast&limit=200`,
@@ -128,7 +131,10 @@ export async function GET(request: Request) {
       `therapist_id=eq.${encodeURIComponent(therapistId)}&select=id,status,created_at,admin_note,requested_changes&order=created_at.desc&limit=10`,
     ),
     chargedSessions(therapistId),
+    // Read on its own: these columns are missing until their migration is run.
+    getRowsResult("therapists", `id=eq.${encodeURIComponent(therapistId)}&select=registration_body,registration_number,registration_checked_at&limit=1`),
   ]);
+  const registration = registrationRows.rows[0];
   const appointmentIds = appointmentsRows.map((row) => value(row, ["id"])).filter(Boolean);
   const noteRows = appointmentIds.length
     ? await getRows("clinical_notes", `appointment_id=in.(${appointmentIds.join(",")})&author_id=eq.${encodeURIComponent(session.user.id)}&signed_at=not.is.null&select=appointment_id&limit=1000`)
@@ -140,6 +146,9 @@ export async function GET(request: Request) {
       email: session.user.email,
     },
     therapist: session.therapist,
+    registration: registration
+      ? { body: value(registration, ["registration_body"]), number: value(registration, ["registration_number"]), checked: Boolean(registration.registration_checked_at) }
+      : null,
     earnings,
     calendarPath: calendarPath(session.therapist),
     appointments: appointmentsRows.map((row) => ({
@@ -220,6 +229,14 @@ export async function PATCH(request: Request) {
   const profileChanges = Object.fromEntries(
     Object.entries(normalizeProfileChanges(body)).filter(([, next]) => next !== undefined),
   );
+  // The form always sends the registration. Keep it only when it changed, so an unrelated edit
+  // does not undo the "checked" mark, and never before the columns exist.
+  if ("registration_body" in profileChanges || "registration_number" in profileChanges) {
+    const { rows: [saved] } = await getRowsResult("therapists", `id=eq.${encodeURIComponent(therapistId)}&select=registration_body,registration_number&limit=1`);
+    for (const field of ["registration_body", "registration_number"]) {
+      if (!saved || profileChanges[field] === value(saved, [field])) delete profileChanges[field];
+    }
+  }
 
   const slotStartsAt = typeof body.slotStartsAt === "string" ? body.slotStartsAt : "";
   const slotEndsAt = typeof body.slotEndsAt === "string" ? body.slotEndsAt : "";
