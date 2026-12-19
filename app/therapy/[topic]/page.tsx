@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { headers } from "next/headers";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { JsonLd, SiteFooter, SiteHeader } from "../../components/SiteChrome";
+import { faqData, JsonLd, SiteFooter, SiteHeader } from "../../components/SiteChrome";
 import TherapistPhoto from "../../components/TherapistPhoto";
 import { getLocalPricing } from "../../local-currency";
 import { feeWithLocal } from "../../local-price";
@@ -35,10 +35,16 @@ export default async function TopicPage({ params, searchParams }: Props) {
   return (
     <div className="site-page">
       <JsonLd data={{
-        "@context": "https://schema.org", "@type": "BreadcrumbList",
-        itemListElement: [
-          { "@type": "ListItem", position: 1, name: "What we help with", item: `${SITE_URL}/therapy` },
-          { "@type": "ListItem", position: 2, name: topic.name, item: `${SITE_URL}/therapy/${topic.slug}` },
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "BreadcrumbList",
+            itemListElement: [
+              { "@type": "ListItem", position: 1, name: "What we help with", item: `${SITE_URL}/therapy` },
+              { "@type": "ListItem", position: 2, name: topic.name, item: `${SITE_URL}/therapy/${topic.slug}` },
+            ],
+          },
+          faqData(topic.questions),
         ],
       }} />
       <SiteHeader />

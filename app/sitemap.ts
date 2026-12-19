@@ -6,32 +6,32 @@ import { getApprovedTherapists } from "./therapist-data";
 import { topics } from "./therapy/topics";
 
 // Read on each request, so new therapists and articles appear without a new deployment.
+// Only articles carry a date: search engines stop trusting a sitemap that says every page changed today.
 export const dynamic = "force-dynamic";
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const [posts, therapists] = await Promise.all([getPublishedBlogPosts(), getApprovedTherapists()]);
-  const now = new Date();
 
   return [
-    { url: SITE_URL, lastModified: now, changeFrequency: "weekly", priority: 1 },
-    { url: `${SITE_URL}/therapists`, lastModified: now, changeFrequency: "daily", priority: 0.9 },
-    { url: `${SITE_URL}/book`, lastModified: now, changeFrequency: "weekly", priority: 0.9 },
-    { url: `${SITE_URL}/therapy`, lastModified: now, changeFrequency: "monthly", priority: 0.8 },
-    ...topics.map((topic) => ({ url: `${SITE_URL}/therapy/${topic.slug}`, lastModified: now, changeFrequency: "monthly" as const, priority: 0.8 })),
+    { url: SITE_URL, changeFrequency: "weekly", priority: 1 },
+    { url: `${SITE_URL}/therapists`, changeFrequency: "daily", priority: 0.9 },
+    { url: `${SITE_URL}/book`, changeFrequency: "weekly", priority: 0.9 },
+    { url: `${SITE_URL}/therapy`, changeFrequency: "monthly", priority: 0.8 },
+    ...topics.map((topic) => ({ url: `${SITE_URL}/therapy/${topic.slug}`, changeFrequency: "monthly" as const, priority: 0.8 })),
     ...countries.flatMap((country) => [
-      { url: `${SITE_URL}/${country.slug}`, lastModified: now, changeFrequency: "monthly" as const, priority: 0.8 },
-      ...country.cities.map((city) => ({ url: `${SITE_URL}/${country.slug}/${city.slug}`, lastModified: now, changeFrequency: "monthly" as const, priority: 0.7 })),
+      { url: `${SITE_URL}/${country.slug}`, changeFrequency: "monthly" as const, priority: 0.8 },
+      ...country.cities.map((city) => ({ url: `${SITE_URL}/${country.slug}/${city.slug}`, changeFrequency: "monthly" as const, priority: 0.7 })),
     ]),
-    ...therapists.map((therapist) => ({ url: `${SITE_URL}/therapists/${therapist.slug}`, lastModified: now, changeFrequency: "weekly" as const, priority: 0.8 })),
-    { url: `${SITE_URL}/about`, lastModified: now, changeFrequency: "monthly", priority: 0.7 },
-    { url: `${SITE_URL}/self-tests`, lastModified: now, changeFrequency: "monthly", priority: 0.8 },
-    { url: `${SITE_URL}/self-tests/listing`, lastModified: now, changeFrequency: "monthly", priority: 0.7 },
-    { url: `${SITE_URL}/therapists/join`, lastModified: now, changeFrequency: "monthly", priority: 0.6 },
-    { url: `${SITE_URL}/privacy`, lastModified: now, changeFrequency: "yearly", priority: 0.4 },
-    { url: `${SITE_URL}/terms`, lastModified: now, changeFrequency: "yearly", priority: 0.3 },
+    ...therapists.map((therapist) => ({ url: `${SITE_URL}/therapists/${therapist.slug}`, changeFrequency: "weekly" as const, priority: 0.8 })),
+    { url: `${SITE_URL}/about`, changeFrequency: "monthly", priority: 0.7 },
+    { url: `${SITE_URL}/self-tests`, changeFrequency: "monthly", priority: 0.8 },
+    { url: `${SITE_URL}/self-tests/listing`, changeFrequency: "monthly", priority: 0.7 },
+    { url: `${SITE_URL}/therapists/join`, changeFrequency: "monthly", priority: 0.6 },
+    { url: `${SITE_URL}/privacy`, changeFrequency: "yearly", priority: 0.4 },
+    { url: `${SITE_URL}/terms`, changeFrequency: "yearly", priority: 0.3 },
     ...posts.map((post) => ({
       url: `${SITE_URL}/blog/${post.slug}`,
-      lastModified: post.published_at ? new Date(post.published_at) : now,
+      lastModified: post.published_at ? new Date(post.published_at) : undefined,
       changeFrequency: "monthly" as const,
       priority: 0.7,
     })),

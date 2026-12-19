@@ -83,6 +83,14 @@ export async function SiteFooter() {
   );
 }
 
+/** The questions and answers shown on a page, in the form search engines and AI tools read. */
+export function faqData(questions: Array<[string, string]>) {
+  return {
+    "@type": "FAQPage",
+    mainEntity: questions.map(([name, text]) => ({ "@type": "Question", name, acceptedAnswer: { "@type": "Answer", text } })),
+  };
+}
+
 /** Structured data, with "<" escaped so a profile text can never close the script tag. */
 export function JsonLd({ data }: { data: unknown }) {
   return <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(data).replaceAll("<", "\\u003c") }} />;

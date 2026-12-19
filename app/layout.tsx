@@ -79,7 +79,7 @@ export default async function RootLayout({
         url: SITE_URL,
         logo: `${SITE_URL}/brand/mindease-app-icon.png`,
         description: "Online therapy with psychologists and therapists in Pakistan and abroad.",
-        areaServed: { "@type": "Country", name: "Pakistan" },
+        areaServed: ["Pakistan", "United Kingdom", "Germany", "Italy", "Portugal"].map((name) => ({ "@type": "Country", name })),
         // Only what an admin has filled in is published here.
         ...(contactSettings.registeredName ? { legalName: contactSettings.registeredName } : {}),
         ...(contactSettings.businessAddress ? { address: contactSettings.businessAddress } : {}),

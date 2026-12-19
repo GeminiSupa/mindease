@@ -65,7 +65,7 @@ export async function generateMetadata({
   return {
     title: post.title,
     description: post.excerpt,
-    alternates: { canonical: `/blog/${post.slug}` },
+    alternates: { canonical: `/blog/${post.slug}`, types: { "application/rss+xml": "/feed.xml" } },
     openGraph: {
       title: post.title,
       description: post.excerpt,

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { JsonLd, SiteFooter, SiteHeader } from "../components/SiteChrome";
+import { faqData, JsonLd, SiteFooter, SiteHeader } from "../components/SiteChrome";
 import { pricingIn } from "../local-currency";
 import { SITE_URL } from "../seo";
 import { acceptsClients, getApprovedTherapists } from "../therapist-data";
@@ -33,10 +33,16 @@ export async function CityPage({ country, params }: CityProps & { country: Count
   return (
     <div className="site-page">
       <JsonLd data={{
-        "@context": "https://schema.org", "@type": "BreadcrumbList",
-        itemListElement: [
-          { "@type": "ListItem", position: 1, name: `Living in ${country.name}`, item: `${SITE_URL}${home}` },
-          { "@type": "ListItem", position: 2, name: city.name, item: `${SITE_URL}${home}/${city.slug}` },
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "BreadcrumbList",
+            itemListElement: [
+              { "@type": "ListItem", position: 1, name: `Living in ${country.name}`, item: `${SITE_URL}${home}` },
+              { "@type": "ListItem", position: 2, name: city.name, item: `${SITE_URL}${home}/${city.slug}` },
+            ],
+          },
+          faqData(city.questions),
         ],
       }} />
       <SiteHeader />
