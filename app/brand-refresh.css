@@ -609,7 +609,7 @@ main.landing-page .compliance-footer .footer-legal {
   text-transform: uppercase;
 }
 
-.lead-pop-aside h2 {
+main.landing-page .lead-pop-aside h2 {
   color: #fff;
   font-size: clamp(1.5rem, 2.6vw, 2rem);
   font-weight: 900;
@@ -653,8 +653,8 @@ main.landing-page .compliance-footer .footer-legal {
   justify-content: center;
 }
 
-.lead-pop-note {
-  color: rgba(255, 255, 255, 0.7);
+main.landing-page .lead-pop-note {
+  color: #fff;
   font-size: 0.75rem;
   line-height: 1.45;
   margin: auto 0 0;
