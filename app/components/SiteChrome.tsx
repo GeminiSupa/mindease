@@ -54,6 +54,7 @@ export async function SiteFooter() {
           <strong>Clinic</strong>
           <Link href="/therapists">Therapists</Link>
           <Link href="/therapy">What we help with</Link>
+          <Link href="/uk">Living in the UK</Link>
           <Link href="/book">Book a session</Link>
           <Link href="/self-tests">Self-checks</Link>
         </nav>

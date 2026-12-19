@@ -29,6 +29,12 @@ export default function BookingForm({ therapists, slots, initialTherapistId, wha
   const therapist = therapists.find((item) => item.id === therapistId);
   const times = useMemo(() => slots.filter((slot) => slot.therapistId === therapistId), [slots, therapistId]);
   const askPreference = !times.length || slotId === OTHER;
+  const inUk = zone === "Europe/London";
+  // 07... is a mobile in the UK but a landline code in Pakistan, so only read it as British for visitors there.
+  const fullNumber = (value: string) => {
+    const digits = value.replace(/[\s().-]/g, "");
+    return inUk && /^07\d{9}$/.test(digits) ? `+44${digits.slice(1)}` : value;
+  };
   const today = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Karachi" });
   const day = (iso: string) => new Intl.DateTimeFormat("en-GB", { timeZone: zone, weekday: "short", day: "numeric", month: "short" }).format(new Date(iso));
   const clock = (iso: string) => new Intl.DateTimeFormat("en-GB", { timeZone: zone, hour: "numeric", minute: "2-digit", hour12: true }).format(new Date(iso));
@@ -45,7 +51,7 @@ export default function BookingForm({ therapists, slots, initialTherapistId, wha
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
           therapistId, slotId: askPreference ? "" : slotId,
-          day: form.get("day"), part: form.get("part"), name: form.get("name"), phone: form.get("phone"), email: form.get("email"),
+          day: form.get("day"), part: form.get("part"), name: form.get("name"), phone: fullNumber(String(form.get("phone") ?? "")), email: form.get("email"),
           language: form.get("language"), concern: form.get("concern"), website: form.get("website"), consent: form.get("consent") === "on",
         }),
       });
@@ -119,7 +125,7 @@ export default function BookingForm({ therapists, slots, initialTherapistId, wha
         <legend>3. Your details</legend>
         <div className="book-row">
           <label>Name<input aria-invalid={error?.field === "name"} autoComplete="name" maxLength={120} name="name" required /></label>
-          <label>WhatsApp or phone<input aria-invalid={error?.field === "phone"} autoComplete="tel" inputMode="tel" maxLength={40} name="phone" placeholder="0300 1234567" required type="tel" /></label>
+          <label>WhatsApp or phone<input aria-invalid={error?.field === "phone"} autoComplete="tel" inputMode="tel" maxLength={40} name="phone" placeholder={inUk ? "07700 900123" : "0300 1234567"} required type="tel" /></label>
           <label><span>Email <small>(optional)</small></span><input aria-invalid={error?.field === "email"} autoComplete="email" maxLength={254} name="email" type="email" /></label>
           <label>Session language<select defaultValue="Urdu" name="language"><option>Urdu</option><option>English</option><option>Punjabi</option><option>Sindhi</option><option>Pashto</option><option>Other</option></select></label>
         </div>

@@ -103,7 +103,15 @@ export async function getPkrRates(): Promise<Rates | null> {
 /** The visitor's currency with the few rates needed to convert fees, or null to show fees as they are. */
 export async function getLocalPricing(headers: Headers, override?: string | string[] | null): Promise<LocalPricing | null> {
   try {
-    const currency = currencyForCountry(visitorCountry(headers, override));
+    return await pricingIn(currencyForCountry(visitorCountry(headers, override)));
+  } catch {
+    return null;
+  }
+}
+
+/** Fees with a rough amount in one fixed currency, for pages written for a single country. */
+export async function pricingIn(currency: string): Promise<LocalPricing | null> {
+  try {
     const rates = await getPkrRates();
     if (!rates?.[currency]) return null;
     const picked: Rates = {};

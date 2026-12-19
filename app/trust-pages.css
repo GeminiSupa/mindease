@@ -199,6 +199,11 @@ main.landing-page { --muted: #4d686c; }
 .topic-therapists a:hover { border-color: #0f766e; }
 .topic-therapists p { line-height: 1.4; margin: 0 0 3px; }
 .topic-therapists small { color: #4d686c; font-size: 0.88rem; line-height: 1.4; }
+.uk-facts { display: grid; gap: 12px; margin: 0; }
+.uk-facts div { background: #fff; border: 1px solid var(--tp-line); border-radius: 14px; padding: 16px 18px; }
+.uk-facts dt { color: #17323a; font-size: 1rem; font-weight: 700; letter-spacing: 0; margin-bottom: 4px; text-transform: none; }
+.uk-facts dd { color: #3d5659; line-height: 1.5; margin: 0; }
+.uk-links { display: flex; flex-wrap: wrap; gap: 10px; }
 .topic-question { border-top: 1px solid var(--tp-line); padding: 14px 0 4px; }
 
 /* ── Policies ─────────────────────────────────────────────────────────── */
@@ -258,6 +263,7 @@ main.landing-page .compliance-footer .footer-legal span { color: rgba(255, 255, 
   .book-times { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .topic-grid,
   .topic-therapists,
+  .uk-facts,
   .topic-columns,
   .review-grid { grid-template-columns: 1fr 1fr; }
   .tp-head { align-items: center; flex-direction: row; gap: 26px; }
