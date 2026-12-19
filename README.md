@@ -31,6 +31,9 @@ Run the SQL files in the Supabase SQL Editor for the project configured by
 8. `supabase/mindease-site-settings.sql`
 9. `supabase/grant-saeed-admin.sql`
 10. `supabase/migrations/google_calendar_meet.sql` (only for Google Calendar + Meet)
+11. `supabase/migrations/security_hardening.sql`
+12. `supabase/migrations/business_identity_registrations_reviews.sql`
+13. `supabase/migrations/admin_alerts.sql` (new-request alerts on admin phones and computers)
 
 The site settings migration creates and seeds `public.site_settings`, then
 reloads the PostgREST schema cache so the admin settings screen can use it

@@ -1,3 +1,5 @@
+import { after } from "next/server";
+import { alertNewRequest } from "../_utils/admin-alerts";
 import {
   json,
   serviceFetch,
@@ -5,6 +7,8 @@ import {
   SUPABASE_SERVICE_ROLE_KEY,
   SUPABASE_URL,
 } from "../_utils/mindease";
+
+export const runtime = "nodejs";
 
 const CONSENT_TEXT =
   "I understand MindEase is not an emergency service, this form is for clinic coordination, and my submitted contact details may be used to respond to this inquiry.";
@@ -103,6 +107,7 @@ export async function POST(request: Request) {
     }
   }
 
+  after(() => alertNewRequest({ title: "New website inquiry", body: "Open MindEase to reply." }));
   return redirectHome(request, "sent");
 }
 

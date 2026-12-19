@@ -1,3 +1,5 @@
+import { after } from "next/server";
+import { alertNewRequest } from "../_utils/admin-alerts";
 import { getRows, json, serviceFetch, SUPABASE_SERVICE_ROLE_KEY, value } from "../_utils/mindease";
 import { normalizePhone } from "../../session-utils";
 import { slotLabel } from "../../therapist-format";
@@ -107,5 +109,6 @@ export async function POST(request: Request) {
     }
   }
 
+  after(() => alertNewRequest({ title: "New booking request", body: `${time}. Open MindEase to reply.` }));
   return json({ reference: String(inquiry.id).slice(0, 8).toUpperCase(), therapist: therapistName, time }, 201);
 }

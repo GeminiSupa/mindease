@@ -652,6 +652,14 @@ html:has(.dash) { scrollbar-gutter: stable; }
   .dash .client-scores ol { gap: 8px; }
 }
 
+/* New-request alerts for this device. */
+.dash .admin-alerts { align-items: center; background: #fff; border: 1px solid var(--line); border-radius: var(--r-row); display: flex; flex-wrap: wrap; gap: 12px 20px; justify-content: space-between; margin: 0 0 16px; padding: 14px 16px; }
+.dash .admin-alerts > div:first-child { flex: 1 1 280px; }
+.dash .admin-alerts p { color: var(--ink-2, #4d686c); font-size: var(--sub); line-height: 1.45; margin: 4px 0 0; }
+.dash .admin-alerts button { white-space: nowrap; }
+.dash .admin-alerts p[role="status"] { color: var(--ok); }
+.dash .admin-alerts p.is-bad { color: #a3271f; }
+
 /* Smallest phones: one action per row instead of three-line labels. */
 @media (max-width: 360px) {
   .dash .admin-actions > button { flex: 1 1 100%; }

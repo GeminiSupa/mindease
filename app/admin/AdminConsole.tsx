@@ -6,6 +6,7 @@ import Link from "next/link";
 import AccountAccess from "./AccountAccess";
 import ClientManager from "./ClientManager";
 import ClinicEarnings from "./ClinicEarnings";
+import AlertsBar from "./AlertsBar";
 import ReviewsPanel from "./ReviewsPanel";
 import RecordPayment, { paidOnLabel } from "./RecordPayment";
 import ReferralConsole from "./ReferralConsole";
@@ -369,6 +370,9 @@ export function AdminConsole() {
   // Coming back from Google's consent screen opens Referrals, where the Google Calendar card is.
   // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { if (new URLSearchParams(window.location.search).has("google")) setActiveSection("referrals"); }, []);
+  // A new-request alert opens Inquiries.
+  // eslint-disable-next-line react-hooks/set-state-in-effect
+  useEffect(() => { if (window.location.hash === "#messages") setActiveSection("messages"); }, []);
 
   const firstName = useMemo(() => {
     return session?.user?.email?.split("@")[0] ?? "Admin";
@@ -597,6 +601,18 @@ export function AdminConsole() {
     const refresh = () => { if (document.visibilityState === "visible") void loadOverview(); };
     document.addEventListener("visibilitychange", refresh);
     return () => document.removeEventListener("visibilitychange", refresh);
+  }, [loadOverview, session]);
+
+  // The alerts worker tells an open admin page when a request arrives or its alert is tapped.
+  useEffect(() => {
+    if (!session || !("serviceWorker" in navigator)) return;
+    const receive = (event: MessageEvent) => {
+      const type = (event.data as { type?: string } | null)?.type;
+      if (type === "mindease-open-inquiries") setActiveSection("messages");
+      if (type === "mindease-open-inquiries" || type === "mindease-new-request") void loadOverview();
+    };
+    navigator.serviceWorker.addEventListener("message", receive);
+    return () => navigator.serviceWorker.removeEventListener("message", receive);
   }, [loadOverview, session]);
 
   function openSection(id: AdminSection) {
@@ -1253,6 +1269,8 @@ export function AdminConsole() {
           </section>
         ) : null}
         {notice ? <p className="admin-notice inline" role="status">{notice}</p> : null}
+
+        {activeSection === "overview" || activeSection === "messages" ? <AlertsBar quietWhenOn={activeSection === "overview"} /> : null}
 
         {activeSection === "overview" ? <section className="admin-kpis" aria-label="Clinic metrics">
           <article>
