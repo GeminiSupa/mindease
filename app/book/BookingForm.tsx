@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { HEARD_FROM } from "../heard-from";
 import { feeWithLocal, type LocalPricing } from "../local-price";
 
 type Therapist = { id: string; name: string; title: string; focus: string[]; fee: number; currency: string };
@@ -66,7 +67,7 @@ export default function BookingForm({ therapists, slots, initialTherapistId, wha
         body: JSON.stringify({
           therapistId, slotId: askPreference ? "" : slotId,
           day: form.get("day"), part: form.get("part"), name: form.get("name"), phone: fullNumber(String(form.get("phone") ?? "")), email: form.get("email"),
-          language: form.get("language"), concern: form.get("concern"), website: form.get("website"), consent: form.get("consent") === "on",
+          language: form.get("language"), concern: form.get("concern"), heardFrom: form.get("heardFrom"), website: form.get("website"), consent: form.get("consent") === "on",
         }),
       });
       const body = await response.json().catch(() => ({}));
@@ -144,6 +145,7 @@ export default function BookingForm({ therapists, slots, initialTherapistId, wha
           <label>Session language<select defaultValue="Urdu" name="language"><option>Urdu</option><option>English</option><option>Punjabi</option><option>Sindhi</option><option>Pashto</option><option>Other</option></select></label>
         </div>
         <label><span>What would you like help with? <small>(optional)</small></span><textarea maxLength={1500} name="concern" placeholder="A few words are enough. You can share more with your therapist." /></label>
+        <label><span>How did you hear about us? <small>(optional)</small></span><select defaultValue="" name="heardFrom"><option value="">Choose one</option>{Object.entries(HEARD_FROM).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
         <div aria-hidden="true" className="book-trap"><label>Website<input autoComplete="off" name="website" tabIndex={-1} /></label></div>
         <label className="book-consent"><input name="consent" required type="checkbox" /><span>I agree that MindEase may store these details and contact me to arrange this session. I understand MindEase is not an emergency service. <Link href="/privacy" target="_blank">Read the privacy notice</Link>.</span></label>
       </fieldset>

@@ -1,6 +1,7 @@
 import { after } from "next/server";
 import { alertNewRequest } from "../_utils/admin-alerts";
 import { getRows, json, serviceFetch, SUPABASE_SERVICE_ROLE_KEY, value } from "../_utils/mindease";
+import { bookingSource } from "../../heard-from";
 import { normalizePhone } from "../../session-utils";
 import { slotLabel } from "../../therapist-format";
 
@@ -73,18 +74,22 @@ export async function POST(request: Request) {
 
   const therapistName = value(therapist ?? {}, ["full_name"]);
   const message = concern || "No details given.";
-  const saved = await serviceFetch("/rest/v1/contact_messages", {
+  const save = (source: string) => serviceFetch("/rest/v1/contact_messages", {
     method: "POST",
     headers: { prefer: "return=representation" },
     body: JSON.stringify({
       name, phone, email: email || null,
       topic: `Booking request · ${therapistName || "Help me choose a therapist"} · ${time}`,
-      message, source: "booking_page", status: "open",
+      message, source, status: "open",
       suggested_therapist_id: therapist?.id ?? null,
       preferred_language: language || null, preferred_time: time,
       consent_accepted: true, consent_text: CONSENT_TEXT,
     }),
   });
+  const source = bookingSource(body.heardFrom);
+  let saved = await save(source);
+  // Where someone heard about us must never cost them their booking, so try once more without it.
+  if (!saved.ok && source !== bookingSource("")) saved = await save(bookingSource(""));
   const rows = await saved.json().catch(() => null);
   const inquiry = Array.isArray(rows) ? rows[0] : rows;
   if (!saved.ok || !inquiry?.id) return json({ error: "Your request could not be sent. Please try again, or contact us on WhatsApp." }, 502);

@@ -16,6 +16,7 @@ import { DashboardIcon, type DashboardIconName } from "../components/DashboardIc
 import { DashboardNav } from "../components/DashboardNav";
 import { useKeepSignedIn } from "../components/useKeepSignedIn";
 import { whenLabel } from "../dashboard-format";
+import { heardFromLabel, isBooking } from "../heard-from";
 import type { PaymentStatus } from "../payment-details";
 import { slotLabel } from "../therapist-format";
 import { BrandMark, BrandName } from "../components/Brand";
@@ -128,6 +129,8 @@ type Overview = {
     preferredTime?: string;
     source?: string;
   }>;
+  /** How bookings from the last 90 days heard about MindEase, most common first. */
+  heardFrom?: Array<{ label: string; count: number }>;
   pendingProfileChanges?: Array<{
     id: string;
     therapistId: string;
@@ -668,7 +671,7 @@ export function AdminConsole() {
     if (messageDrafts[id]) return messageDrafts[id];
     const message = overview.messages?.find((item) => item.id === id);
     const therapistId = message?.suggestedTherapistId ?? "";
-    const asked = message?.source === "booking_page" && message.status.toLowerCase() === "open" && therapistId
+    const asked = message && isBooking(message.source) && message.status.toLowerCase() === "open" && therapistId
       ? overview.availabilitySlots?.find((slot) => slot.therapistId === therapistId && slot.approvalStatus === "approved" && slot.slotType === "available" && !slot.isBooked && slotLabel(slot.startsAt) === message.preferredTime)
       : undefined;
     return { therapistId, note: message?.coordinatorNote ?? "", status: message?.status.toLowerCase() === "open" ? "in_progress" : message?.status ?? "in_progress", slotId: asked?.id ?? "", paymentInstructions: "" };
@@ -1802,6 +1805,7 @@ export function AdminConsole() {
                 <span aria-hidden="true"> · </span>{messages.length} total
               </p>
             </div>
+            {overview.heardFrom?.length ? <p className="inquiry-heard"><strong>How bookings heard about us (last 90 days):</strong> {overview.heardFrom.map((item) => `${item.label} ${item.count}`).join(" · ")}</p> : null}
             <div className="inquiry-list">
               {messages.map((message) => (
                 <article className="inquiry-card" key={message.id}>
@@ -1826,6 +1830,7 @@ export function AdminConsole() {
                     <p>{message.topic || "General website inquiry"}</p>
                     {message.message && message.message !== message.topic ? <p className="inquiry-message">{message.message}</p> : null}
                     {message.preferredLanguage || message.preferredTime ? <small>{[message.preferredLanguage ? `Language: ${message.preferredLanguage}` : "", message.preferredTime ? `Time: ${message.preferredTime}` : ""].filter(Boolean).join(" · ")}</small> : null}
+                    {heardFromLabel(message.source) ? <small>Heard about us: {heardFromLabel(message.source)}</small> : null}
                     {message.suggestedTherapistName ? <small>Current match: {message.suggestedTherapistName}</small> : null}
                     {message.coordinatorNote ? <small>Last note: {message.coordinatorNote}</small> : null}
                   </div>

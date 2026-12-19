@@ -304,6 +304,7 @@ main.landing-page .compliance-footer .footer-legal span { color: rgba(255, 255, 
 .session-review button:disabled { opacity: 0.65; }
 
 /* ── Admin: the client's own words in an inquiry ──────────────────────── */
+.dash .inquiry-heard { color: #3d5659; font-size: 0.9rem; line-height: 1.6; margin: 0 0 16px; }
 .dash .inquiry-brief .inquiry-message { max-height: 9.5em; overflow-y: auto; overflow-wrap: anywhere; white-space: pre-line; }
 
 /* The homepage menu is a scrolling row on phones: start at the first link, never in the middle. */

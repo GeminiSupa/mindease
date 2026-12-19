@@ -1,3 +1,4 @@
+import { heardFromLabel } from "../../../heard-from";
 import {
   getRows,
   getRowsResult,
@@ -213,7 +214,7 @@ export async function GET(request: Request) {
     return json(emptyOverview(user));
   }
 
-  const [appointmentsRows, therapistRows, paymentRows, messageRows, changeRows, blogRows, slotRows, auditRows, settingsResult, leadRows] =
+  const [appointmentsRows, therapistRows, paymentRows, messageRows, changeRows, blogRows, slotRows, auditRows, settingsResult, leadRows, bookingRows] =
     await Promise.all([
       getRows("appointments", "select=*&order=scheduled_at.desc.nullsfirst&limit=200"),
       getRows("therapists", "select=*&order=created_at.desc&limit=50"),
@@ -225,7 +226,15 @@ export async function GET(request: Request) {
       getRows("admin_audit_logs", "select=*&order=created_at.desc&limit=30"),
       getRowsResult("site_settings", "id=eq.clinic&select=*&limit=1"),
       getRows("leads", "select=*&order=created_at.desc&limit=500"),
+      getRows("contact_messages", `source=like.booking_page*&created_at=gte.${encodeURIComponent(new Date(Date.now() - 90 * 86400000).toISOString())}&select=source&limit=1000`),
     ]);
+
+  const heard = new Map<string, number>();
+  for (const row of bookingRows) {
+    const label = heardFromLabel(value(row, ["source"]));
+    if (label) heard.set(label, (heard.get(label) ?? 0) + 1);
+  }
+  const heardFrom = [...heard].map(([label, count]) => ({ label, count })).sort((a, b) => b.count - a.count);
 
   const settingsRows = settingsResult.rows;
 
@@ -416,6 +425,7 @@ export async function GET(request: Request) {
     therapists: activeTherapists,
     pendingTherapists,
     messages,
+    heardFrom,
     pendingProfileChanges,
     blogPosts,
     availabilitySlots,

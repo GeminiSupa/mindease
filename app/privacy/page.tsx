@@ -36,7 +36,7 @@ export default async function PrivacyPage() {
         <section>
           <h2>What we collect</h2>
           <ul>
-            <li><strong>When you book or write to us:</strong> your name, phone or WhatsApp number, email if you give it, language, preferred time, the therapist you chose, and what you tell us about your concern.</li>
+            <li><strong>When you book or write to us:</strong> your name, phone or WhatsApp number, email if you give it, language, preferred time, the therapist you chose, what you tell us about your concern, and how you heard about us if you answer that question.</li>
             <li><strong>When you leave contact details in a pop-up:</strong> your contact details, city, and the kind of help you chose. We also keep the page you came from, campaign links, device type, browser language, timezone, an approximate location, and a shortened network address with a coded version of it. We do not keep your full IP address in that record.</li>
             <li><strong>When you have sessions:</strong> appointment times, your session link, and payment details.</li>
             <li><strong>When your therapist keeps a clinical record:</strong> intake information, goals and treatment plans, session notes, assessment results, risk records, documents, and your consents.</li>
