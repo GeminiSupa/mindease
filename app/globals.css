@@ -985,7 +985,7 @@ footer {
   padding: 60px clamp(18px, 4vw, 40px);
 }
 
-.landing-page footer.compliance-footer { align-items: start; display: grid; gap: 30px 44px; grid-template-columns: minmax(260px, 1.25fr) minmax(150px, .55fr) minmax(250px, 1fr); padding-bottom: 34px; padding-top: 40px; }
+.landing-page footer.compliance-footer { align-items: start; display: grid; gap: 30px 44px; grid-template-columns: minmax(0, 1.25fr) minmax(0, .6fr) minmax(0, .65fr) minmax(0, 1fr); padding-bottom: 34px; padding-top: 40px; }
 .footer-identity { display: grid; gap: 15px; }
 .footer-identity p { color: var(--muted); font-size: .84rem; line-height: 1.6; margin: 0; max-width: 430px; }
 .footer-link-group { align-items: start; display: flex; flex-direction: column; gap: 2px; }

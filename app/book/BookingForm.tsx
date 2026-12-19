@@ -11,6 +11,21 @@ type Done = { reference: string; therapist: string; time: string };
 const OTHER = "other";
 const FIRST_TIMES = 8;
 
+/**
+ * Mobile numbers as people write them at home, by timezone. The same digits can mean something else
+ * in Pakistan (07... is a landline code), so they are only read this way for visitors who are there.
+ */
+const UK_PHONE = { pattern: /^07\d{9}$/, code: "+44", example: "07700 900123" };
+const GERMAN_PHONE = { pattern: /^01[567]\d{8,9}$/, code: "+49", example: "0171 3920012" };
+const ITALIAN_PHONE = { pattern: /^3\d{8,9}$/, code: "+39", example: "312 345 6789" };
+const PORTUGUESE_PHONE = { pattern: /^9\d{8}$/, code: "+351", example: "912 345 678" };
+const PHONES: Record<string, typeof UK_PHONE> = {
+  "Europe/London": UK_PHONE,
+  "Europe/Berlin": GERMAN_PHONE, "Europe/Busingen": GERMAN_PHONE,
+  "Europe/Rome": ITALIAN_PHONE,
+  "Europe/Lisbon": PORTUGUESE_PHONE, "Atlantic/Madeira": PORTUGUESE_PHONE, "Atlantic/Azores": PORTUGUESE_PHONE,
+};
+
 export default function BookingForm({ therapists, slots, initialTherapistId, whatsapp, local }: { therapists: Therapist[]; slots: Slot[]; initialTherapistId: string; whatsapp: string; local: LocalPricing | null }) {
   const [therapistId, setTherapistId] = useState(initialTherapistId);
   const [slotId, setSlotId] = useState("");
@@ -29,11 +44,10 @@ export default function BookingForm({ therapists, slots, initialTherapistId, wha
   const therapist = therapists.find((item) => item.id === therapistId);
   const times = useMemo(() => slots.filter((slot) => slot.therapistId === therapistId), [slots, therapistId]);
   const askPreference = !times.length || slotId === OTHER;
-  const inUk = zone === "Europe/London";
-  // 07... is a mobile in the UK but a landline code in Pakistan, so only read it as British for visitors there.
+  const localPhone = PHONES[zone];
   const fullNumber = (value: string) => {
     const digits = value.replace(/[\s().-]/g, "");
-    return inUk && /^07\d{9}$/.test(digits) ? `+44${digits.slice(1)}` : value;
+    return localPhone?.pattern.test(digits) ? `${localPhone.code}${digits.replace(/^0/, "")}` : value;
   };
   const today = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Karachi" });
   const day = (iso: string) => new Intl.DateTimeFormat("en-GB", { timeZone: zone, weekday: "short", day: "numeric", month: "short" }).format(new Date(iso));
@@ -125,7 +139,7 @@ export default function BookingForm({ therapists, slots, initialTherapistId, wha
         <legend>3. Your details</legend>
         <div className="book-row">
           <label>Name<input aria-invalid={error?.field === "name"} autoComplete="name" maxLength={120} name="name" required /></label>
-          <label>WhatsApp or phone<input aria-invalid={error?.field === "phone"} autoComplete="tel" inputMode="tel" maxLength={40} name="phone" placeholder={inUk ? "07700 900123" : "0300 1234567"} required type="tel" /></label>
+          <label>WhatsApp or phone<input aria-invalid={error?.field === "phone"} autoComplete="tel" inputMode="tel" maxLength={40} name="phone" placeholder={localPhone?.example ?? "0300 1234567"} required type="tel" /></label>
           <label><span>Email <small>(optional)</small></span><input aria-invalid={error?.field === "email"} autoComplete="email" maxLength={254} name="email" type="email" /></label>
           <label>Session language<select defaultValue="Urdu" name="language"><option>Urdu</option><option>English</option><option>Punjabi</option><option>Sindhi</option><option>Pashto</option><option>Other</option></select></label>
         </div>

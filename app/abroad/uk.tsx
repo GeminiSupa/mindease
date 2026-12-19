@@ -1,27 +1,9 @@
-// Pages for Pakistanis living in the UK. General information only: MindEase has no UK office,
-// and nothing here may suggest that its therapists are registered there.
+import type { City, Country } from "./types";
+
 // Population figures: ONS Census 2021, table TS021, "Asian, Asian British or Asian Welsh: Pakistani".
 // Local services were checked on their own sites, or the council's, on 19 December 2026.
 
-export type City = {
-  slug: string;
-  name: string;
-  description: string;
-  intro: string;
-  /** What this page talks about that the other cities' pages do not. */
-  themeHeading: string;
-  theme: string[];
-  topicsHeading: string;
-  topics: string[];
-  population: string;
-  local: { name: string; text: string; url: string };
-  questions: Array<[string, string]>;
-  /** Puts therapists who list these focus areas first. */
-  match: RegExp;
-  related: Array<[string, string]>;
-};
-
-export const cities: City[] = [
+const cities: City[] = [
   {
     slug: "london",
     name: "London",
@@ -128,3 +110,22 @@ export const cities: City[] = [
     related: [["/therapy/depression", "Depression and low mood"], ["/therapy/trauma-and-grief", "Trauma and grief"]],
   },
 ];
+
+export const uk: Country = {
+  slug: "uk",
+  name: "the UK",
+  description: "Culturally familiar online counselling in Urdu or English for Pakistanis living in the UK. Compare therapists, see fees in pounds and book by video.",
+  keywords: ["online counselling UK", "Urdu counselling", "Pakistani therapist UK"],
+  intro: "Talk to a therapist who speaks your language and knows where your family is coming from. Meet by video from anywhere in the UK.",
+  currency: "GBP",
+  money: "pounds",
+  times: "Pakistan is five hours ahead in winter and four in summer, so mornings and afternoons are easiest.",
+  cities,
+  goodToKnow: [
+    { title: "Our therapists may not be registered in the UK", text: <>Unless a profile names a UK register, assume the therapist is not registered there. You can search the <a href="https://www.hcpc-uk.org/check-the-register/">HCPC register</a> yourself, and you can ask us about a therapist&rsquo;s training before you book.</> },
+    { title: "Some things need a UK service", text: "For medicine, a sick note, or a report for a court, employer or visa, speak to your GP or a UK-registered professional." },
+  ],
+  urgentHelp: <>If a life is at risk, call 999 or go to A&amp;E. For urgent mental health help, call NHS 111 and choose the mental health option. You can call Samaritans free on 116 123 at any time.</>,
+  publicHelp: <>If you live in England, you can also refer yourself to <a href="https://www.nhs.uk/nhs-services/mental-health-services/find-nhs-talking-therapies-for-anxiety-and-depression/">NHS Talking Therapies</a> for anxiety or depression.</>,
+  sources: "Population figures: Office for National Statistics, Census 2021.",
+};

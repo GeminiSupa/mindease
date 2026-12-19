@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
+import { countries } from "./abroad/countries";
 import ScrollRailControls from "./components/ScrollRailControls";
 import HomeLeadPopup from "./components/HomeLeadPopup";
 import { getPublishedBlogPosts } from "./blog/posts";
@@ -620,7 +621,8 @@ export default async function Home({
           <p>Online therapy with psychologists and therapists in Pakistan and abroad.</p>
           <RegisteredDetails settings={contactSettings} />
         </div>
-        <nav className="footer-link-group" aria-label="Clinic links"><strong>Clinic</strong><Link href="/about">About MindEase</Link><Link href="/therapists">Therapists</Link><Link href="/therapy">What we help with</Link><Link href="/uk">Living in the UK</Link><Link href="/book">Book a session</Link><Link href="/self-tests">Self-checks</Link><a href={whatsappHref}>{hasWhatsApp ? "WhatsApp" : "Contact"}</a><Link href="/therapist/login">Therapist portal</Link></nav>
+        <nav className="footer-link-group" aria-label="Clinic links"><strong>Clinic</strong><Link href="/about">About MindEase</Link><Link href="/therapists">Therapists</Link><Link href="/therapy">What we help with</Link><Link href="/book">Book a session</Link><Link href="/self-tests">Self-checks</Link><a href={whatsappHref}>{hasWhatsApp ? "WhatsApp" : "Contact"}</a><Link href="/therapist/login">Therapist portal</Link></nav>
+        <nav className="footer-link-group" aria-label="Living abroad"><strong>Living abroad</strong>{countries.map((country) => <Link href={`/${country.slug}`} key={country.slug}>Pakistanis in {country.name}</Link>)}</nav>
         <nav className="footer-link-group" aria-label="Privacy and standards links"><strong>Privacy & standards</strong><Link href="/privacy">Privacy notice</Link><Link href="/terms">Terms & clinical safety</Link><a href="https://www.moitt.gov.pk/Legislations" target="_blank" rel="noreferrer">Pakistan MoITT legislation ↗</a><a href="https://www.hhs.gov/hipaa/for-professionals/privacy/guidance/hipaa-online-tracking/index.html" target="_blank" rel="noreferrer">HHS health-data guidance ↗</a><a href="https://www.apa.org/practice/guidelines/record-keeping.html" target="_blank" rel="noreferrer">APA record-keeping guidance ↗</a><a href="https://www.who.int/publications/i/item/9789240025707" target="_blank" rel="noreferrer">WHO rights-based care ↗</a></nav>
         <div className="footer-legal"><span>© {new Date().getFullYear()} {contactSettings.registeredName || "MindEase Online Clinic"}</span><span>External guidance informs our privacy and care design; links do not imply certification, endorsement, or that every referenced law applies in every jurisdiction.</span><a href="/admin">Admin login</a></div>
       </footer>

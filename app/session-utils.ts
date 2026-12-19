@@ -18,6 +18,8 @@ export const SESSION_TIMEZONES = [
   { value: "Europe/Istanbul", label: "Türkiye (TRT)" },
   { value: "Europe/London", label: "United Kingdom" },
   { value: "Europe/Berlin", label: "Central Europe" },
+  { value: "Europe/Rome", label: "Italy" },
+  { value: "Europe/Lisbon", label: "Portugal" },
   { value: "America/New_York", label: "US / Canada Eastern" },
   { value: "America/Chicago", label: "US / Canada Central" },
   { value: "America/Los_Angeles", label: "US / Canada Pacific" },
@@ -28,7 +30,7 @@ const DIAL_CODE_TIMEZONES: Array<[string, string, string]> = [
   ["971", "Asia/Dubai", "AE"], ["966", "Asia/Riyadh", "SA"], ["974", "Asia/Qatar", "QA"], ["965", "Asia/Kuwait", "KW"],
   ["968", "Asia/Muscat", "OM"], ["973", "Asia/Bahrain", "BH"], ["92", "Asia/Karachi", "PK"], ["81", "Asia/Tokyo", "JP"],
   ["91", "Asia/Kolkata", "IN"], ["60", "Asia/Kuala_Lumpur", "MY"], ["65", "Asia/Singapore", "SG"], ["86", "Asia/Shanghai", "CN"],
-  ["82", "Asia/Seoul", "KR"], ["90", "Europe/Istanbul", "TR"], ["44", "Europe/London", "GB"], ["49", "Europe/Berlin", "DE"],
+  ["82", "Asia/Seoul", "KR"], ["90", "Europe/Istanbul", "TR"], ["44", "Europe/London", "GB"], ["49", "Europe/Berlin", "DE"], ["39", "Europe/Rome", "IT"], ["351", "Europe/Lisbon", "PT"],
   ["61", "Australia/Sydney", "AU"], ["1", "America/New_York", "US"],
 ];
 

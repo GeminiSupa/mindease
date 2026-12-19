@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { countries } from "../abroad/countries";
 import { contactRoutes, getPublicContactSettings, phoneHref, type PublicContactSettings } from "../site-settings";
 import { BrandMark, BrandName } from "./Brand";
 
@@ -54,7 +55,6 @@ export async function SiteFooter() {
           <strong>Clinic</strong>
           <Link href="/therapists">Therapists</Link>
           <Link href="/therapy">What we help with</Link>
-          <Link href="/uk">Living in the UK</Link>
           <Link href="/book">Book a session</Link>
           <Link href="/self-tests">Self-checks</Link>
         </nav>
@@ -65,6 +65,10 @@ export async function SiteFooter() {
           <Link href="/terms">Terms &amp; clinical safety</Link>
           <Link href="/therapists/join">Join as a therapist</Link>
           <Link href="/therapist/login">Therapist portal</Link>
+        </nav>
+        <nav aria-label="Living abroad">
+          <strong>Living abroad</strong>
+          {countries.map((country) => <Link href={`/${country.slug}`} key={country.slug}>Pakistanis in {country.name}</Link>)}
         </nav>
         <div>
           <strong>Contact</strong>
