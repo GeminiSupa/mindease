@@ -218,14 +218,23 @@ export async function getTherapistForUser(user: SupabaseUser) {
 }
 
 export async function requireTherapist(request: Request) {
-  const token = requestToken(request, "mindease-therapist-access");
-  if (!token) return null;
-
-  const user = await getUser(token);
-  if (!user || !SUPABASE_SERVICE_ROLE_KEY) return null;
+  if (!SUPABASE_SERVICE_ROLE_KEY) return null;
+  const bearer = request.headers.get("authorization")?.replace(/^Bearer\s+/i, "").trim();
+  let token = bearer ?? "";
+  let user: SupabaseUser | null = null;
+  if (bearer) {
+    user = await getUser(bearer);
+  } else {
+    // Cookie sign-in: renew it here when the hour-long access cookie has run out, so a
+    // phone that slept with the dashboard open does not get "access required" errors.
+    const { currentSession } = await import("./session");
+    const current = await currentSession("therapist");
+    if (current) ({ user, token } = current);
+  }
+  if (!user || !token) return null;
 
   const therapist = await getTherapistForUser(user);
-  return therapist ? { user, therapist } : null;
+  return therapist ? { user, therapist, token } : null;
 }
 
 export const CLIENT_ACCESS_COOKIE = "mindease-client-access";

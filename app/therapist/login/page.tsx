@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { BrandMark, BrandName } from "../../components/Brand";
+import { PasswordInput } from "../../components/PasswordInput";
 
 export default function TherapistLogin() {
   const [email, setEmail] = useState("");
@@ -35,25 +36,29 @@ export default function TherapistLogin() {
         headers: {
           "content-type": "application/json",
         },
-        body: JSON.stringify({ email, password }),
+        body: JSON.stringify({ email: email.trim(), password }),
       });
-      const body = (await response.json()) as { error?: string };
+      const body = (await response.json().catch(() => ({}))) as { error?: string };
 
       if (!response.ok) {
-        throw new Error(body.error ?? "Login failed.");
+        throw new Error(
+          response.status === 401
+            ? "Email or password is not correct. If you changed your email or password recently, use the new one — your phone may still have the old one saved. Tap “Show” to check what you typed."
+            : body.error ?? "Login failed.",
+        );
       }
 
       window.location.href = "/therapist/dashboard";
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Login failed.");
+      setError(err instanceof Error && err.message !== "Failed to fetch" ? err.message : "Could not reach MindEase. Check your internet connection and try again.");
     } finally {
       setLoading(false);
     }
   }
 
   async function resetPassword() {
-    if (!email) {
-      setError("Enter your email address first.");
+    if (!email.trim()) {
+      setError("Type your email address above first, then tap “Forgot password?” again.");
       return;
     }
     setLoading(true);
@@ -63,11 +68,11 @@ export default function TherapistLogin() {
       const response = await fetch("/api/therapist/password", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ email }),
+        body: JSON.stringify({ email: email.trim() }),
       });
       const body = (await response.json()) as { error?: string };
       if (!response.ok) throw new Error(body.error ?? "Could not send reset email.");
-      setNotice("Password reset email sent. Check your inbox and spam folder.");
+      setNotice(`If ${email.trim()} has a MindEase account, a reset link is on its way. Check your inbox and spam folder, and open the link on this device.`);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not send reset email.");
     } finally {
@@ -78,6 +83,7 @@ export default function TherapistLogin() {
   async function finishRecovery(event: React.FormEvent) {
     event.preventDefault();
     if (recoveryPassword.length < 8) return setError("Password must be at least 8 characters.");
+    if (!/[A-Za-z]/.test(recoveryPassword) || !/\d/.test(recoveryPassword)) return setError("Use at least one letter and one number.");
     if (recoveryPassword !== recoveryConfirmation) return setError("Passwords do not match.");
     setLoading(true);
     setError("");
@@ -92,7 +98,8 @@ export default function TherapistLogin() {
       setRecoveryToken("");
       setRecoveryPassword("");
       setRecoveryConfirmation("");
-      setNotice("Password changed. You can now sign in with your new password.");
+      setPassword("");
+      setNotice("Password changed. Sign in below with your new password. If your phone offers to update the saved password, say yes.");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not change password.");
     } finally {
@@ -126,10 +133,10 @@ export default function TherapistLogin() {
           <div>
             <span>Account recovery</span>
             <h2>Choose a new password</h2>
-            <p>Use at least eight characters.</p>
+            <p>At least 8 characters, with a letter and a number.</p>
           </div>
-          <label>New password<input autoComplete="new-password" minLength={8} onChange={(event) => setRecoveryPassword(event.target.value)} required type="password" value={recoveryPassword} /></label>
-          <label>Confirm password<input autoComplete="new-password" minLength={8} onChange={(event) => setRecoveryConfirmation(event.target.value)} required type="password" value={recoveryConfirmation} /></label>
+          <label>New password<PasswordInput autoComplete="new-password" minLength={8} name="new-password" onChange={(event) => { setRecoveryPassword(event.target.value); setError(""); }} required value={recoveryPassword} /></label>
+          <label>Confirm password<PasswordInput autoComplete="new-password" minLength={8} name="confirm-password" onChange={(event) => { setRecoveryConfirmation(event.target.value); setError(""); }} required value={recoveryConfirmation} /></label>
           {error ? <p className="admin-error" role="alert">{error}</p> : null}
           <button disabled={loading} type="submit">{loading ? "Saving..." : "Set new password"}</button>
         </form>
@@ -143,22 +150,27 @@ export default function TherapistLogin() {
           <label>
             Email
             <input
-              autoComplete="email"
-              onChange={(event) => setEmail(event.target.value)}
+              autoCapitalize="none"
+              autoComplete="username"
+              autoCorrect="off"
+              inputMode="email"
+              name="email"
+              onChange={(event) => { setEmail(event.target.value); setError(""); }}
               placeholder="therapist@example.com"
               required
+              spellCheck={false}
               type="email"
               value={email}
             />
           </label>
           <label>
             Password
-            <input
+            <PasswordInput
               autoComplete="current-password"
-              onChange={(event) => setPassword(event.target.value)}
-              placeholder="Temporary password"
+              name="password"
+              onChange={(event) => { setPassword(event.target.value); setError(""); }}
+              placeholder="Your password"
               required
-              type="password"
               value={password}
             />
           </label>
@@ -167,7 +179,7 @@ export default function TherapistLogin() {
           <button disabled={loading || !email || !password} type="submit">
             {loading ? "Signing in..." : "Sign in"}
           </button>
-          <button className="admin-secondary-button" disabled={loading || !email} onClick={resetPassword} type="button">
+          <button className="admin-secondary-button" disabled={loading} onClick={resetPassword} type="button">
             Forgot password?
           </button>
         </form>

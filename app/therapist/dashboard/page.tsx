@@ -11,6 +11,7 @@ import SessionsPanel, { splitSessions, type Appointment } from "./SessionsPanel"
 import TherapistGuide, { TherapistChecklist, type GuideStatus } from "./TherapistGuide";
 import { DashboardIcon, type DashboardIconName } from "../../components/DashboardIcon";
 import { DashboardNav } from "../../components/DashboardNav";
+import { PasswordInput } from "../../components/PasswordInput";
 import { useKeepSignedIn } from "../../components/useKeepSignedIn";
 import { whenLabel } from "../../dashboard-format";
 import { feeLabel, splitFee, THERAPIST_SHARE_PERCENT } from "../../fee-split";
@@ -136,6 +137,14 @@ function friendlyLabel(value: string) {
   return spaced ? `${spaced.charAt(0).toUpperCase()}${spaced.slice(1)}` : "Not set";
 }
 
+type InlineMessage = { ok: boolean; text: string };
+
+const AI_TIMEOUT_MS = 75000;
+
+function wordCount(text: string) {
+  return text.trim() ? text.trim().split(/\s+/).length : 0;
+}
+
 function apiHeaders(accessToken?: string, json = false) {
   return {
     ...(accessToken ? { authorization: `Bearer ${accessToken}` } : {}),
@@ -159,6 +168,8 @@ export default function TherapistDashboard() {
   const [saving, setSaving] = useState(false);
   const [bioAiBusy, setBioAiBusy] = useState(false);
   const [bioBeforeAi, setBioBeforeAi] = useState<string | null>(null);
+  const [bioAiMessage, setBioAiMessage] = useState<InlineMessage | null>(null);
+  const [accountMessage, setAccountMessage] = useState<(InlineMessage & { form: "email" | "password" }) | null>(null);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [activeSection, setActiveSection] = useState<TherapistSection>("overview");
@@ -249,23 +260,41 @@ export default function TherapistDashboard() {
   }
 
   async function polishBio() {
+    if (!form.bio.trim() && !form.title.trim() && !form.specialization.trim()) {
+      setBioAiMessage({ ok: false, text: "Write a few words about yourself in the box above, or fill in your title and focus areas, then try again." });
+      return;
+    }
     setBioAiBusy(true);
-    setError("");
-    setNotice("");
+    setBioAiMessage({ ok: true, text: "Writing your bio… this can take up to 30 seconds. Please keep this page open." });
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => controller.abort(), AI_TIMEOUT_MS);
     try {
       const response = await fetch("/api/therapist/ai", {
         method: "POST",
         headers: apiHeaders(session?.access_token, true),
         body: JSON.stringify({ action: "polish_bio", bio: form.bio, title: form.title, qualifications: form.qualifications, specialization: form.specialization, languages: form.languages }),
+        signal: controller.signal,
       });
       const body = (await response.json().catch(() => ({}))) as { bio?: string; error?: string };
+      if (response.status === 403) throw new Error("You were signed out. Copy your text somewhere safe, refresh the page and sign in again.");
       if (!response.ok || !body.bio) throw new Error(body.error ?? "The AI could not write your bio. Please try again.");
       setBioBeforeAi(form.bio);
       setForm((current) => ({ ...current, bio: body.bio as string }));
-      setNotice("AI suggestion added to your bio. Check it is accurate, edit anything, then submit for approval.");
+      setBioAiMessage({ ok: true, text: "Done. Your bio now shows the AI suggestion. Check every detail is true, edit anything, then tap “Submit edits for approval”." });
+      document.getElementById("therapist-bio")?.scrollIntoView({ behavior: "smooth", block: "center" });
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "The AI could not write your bio.");
+      const aborted = reason instanceof DOMException && reason.name === "AbortError";
+      const offline = reason instanceof TypeError;
+      setBioAiMessage({
+        ok: false,
+        text: aborted
+          ? "The AI took too long. Your text was not changed. Please try again."
+          : offline
+            ? "Could not reach MindEase. Check your internet connection; your text was not changed."
+            : reason instanceof Error ? reason.message : "The AI could not write your bio.",
+      });
     } finally {
+      window.clearTimeout(timer);
       setBioAiBusy(false);
     }
   }
@@ -336,23 +365,29 @@ export default function TherapistDashboard() {
     if (activeSection === "security" && session) queueMicrotask(() => void loadAccount());
   }, [activeSection, loadAccount, session]);
 
-  async function changeAccount(payload: Record<string, unknown>, reset: () => void) {
+  async function changeAccount(formName: "email" | "password", payload: Record<string, unknown>, reset: () => void) {
     setSaving(true);
     setError("");
     setNotice("");
+    setAccountMessage(null);
     try {
       const response = await fetch("/api/therapist/account", {
         method: "PATCH",
         headers: apiHeaders(session?.access_token, true),
         body: JSON.stringify(payload),
       });
-      const body = (await response.json()) as { error?: string; message?: string };
+      const body = (await response.json().catch(() => ({}))) as { error?: string; message?: string; email?: string };
+      if (response.status === 403) throw new Error("You were signed out. Refresh the page and sign in again, then make the change.");
       if (!response.ok) throw new Error(body.error ?? "Could not update your account.");
       reset();
-      setNotice(body.message ?? "Account updated.");
+      if (body.email) setSession((current) => ({ ...current, user: { ...current?.user, email: body.email } }));
+      const tip = formName === "password"
+        ? " If your phone or browser offers to update the saved password, tap Update or Save, so it fills in the new one next time."
+        : " If your phone has your old email saved for MindEase, edit it there or type the new email when you sign in.";
+      setAccountMessage({ form: formName, ok: true, text: `${body.message ?? "Account updated."}${tip}` });
       await loadAccount();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not update your account.");
+      setAccountMessage({ form: formName, ok: false, text: err instanceof TypeError ? "Could not reach MindEase. Check your internet connection and try again." : err instanceof Error ? err.message : "Could not update your account." });
     } finally {
       setSaving(false);
     }
@@ -360,9 +395,17 @@ export default function TherapistDashboard() {
 
   async function changePassword(event: React.FormEvent) {
     event.preventDefault();
-    if (newPassword.length < 8) return setError("Password must be at least 8 characters.");
-    if (newPassword !== confirmPassword) return setError("Passwords do not match.");
-    await changeAccount({ action: "change_password", currentPassword, newPassword }, () => {
+    const problem = newPassword.length < 8
+      ? "Your new password must be at least 8 characters."
+      : !/[A-Za-z]/.test(newPassword) || !/\d/.test(newPassword)
+        ? "Your new password needs at least one letter and one number."
+        : newPassword !== confirmPassword
+          ? "The two new passwords do not match. Tap “Show” to check them."
+          : newPassword === currentPassword
+            ? "Your new password must be different from your current one."
+            : "";
+    if (problem) return setAccountMessage({ form: "password", ok: false, text: problem });
+    await changeAccount("password", { action: "change_password", currentPassword, newPassword }, () => {
       setNewPassword("");
       setConfirmPassword("");
       setCurrentPassword("");
@@ -371,7 +414,7 @@ export default function TherapistDashboard() {
 
   async function changeEmail(event: React.FormEvent) {
     event.preventDefault();
-    await changeAccount({ action: "change_email", currentPassword: emailPassword, newEmail }, () => {
+    await changeAccount("email", { action: "change_email", currentPassword: emailPassword, newEmail: newEmail.trim() }, () => {
       setNewEmail("");
       setEmailPassword("");
     });
@@ -598,15 +641,25 @@ export default function TherapistDashboard() {
               </label>
               <label className="wide-field">
                 Bio
-                <textarea value={form.bio} onChange={(event) => updateField("bio", event.target.value)} />
+                <textarea
+                  aria-busy={bioAiBusy}
+                  className="bio-field"
+                  id="therapist-bio"
+                  onChange={(event) => { updateField("bio", event.target.value); setBioAiMessage(null); }}
+                  placeholder="A few rough lines are enough, e.g. who you help, how you work, and what a first session is like. The AI can tidy it up."
+                  readOnly={bioAiBusy}
+                  value={form.bio}
+                />
+                <span className="field-meta">{wordCount(form.bio)} words · 70–120 words reads best</span>
                 <span className="ai-assist-row">
                   <button className="ai-assist-button" disabled={bioAiBusy || saving} onClick={() => void polishBio()} type="button">
-                    {bioAiBusy ? "Writing…" : form.bio.trim() ? "✨ Polish with AI" : "✨ Write with AI"}
+                    {bioAiBusy ? "Writing… please wait" : form.bio.trim() ? "✨ Polish with AI" : "✨ Write with AI"}
                   </button>
                   {bioBeforeAi !== null && !bioAiBusy ? (
-                    <button className="secondary" onClick={() => { setForm((current) => ({ ...current, bio: bioBeforeAi })); setBioBeforeAi(null); }} type="button">Undo AI change</button>
+                    <button className="secondary" onClick={() => { setForm((current) => ({ ...current, bio: bioBeforeAi })); setBioBeforeAi(null); setBioAiMessage({ ok: true, text: "Your previous bio is back." }); }} type="button">Undo AI change</button>
                   ) : null}
-                  <small>Uses your title, qualifications, focus areas and languages. It won&apos;t add facts you didn&apos;t give.</small>
+                  {bioAiMessage ? <span aria-live="polite" className={`inline-message ${bioAiMessage.ok ? "ok" : "bad"}`} role={bioAiMessage.ok ? "status" : "alert"}>{bioAiMessage.text}</span> : null}
+                  <small>Uses your title, qualifications, focus areas and languages. It won&apos;t add facts you didn&apos;t give. Nothing goes public until you submit and MindEase approves it.</small>
                 </span>
               </label>
               <button disabled={saving} type="submit">{saving ? "Submitting..." : "Submit edits for approval"}</button>
@@ -659,35 +712,40 @@ export default function TherapistDashboard() {
               <div><dt>Last sign-in</dt><dd>{account?.lastSignInAt ? whenLabel(account.lastSignInAt) : "—"}</dd></div>
             </dl>
             <div className="account-security-grid">
-            <form className="admin-form-grid single" onSubmit={changeEmail}>
+            <form className="admin-form-grid single" noValidate onSubmit={changeEmail}>
               <h3>Change sign-in email</h3>
               <label>
                 New email
-                <input autoComplete="email" onChange={(event) => setNewEmail(event.target.value)} required type="email" value={newEmail} />
+                <input autoCapitalize="none" autoComplete="email" autoCorrect="off" inputMode="email" onChange={(event) => { setNewEmail(event.target.value); setAccountMessage(null); }} required spellCheck={false} type="email" value={newEmail} />
               </label>
               <label>
                 Current password
-                <input autoComplete="current-password" onChange={(event) => setEmailPassword(event.target.value)} required type="password" value={emailPassword} />
+                <PasswordInput autoComplete="current-password" onChange={(event) => { setEmailPassword(event.target.value); setAccountMessage(null); }} required value={emailPassword} />
                 <small>Your sign-in email changes straight away. Use the new address next time you sign in.</small>
               </label>
-              <button disabled={saving || !newEmail || !emailPassword} type="submit">{saving ? "Saving..." : "Change email"}</button>
+              {accountMessage?.form === "email" ? <p aria-live="polite" className={`inline-message ${accountMessage.ok ? "ok" : "bad"}`} role={accountMessage.ok ? "status" : "alert"}>{accountMessage.text}</p> : null}
+              <button disabled={saving || !newEmail.trim() || !emailPassword} type="submit">{saving ? "Saving..." : "Change email"}</button>
             </form>
-            <form className="admin-form-grid single" onSubmit={changePassword}>
+            <form className="admin-form-grid single" noValidate onSubmit={changePassword}>
               <h3>Change password</h3>
+              {/* Lets the phone's password manager save the new password against the right email. */}
+              <input autoComplete="username" hidden name="username" readOnly type="email" value={account?.email ?? session?.user?.email ?? ""} />
               <label>
                 Current password
-                <input autoComplete="current-password" onChange={(event) => setCurrentPassword(event.target.value)} required type="password" value={currentPassword} />
+                <PasswordInput autoComplete="current-password" name="current-password" onChange={(event) => { setCurrentPassword(event.target.value); setAccountMessage(null); }} required value={currentPassword} />
               </label>
               <label>
                 New password
-                <input autoComplete="new-password" minLength={8} onChange={(event) => setNewPassword(event.target.value)} required type="password" value={newPassword} />
+                <PasswordInput autoComplete="new-password" minLength={8} name="new-password" onChange={(event) => { setNewPassword(event.target.value); setAccountMessage(null); }} required value={newPassword} />
+                <small>At least 8 characters, with a letter and a number.</small>
               </label>
               <label>
-                Confirm password
-                <input autoComplete="new-password" minLength={8} onChange={(event) => setConfirmPassword(event.target.value)} required type="password" value={confirmPassword} />
+                Confirm new password
+                <PasswordInput autoComplete="new-password" minLength={8} name="confirm-password" onChange={(event) => { setConfirmPassword(event.target.value); setAccountMessage(null); }} required value={confirmPassword} />
               </label>
-              <button disabled={saving} type="submit">{saving ? "Saving..." : "Change password"}</button>
-              <small>At least 8 characters, with a letter and a number. Forgot it? Sign out and use “Forgot password?”.</small>
+              {accountMessage?.form === "password" ? <p aria-live="polite" className={`inline-message ${accountMessage.ok ? "ok" : "bad"}`} role={accountMessage.ok ? "status" : "alert"}>{accountMessage.text}</p> : null}
+              <button disabled={saving || !currentPassword || !newPassword || !confirmPassword} type="submit">{saving ? "Saving..." : "Change password"}</button>
+              <p className="account-form-hint">Your other devices are signed out after a password change; sign in there with the new password. Forgot your current one? Sign out and use “Forgot password?”.</p>
             </form>
             </div>
           </article>

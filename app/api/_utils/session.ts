@@ -28,7 +28,8 @@ function authRequest(grant: "password" | "refresh_token", body: Record<string, s
 export async function checkPassword(request: Request): Promise<{ user: SupabaseUser; tokens: Tokens } | { error: string; status: number }> {
   if (!SUPABASE_ANON_KEY) return { error: "Sign-in is not configured.", status: 500 };
   const body = (await request.json().catch(() => ({}))) as { email?: unknown; password?: unknown };
-  const email = typeof body.email === "string" ? body.email.trim() : "";
+  // Phones often capitalise the first letter or add a space after autofill.
+  const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
   const password = typeof body.password === "string" ? body.password : "";
   if (!email || !password) return { error: "Email and password are required.", status: 400 };
 
@@ -78,6 +79,11 @@ function expiresSoon(token: string) {
 
 /** The signed-in user for a portal, renewing the session when it has expired or is about to. */
 export async function currentUser(portal: Portal): Promise<SupabaseUser | null> {
+  return (await currentSession(portal))?.user ?? null;
+}
+
+/** Like currentUser, but also returns the access token in use (the renewed one after a renewal). */
+export async function currentSession(portal: Portal): Promise<{ user: SupabaseUser; token: string } | null> {
   const names = PORTALS[portal];
   const store = await cookies();
   const access = store.get(names.access)?.value ?? "";
@@ -88,8 +94,10 @@ export async function currentUser(portal: Portal): Promise<SupabaseUser | null> 
     const result = await response.json().catch(() => ({}));
     if (response.ok && typeof result?.access_token === "string") {
       await startSession(portal, result as Tokens);
-      return getUser(result.access_token);
+      const user = await getUser(result.access_token);
+      return user ? { user, token: result.access_token } : null;
     }
   }
-  return access ? getUser(access) : null;
+  const user = access ? await getUser(access) : null;
+  return user ? { user, token: access } : null;
 }

@@ -1,5 +1,5 @@
 import { changeOwnCredentials } from "../../_utils/accounts";
-import { getRows, json, requestToken, requireTherapist, serviceFetch, writeAuditLog } from "../../_utils/mindease";
+import { getRows, json, requireTherapist, serviceFetch, writeAuditLog } from "../../_utils/mindease";
 
 export const runtime = "nodejs";
 
@@ -17,7 +17,7 @@ export async function GET(request: Request) {
 
 export async function PATCH(request: Request) {
   const session = await requireTherapist(request);
-  const token = requestToken(request, "mindease-therapist-access");
+  const token = session?.token;
   if (!session || !token) return json({ error: "Therapist access required." }, 403);
   const body = (await request.json()) as Record<string, unknown>;
   const result = await changeOwnCredentials({

@@ -783,3 +783,29 @@ html:has(.dash) { scrollbar-gutter: stable; }
 .dash .ai-assist-button:disabled { opacity: .55; }
 .dash .ai-note-box { background: linear-gradient(135deg, rgba(108, 76, 241, .07), rgba(16, 179, 163, .08)); border: 1px solid rgba(108, 76, 241, .18); border-radius: var(--r-row); display: grid; gap: 8px; padding: 14px; }
 .dash .ai-note-box > small { color: var(--muted); font-size: var(--foot); line-height: 1.45; }
+
+/* Password fields with a Show/Hide button (login, recovery and Account & security). */
+.dash .password-field { display: block; position: relative; width: 100%; }
+.dash .password-field > input { padding-right: 76px; width: 100%; }
+.dash .password-field .password-toggle.password-toggle.password-toggle {
+  background: transparent; border: 0; border-radius: 10px; box-shadow: none; color: var(--accent); font-size: var(--sub); font-weight: 600;
+  min-height: 36px; min-width: 60px; padding: 0 10px; position: absolute; right: 4px; top: 50%; transform: translateY(-50%); width: auto;
+}
+.dash .password-field .password-toggle.password-toggle.password-toggle:hover { background: var(--accent-tint); color: var(--accent-deep); transform: translateY(-50%); }
+
+/* Messages shown right beside the form or button they belong to, so they are seen on a phone. */
+.dash .inline-message { border-radius: var(--r-row); font-size: var(--sub); line-height: 1.45; margin: 0; padding: 10px 14px; }
+.dash .inline-message.ok { background: rgba(16, 179, 163, .1); color: var(--ok); }
+.dash .inline-message.bad { background: var(--danger-tint); color: var(--danger); }
+.dash .ai-assist-row .inline-message { flex-basis: 100%; }
+.dash .field-meta { color: var(--muted); display: block; font-size: var(--foot); font-weight: 500; }
+.dash textarea.bio-field { min-height: 180px; }
+.dash textarea[aria-busy="true"] { opacity: .6; }
+.dash .account-form-hint { color: var(--muted); font-size: var(--foot); margin: 0; }
+
+@media (max-width: 820px) {
+  /* On a phone, show the sign-in form first instead of below the introduction. */
+  .dash .admin-login .admin-login-card { order: -1; }
+  .dash .admin-login .admin-feature-list { display: none; }
+  .dash :is(input, textarea, select) { font-size: 16px; } /* stops iPhone zooming in when a field is tapped */
+}

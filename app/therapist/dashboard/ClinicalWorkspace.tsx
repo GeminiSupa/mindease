@@ -14,6 +14,14 @@ type CaseSummary = {
 type CaseDetail = { clinicalCase: CaseSummary; intake?: Record<string, string> | null; notes?: Array<Record<string, string>>; assessments?: Array<Record<string, unknown>>; documents?: Array<Record<string, unknown>>; portalLinked?: boolean };
 
 const emptyIntake = { currentSymptoms: "", symptomOnset: "", previousTreatment: "", medicalHistory: "", medications: "", substanceUse: "", familyHistory: "", socialContext: "", strengthsResources: "", riskAssessment: "", protectiveFactors: "" };
+/** Field names that match the chosen note format, so DAP and BIRP notes are not labelled as SOAP. */
+function noteFieldLabel(key: string, format: string) {
+  if (key === "subjective" && format === "DAP") return "Data (what the client reported)";
+  if (key === "subjective" && format === "BIRP") return "Behaviour (what the client reported)";
+  if (key === "clientResponse") return "Client response";
+  return key.charAt(0).toUpperCase() + key.slice(1);
+}
+
 const emptyClient = { clientName: "", preferredName: "", pronouns: "", clientEmail: "", clientPhone: "", dateOfBirth: "", emergencyContactName: "", emergencyContactRelationship: "", emergencyContactPhone: "", status: "active" };
 const clientFields: Array<[keyof typeof emptyClient, string, string]> = [
   ["clientName", "Legal / full name", "text"], ["preferredName", "Preferred name", "text"], ["pronouns", "Pronouns", "text"], ["dateOfBirth", "Date of birth", "date"],
@@ -47,6 +55,7 @@ export default function ClinicalWorkspace({ appointments, onNoteSigned, target }
   const [jottings, setJottings] = useState("");
   const [aiBusy, setAiBusy] = useState(false);
   const [noteBeforeAi, setNoteBeforeAi] = useState<typeof emptyNote | null>(null);
+  const [aiMessage, setAiMessage] = useState<{ ok: boolean; text: string } | null>(null);
 
   async function request(body: Record<string, unknown>) {
     const response = await fetch("/api/therapist/clinical", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
@@ -56,16 +65,25 @@ export default function ClinicalWorkspace({ appointments, onNoteSigned, target }
   }
   async function draftNoteWithAi() {
     setAiBusy(true); setError(""); setNotice("");
+    setAiMessage({ ok: true, text: "Drafting your note… this can take up to 30 seconds. Please keep this page open." });
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => controller.abort(), 75000);
     try {
-      const response = await fetch("/api/therapist/ai", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "draft_note", jottings, format: note.format, noteType: note.noteType }) });
+      const response = await fetch("/api/therapist/ai", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "draft_note", jottings, format: note.format, noteType: note.noteType }), signal: controller.signal });
       const body = (await response.json().catch(() => ({}))) as { fields?: Partial<typeof emptyNote>; error?: string };
+      if (response.status === 403) throw new Error("You were signed out. Copy your jottings somewhere safe, refresh the page and sign in again.");
       if (!response.ok || !body.fields) throw new Error(body.error ?? "The AI could not draft this note.");
-      const fields = body.fields;
+      // Only fill fields the AI wrote something for, so text you already typed is never wiped.
+      const filled = Object.entries(body.fields).filter(([, value]) => typeof value === "string" && value.trim());
+      if (!filled.length) throw new Error("The AI found nothing to sort into the note. Add a little more detail to your jottings and try again.");
       setNoteBeforeAi(note);
-      setNote((current) => ({ ...current, ...Object.fromEntries(Object.entries(fields).filter(([, value]) => typeof value === "string")) }));
-      setNotice("Draft added to the note fields below. Read and correct every field before you sign.");
-    } catch (reason) { setError(reason instanceof Error ? reason.message : "The AI could not draft this note."); }
-    finally { setAiBusy(false); }
+      setNote((current) => ({ ...current, ...Object.fromEntries(filled) }));
+      setAiMessage({ ok: true, text: `Done. ${filled.length} ${filled.length === 1 ? "field was" : "fields were"} filled in below. Read and correct every field before you sign.` });
+      window.setTimeout(() => document.getElementById("clinical-note-fields")?.scrollIntoView({ behavior: "smooth", block: "start" }), 50);
+    } catch (reason) {
+      const aborted = reason instanceof DOMException && reason.name === "AbortError";
+      setAiMessage({ ok: false, text: aborted ? "The AI took too long. Nothing was changed. Please try again." : reason instanceof TypeError ? "Could not reach MindEase. Check your internet connection; nothing was changed." : reason instanceof Error ? reason.message : "The AI could not draft this note." });
+    } finally { window.clearTimeout(timer); setAiBusy(false); }
   }
   async function loadCases() {
     const response = await fetch("/api/therapist/clinical", { cache: "no-store" });
@@ -161,14 +179,17 @@ export default function ClinicalWorkspace({ appointments, onNoteSigned, target }
         <label>Record type<select value={note.noteType} onChange={(event) => setNote((current) => ({ ...current, noteType: event.target.value }))}><option value="progress">Progress note</option><option value="psychotherapy">Private psychotherapy note</option><option value="risk">Risk review</option><option value="consultation">Consultation</option><option value="discharge">Discharge summary</option></select></label>
         <label>Format<select value={note.format} onChange={(event) => setNote((current) => ({ ...current, format: event.target.value }))}><option>DAP</option><option>SOAP</option><option>BIRP</option><option value="free">Free form</option></select></label>
         <div className="ai-note-box">
-          <label>✨ Quick jottings for AI <small>(optional)</small><textarea placeholder="e.g. 2nd session. Reports sleeping better, still panics before work meetings. Practised box breathing, engaged well. Homework: thought record x3. No risk concerns." value={jottings} onChange={(event) => setJottings(event.target.value)} /></label>
+          <label>✨ Quick jottings for AI <small>(optional)</small><textarea aria-busy={aiBusy} placeholder="e.g. 2nd session. Reports sleeping better, still panics before work meetings. Practised box breathing, engaged well. Homework: thought record x3. No risk concerns." readOnly={aiBusy} value={jottings} onChange={(event) => { setJottings(event.target.value); setAiMessage(null); }} /></label>
+          {jottings.trim().length > 0 && jottings.trim().length < 15 ? <span className="field-meta">Write a little more ({15 - jottings.trim().length} more characters) to use the AI.</span> : null}
           <small>The AI sorts your jottings into the {note.format === "free" ? "note" : note.format} fields below. Leave out names and contact details; emails and phone numbers are removed before sending. It adds nothing you didn&apos;t write, and nothing is saved until you sign.</small>
           <div className="share-row">
-            <button className="ai-assist-button" disabled={aiBusy || busy || jottings.trim().length < 15} onClick={() => void draftNoteWithAi()} type="button">{aiBusy ? "Drafting…" : "Draft note fields with AI"}</button>
-            {noteBeforeAi && !aiBusy ? <button className="secondary" onClick={() => { setNote(noteBeforeAi); setNoteBeforeAi(null); }} type="button">Undo AI draft</button> : null}
+            <button className="ai-assist-button" disabled={aiBusy || busy || jottings.trim().length < 15} onClick={() => void draftNoteWithAi()} type="button">{aiBusy ? "Drafting… please wait" : "Draft note fields with AI"}</button>
+            {noteBeforeAi && !aiBusy ? <button className="secondary" onClick={() => { setNote(noteBeforeAi); setNoteBeforeAi(null); setAiMessage({ ok: true, text: "The note fields are back to how they were." }); }} type="button">Undo AI draft</button> : null}
           </div>
+          {aiMessage ? <p aria-live="polite" className={`inline-message ${aiMessage.ok ? "ok" : "bad"}`} role={aiMessage.ok ? "status" : "alert"}>{aiMessage.text}</p> : null}
         </div>
-        {(["subjective", "objective", "assessment", "plan", "interventions", "clientResponse"] as const).map((key) => <label key={key}>{key.replace(/[A-Z]/g, (letter) => ` ${letter}`).replace(/^./, (letter) => letter.toUpperCase())}<textarea value={note[key]} onChange={(event) => setNote((current) => ({ ...current, [key]: event.target.value }))} /></label>)}
+        <span id="clinical-note-fields" />
+        {(["subjective", "objective", "assessment", "plan", "interventions", "clientResponse"] as const).map((key) => <label key={key}>{noteFieldLabel(key, note.format)}<textarea aria-busy={aiBusy} readOnly={aiBusy} value={note[key]} onChange={(event) => setNote((current) => ({ ...current, [key]: event.target.value }))} /></label>)}
         <label>Risk level<select value={note.riskLevel} onChange={(event) => setNote((current) => ({ ...current, riskLevel: event.target.value }))}><option value="low">Low</option><option value="moderate">Moderate</option><option value="high">High</option><option value="imminent">Imminent</option></select></label>
         <button disabled={busy} type="submit">Sign and save note</button></form></section>
       <section className="admin-panel"><h3>Formulation and treatment plan</h3><p>The MindEase team can read the goals and treatment plan. They cannot see the formulation, risk level or safety plan.</p><form className="admin-form-grid single" onSubmit={(event) => { event.preventDefault(); void save("update_plan", plan); }}>
