@@ -1,6 +1,6 @@
 import type { MetadataRoute } from "next";
 import { countries } from "./abroad/countries";
-import { getPublishedBlogPosts } from "./blog/posts";
+import { getAllPublishedBlogPosts } from "./blog/posts";
 import { SITE_URL } from "./seo";
 import { getApprovedTherapists } from "./therapist-data";
 import { topics } from "./therapy/topics";
@@ -10,7 +10,7 @@ import { topics } from "./therapy/topics";
 export const dynamic = "force-dynamic";
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const [posts, therapists] = await Promise.all([getPublishedBlogPosts(), getApprovedTherapists()]);
+  const [posts, therapists] = await Promise.all([getAllPublishedBlogPosts(), getApprovedTherapists()]);
 
   return [
     { url: SITE_URL, changeFrequency: "weekly", priority: 1 },

@@ -1,5 +1,5 @@
 import { countries } from "../abroad/countries";
-import { getPublishedBlogPosts } from "../blog/posts";
+import { getAllPublishedBlogPosts } from "../blog/posts";
 import { SITE_NAME, SITE_URL } from "../seo";
 import { contactRoutes, getPublicContactSettings } from "../site-settings";
 import { acceptsClients, getApprovedTherapists } from "../therapist-data";
@@ -17,7 +17,7 @@ const line = (text: string) => text.replace(/\s+/g, " ").replace(/[[\]]/g, "").t
 const link = (name: string, path: string, note = "") => `- [${line(name)}](${SITE_URL}${path})${note ? `: ${line(note)}` : ""}`;
 
 export async function GET() {
-  const [therapists, posts, settings] = await Promise.all([getApprovedTherapists(), getPublishedBlogPosts(), getPublicContactSettings()]);
+  const [therapists, posts, settings] = await Promise.all([getApprovedTherapists(), getAllPublishedBlogPosts(), getPublicContactSettings()]);
   const { whatsapp, phone, email } = contactRoutes(settings);
 
   const people = therapists.filter(acceptsClients).map((item) => {

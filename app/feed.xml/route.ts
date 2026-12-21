@@ -1,4 +1,4 @@
-import { getPublishedBlogPosts } from "../blog/posts";
+import { getAllPublishedBlogPosts } from "../blog/posts";
 import { SITE_NAME, SITE_URL } from "../seo";
 
 /** Articles as an RSS feed, for readers, search engines and AI tools. */
@@ -7,7 +7,7 @@ export const dynamic = "force-dynamic";
 const escape = (text: string) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
 export async function GET() {
-  const items = (await getPublishedBlogPosts()).map((post) => {
+  const items = (await getAllPublishedBlogPosts()).map((post) => {
     const url = `${SITE_URL}/blog/${encodeURIComponent(post.slug)}`;
     return [
       "<item>",
