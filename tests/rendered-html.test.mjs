@@ -47,6 +47,20 @@ test("server-renders the MindEase clinic landing page", async () => {
   assert.doesNotMatch(html, /codex-preview|react-loading-skeleton|SkeletonPreview/i);
 });
 
+test("renders blog links and FAQ structured data", async () => {
+  for (const slug of ["online-psychologist-in-pakistan", "psychologist-fee-in-pakistan", "therapy-in-urdu-online"]) {
+    const response = await render(`/blog/${slug}`);
+    assert.equal(response.status, 200, slug);
+
+    const html = await response.text();
+    assert.match(html, /href="\/therapists"/, slug);
+    assert.match(html, /href="\/therapy\/anxiety"/, slug);
+    assert.match(html, /"@type":"FAQPage"/, slug);
+    assert.match(html, /emergency/i, slug);
+    assert.doesNotMatch(html, /\]\(\//, `${slug} shows raw link syntax`);
+  }
+});
+
 test("removes starter preview code and metadata", async () => {
   const [page, layout, packageJson] = await Promise.all([
     readFile(new URL("../app/page.tsx", import.meta.url), "utf8"),

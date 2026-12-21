@@ -10,6 +10,44 @@ import { SiteFooter } from "../../components/SiteChrome";
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
 
+/** Turns [text](/path) into a link. Only site paths are linked; anything else stays plain text. */
+function Inline({ text }: { text: string }) {
+  const parts = text.split(/(\[[^\]]+\]\(\/[^)\s]*\))/g);
+
+  return (
+    <>
+      {parts.map((part, index) => {
+        const match = part.match(/^\[([^\]]+)\]\((\/[^)\s]*)\)$/);
+        return match ? (
+          <Link key={index} href={match[2]}>
+            {match[1]}
+          </Link>
+        ) : (
+          part
+        );
+      })}
+    </>
+  );
+}
+
+const plainText = (text: string) => text.replace(/\[([^\]]+)\]\(\/[^)\s]*\)/g, "$1");
+
+/** Questions under a "Frequently asked questions" heading, written as "Question? Answer." paragraphs. */
+function faqEntries(body: string) {
+  const blocks = body.trim().split(/\n\n+/).map((block) => block.trim());
+  const start = blocks.findIndex((block) => /^\*\*Frequently asked questions\*\*$/i.test(block));
+  if (start === -1) return [];
+
+  const entries: Array<{ question: string; answer: string }> = [];
+  for (const block of blocks.slice(start + 1)) {
+    if (block.startsWith("**")) break;
+    const split = block.indexOf("? ");
+    if (split === -1) continue;
+    entries.push({ question: plainText(block.slice(0, split + 1)), answer: plainText(block.slice(split + 2)) });
+  }
+  return entries;
+}
+
 function BlogBody({ body }: { body: string }) {
   const blocks = body.trim().split(/\n\n+/);
 
@@ -28,7 +66,7 @@ function BlogBody({ body }: { body: string }) {
           return (
             <ul key={index}>
               {lines.map((line, lineIndex) => (
-                <li key={lineIndex}>{line.slice(2)}</li>
+                <li key={lineIndex}><Inline text={line.slice(2)} /></li>
               ))}
             </ul>
           );
@@ -38,13 +76,13 @@ function BlogBody({ body }: { body: string }) {
           return (
             <ol key={index}>
               {lines.map((line, lineIndex) => (
-                <li key={lineIndex}>{line.replace(/^\d+\.\s/, "")}</li>
+                <li key={lineIndex}><Inline text={line.replace(/^\d+\.\s/, "")} /></li>
               ))}
             </ol>
           );
         }
 
-        return <p key={index}>{trimmed}</p>;
+        return <p key={index}><Inline text={trimmed} /></p>;
       })}
     </div>
   );
@@ -113,6 +151,19 @@ export default async function BlogPostPage({
     },
   };
 
+  const faq = faqEntries(post.body ?? "");
+  const faqSchema = faq.length
+    ? {
+        "@context": "https://schema.org",
+        "@type": "FAQPage",
+        mainEntity: faq.map((item) => ({
+          "@type": "Question",
+          name: item.question,
+          acceptedAnswer: { "@type": "Answer", text: item.answer },
+        })),
+      }
+    : null;
+
   return (
     <>
     <main className="blog-page" id="main-content">
@@ -120,6 +171,12 @@ export default async function BlogPostPage({
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(articleSchema).replaceAll("<", "\\u003c") }}
       />
+      {faqSchema ? (
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(faqSchema).replaceAll("<", "\\u003c") }}
+        />
+      ) : null}
       <section className="blog-hero">
         <nav className="site-nav" aria-label="Blog navigation">
           <Link className="brand" href="/">

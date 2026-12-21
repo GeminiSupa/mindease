@@ -19,6 +19,276 @@ export type BlogPost = {
 
 export const fallbackPosts: BlogPost[] = [
   {
+    id: "online-psychologist-in-pakistan",
+    slug: "online-psychologist-in-pakistan",
+    title: "Online psychologist in Pakistan: how to choose the right therapist",
+    excerpt:
+      "Looking for an online psychologist or therapist in Pakistan? What to check: qualifications, psychologist vs psychiatrist, language, fees and questions to ask.",
+    body: `Searching for an online therapist in Pakistan can feel overwhelming. There are directories, booking apps, social media pages and individual practitioners, and they do not all mean the same thing when they say "psychologist", "counsellor" or "therapist". This guide explains what to look for so you can choose someone qualified, comfortable to talk to and suited to what you are going through.
+
+It is written for people in Pakistan and for Pakistanis living abroad who would like to speak with a psychologist from home.
+
+**Is online therapy a real option?**
+
+For many common concerns, yes. Talking therapy for anxiety, low mood, stress, relationship difficulties and grief is widely offered by video, and the core of the work, a trusting conversation and a plan you build together, does not depend on sitting in the same room. Online sessions also remove travel time, make it easier to keep appointments around work and family, and let you choose a therapist from any city.
+
+Online therapy is not right for everyone. If you are in danger, if you need a medical assessment, or if you cannot find a private space to talk, in-person care may be better. A good therapist will tell you if they think so.
+
+**Psychologist, psychiatrist or counsellor: who should you see?**
+
+These words are often mixed up, so it helps to know the difference:
+
+- A clinical psychologist has studied psychology and trained in assessment and talking therapy. Psychologists do not prescribe medicine.
+- A psychiatrist is a medical doctor who specialises in mental health. Psychiatrists can diagnose and prescribe medicine, and some also offer therapy.
+- A counsellor or psychotherapist offers talking therapy. Training varies a lot, so it is worth asking about it.
+- "Therapist" is a general word. Anyone can use it, so look at the qualifications behind it.
+
+As a general rule, a psychologist is a good first step if you want to talk things through and learn ways to cope with worry, low mood, stress or relationship problems. See a psychiatrist or your doctor first if your symptoms are severe, if you think you may need medicine, or if you have new physical symptoms such as chest pain or fainting. Many people see both: a psychologist for therapy and a psychiatrist for medicine.
+
+**How to check a psychologist's qualifications**
+
+Before you book, look for clear answers to these questions:
+
+- What degree do they hold, and was it in clinical or counselling psychology?
+- Have they completed supervised clinical training?
+- How many years have they worked with clients, and with concerns like yours?
+- Are they registered with, or members of, any professional body? You can check what they tell you.
+- Which approaches do they use, such as cognitive behavioural therapy (CBT), schema therapy or family therapy?
+
+For psychiatrists, the Pakistan Medical and Dental Council lets you search for a doctor's registration online. For psychologists and counsellors, ask directly and expect a clear, open answer. A qualified professional will not mind.
+
+**Find someone who works with your concern**
+
+Psychologists often focus on particular areas. Look for someone who lists your concern, whether that is [anxiety and panic](/therapy/anxiety), [depression and low mood](/therapy/depression), [marriage and relationship problems](/therapy/relationships), [children and family](/therapy/child-and-family), [stress and burnout](/therapy/stress-and-burnout) or [trauma and grief](/therapy/trauma-and-grief). You can see all of these on the [therapy topics page](/therapy).
+
+If you are not sure what to call what you feel, that is fine. Describe it in your own words when you book. A short [self-check](/self-tests) on mood or anxiety can also help you put it into words, although it is for reflection only and does not give a diagnosis.
+
+**Choose a language you can think and feel in**
+
+Many people understand English well but find it easier to talk about feelings, family and faith in Urdu, Punjabi or a mix of languages. Speaking in the language you think in can make it easier to be honest and to be understood. Check which languages a therapist works in before you book. Our guide to [therapy in Urdu](/blog/therapy-in-urdu-online) explains this in more detail.
+
+**Fees and practical details**
+
+Fees for psychologists in Pakistan vary widely, depending on experience, qualifications and session length. Ask for the fee, the session length and the cancellation policy before you pay, and do not be shy about comparing. Our article on [psychologist fees in Pakistan](/blog/psychologist-fee-in-pakistan) explains what affects the price.
+
+Also check:
+
+- How sessions take place: video, audio or both
+- How you will receive the session link and how you pay
+- Whether times are shown in your own timezone if you live abroad
+- What happens if your internet or electricity cuts out during a session
+
+**Questions to ask in your first contact**
+
+1. Have you worked with people who have concerns like mine?
+2. What approach would you use, and how does a session usually go?
+3. Roughly how many sessions do people usually have?
+4. How do you keep my information private?
+5. What should I do if I am in crisis between sessions?
+
+**Signs a therapist is a good fit**
+
+After the first one or two sessions, you should feel listened to and respected, not judged. You should understand what you are working on together and why. It is normal to feel a little uncomfortable when you talk about hard things, but you should not feel pressured, dismissed or hurried. If the fit is not right, it is fine to try someone else.
+
+**Online therapy with MindEase**
+
+MindEase connects people in Pakistan and Pakistanis abroad with psychologists and counsellors by private video session. Each profile on our [therapists page](/therapists) shows the therapist's languages, experience, qualifications, focus areas and fee, so you can compare before you choose. Our therapists work in English, Urdu and Punjabi, with approaches such as CBT and schema therapy, and with individuals, couples and families.
+
+When you [book a session](/book), you can pick a therapist yourself or ask our coordinator to suggest one. The coordinator confirms the therapist, time and fee first, and payment is requested only after that.
+
+If you are in immediate danger or thinking about harming yourself, do not wait for an appointment. Contact local emergency services straight away (1122 in many parts of Pakistan) or go to the nearest hospital emergency department.
+
+**Frequently asked questions**
+
+Can I see a psychologist online in Pakistan? Yes. Many psychologists in Pakistan offer sessions by video, and you can book from any city or from abroad as long as you have a private space and a stable internet connection.
+
+Is online therapy as effective as in-person therapy? For many common concerns, such as anxiety, low mood and stress, talking therapy by video can work well. It depends on the person and the problem, and your therapist will tell you if in-person care would suit you better.
+
+Should I see a psychologist or a psychiatrist? A psychologist is usually a good first step for talking therapy. See a psychiatrist or your doctor if your symptoms are severe or you think you may need medicine. Psychologists do not prescribe.
+
+How do I know if a psychologist is qualified? Ask about their degree, supervised clinical training, experience and any registration or membership they hold. A qualified professional will answer openly.
+
+Can I talk to a psychologist in Urdu? Yes. Many psychologists in Pakistan work in Urdu, and some also work in Punjabi and other languages. Check the languages listed on a therapist's profile before you book.`,
+    image_url:
+      "https://images.unsplash.com/photo-1573497491208-6b1acb260507?auto=format&fit=crop&q=80&w=900&h=540",
+    published_at: "2026-12-21T12:00:00.000Z",
+  },
+  {
+    id: "psychologist-fee-in-pakistan",
+    slug: "psychologist-fee-in-pakistan",
+    title: "Psychologist fees in Pakistan: what online therapy costs and why",
+    excerpt:
+      "How much does a psychologist cost in Pakistan? What affects online therapy fees, how to compare them fairly and how to make therapy more affordable.",
+    body: `"How much does a psychologist charge in Pakistan?" is one of the first questions people ask when they think about therapy. It is a sensible question. Therapy is an investment of time and money, and it is easier to start when you know what to expect.
+
+The honest answer is that fees vary widely. This guide explains what affects the price, how to compare fees fairly and how to plan for the cost of online therapy in Pakistan or from abroad.
+
+**Why psychologist fees in Pakistan vary so much**
+
+If you look at booking sites and directories, you will see a large spread, from a few hundred rupees for a short consultation to several thousand rupees for a full session with an experienced clinician. A few things explain most of the difference:
+
+- Qualifications and training: a clinical psychologist with years of supervised training usually charges more than someone newly qualified.
+- Experience and specialism: therapists who focus on areas such as couples therapy, trauma or child counselling may charge more for that expertise.
+- Session length: some listings are for a 20 to 30 minute consultation, others for a 45 to 60 minute therapy session. Always compare the price per session length.
+- Type of session: an individual session, a couples session and a family session are often priced differently.
+- Setting: hospitals, private clinics, online platforms and independent practitioners each set their own fees.
+
+Online sessions are not always cheaper than in-person ones, because the therapist's time and training are the same. What you do save is travel time and cost.
+
+**How to compare therapy fees fairly**
+
+The cheapest option is not always the best value, and the most expensive is not always the best care. When comparing, ask:
+
+1. How long is the session?
+2. What are the therapist's qualifications and experience with my concern?
+3. Is the first session an assessment, and is it priced differently?
+4. What is the cancellation or rescheduling policy?
+5. Are there any extra charges, such as payment or platform fees?
+
+A therapist who is a good fit for your concern can often help you make progress in fewer sessions, which matters more than a small difference in the price of one session.
+
+**How many sessions will I need?**
+
+There is no fixed number. It depends on what you want help with, how long it has been going on and how much practice happens between sessions. Some people come for a few sessions to work on one clear problem. Others with longer-standing difficulties attend for several months. Structured approaches such as cognitive behavioural therapy (CBT) usually work towards agreed goals over a set number of sessions, while approaches such as schema therapy often take longer.
+
+It is reasonable to ask your therapist after the first session or two for a rough idea of how many sessions they suggest and how you will review progress together.
+
+**Ways to make therapy more affordable**
+
+- Ask whether sessions can be spaced out, for example every two weeks once things feel more stable.
+- Ask about reduced fees for students or people on low incomes. Some therapists offer them.
+- Do the practice between sessions. Much of the progress in therapy happens in daily life, not only in the session.
+- Use free tools to prepare, such as our [self-checks](/self-tests), so the first session can focus on what matters most.
+- If you are working, check whether your employer offers any wellbeing or counselling support.
+
+If cost is a worry, say so. A good therapist would rather plan sessions you can sustain than have you stop halfway.
+
+**Paying for therapy in Pakistan from abroad**
+
+Many Pakistanis abroad choose a psychologist in Pakistan because they want to talk in Urdu or Punjabi with someone who understands their culture and family life. Fees are usually set in Pakistani rupees, so it helps to know what a session costs in your own currency and how payment works across borders.
+
+On MindEase, fees are shown on each therapist's profile, and visitors abroad can also see an approximate amount in their local currency. If you live in the [UK](/uk), [Germany](/germany), [Italy](/italy) or [Portugal](/portugal), our country pages explain how online sessions work from there.
+
+**What you get for the fee**
+
+A therapy session is more than a conversation. The fee covers the therapist's training and experience, an assessment of what is going on, a plan that fits your goals, and their time and attention in a private, confidential space. Many therapists also spend time outside the session preparing and reviewing their notes.
+
+**Seeing fees before you book with MindEase**
+
+At MindEase, every profile on our [therapists page](/therapists) shows the fee the therapist has set, together with their languages, experience, qualifications and focus areas, so you can compare openly. When you [book a session](/book), our coordinator confirms the therapist, time and fee before anything is paid. Payment is requested only after the therapist and time are confirmed.
+
+If you are not sure where to start, our pages on [online anxiety therapy](/therapy/anxiety), [therapy for depression](/therapy/depression) and [marriage and relationship counselling](/therapy/relationships) explain what therapy for each concern usually involves.
+
+If you are in immediate danger or thinking about harming yourself, please contact local emergency services straight away (1122 in many parts of Pakistan) or go to the nearest hospital emergency department.
+
+**Frequently asked questions**
+
+How much does a psychologist cost in Pakistan? Fees vary widely with the psychologist's qualifications, experience, specialism and session length, from a few hundred rupees for a short consultation to several thousand rupees for a full session. Always check the session length and confirm the fee before booking.
+
+Is online therapy cheaper than in-person therapy? Not always. The therapist's time and training are the same, so fees are often similar. Online sessions do save you travel time and cost.
+
+Are couples or family sessions more expensive? They are often priced differently from individual sessions because they can be longer and involve more people. Ask the therapist for their fee for the type of session you need.
+
+How many therapy sessions will I need? It depends on your concern and goals. Some people need a few sessions, others several months. Ask your therapist for a rough plan after the first session or two.
+
+Can I pay for a session in Pakistan if I live abroad? Usually yes. Ask how payment works from your country before you book. On MindEase, payment is requested only after the therapist and time are confirmed.`,
+    image_url:
+      "https://images.unsplash.com/photo-1499209974431-9dddcece7f88?auto=format&fit=crop&q=80&w=900&h=540",
+    published_at: "2026-12-21T09:00:00.000Z",
+  },
+  {
+    id: "therapy-in-urdu-online",
+    slug: "therapy-in-urdu-online",
+    title: "Therapy in Urdu: how to find an Urdu-speaking therapist online",
+    excerpt:
+      "Want therapy in Urdu or Punjabi? Why language matters, how online therapy in Urdu works from Pakistan or abroad, and how to find an Urdu-speaking therapist.",
+    body: `For many people, the hardest feelings are the ones that do not translate. Words like ghabrahat, udaasi or dil bhaari capture something that "anxiety" or "sadness" can miss. If you grew up speaking Urdu or Punjabi at home, you may find that you can explain a problem in English but only really feel understood when you talk about it in your own language.
+
+That is why many people in Pakistan, and many Pakistanis in the UK, Europe, the Middle East and North America, look for therapy in Urdu. This guide explains why language matters, how online therapy in Urdu works and how to find an Urdu-speaking therapist who suits you.
+
+**Why language matters in therapy**
+
+Therapy works through conversation. The more freely you can express yourself, the easier it is for your therapist to understand what is really going on. Talking in your first language can help in several ways:
+
+- You can describe feelings and body sensations in the words that come naturally, without searching for a translation.
+- Memories from childhood and family life are often stored in the language you lived them in.
+- You can switch between Urdu, Punjabi and English mid-sentence, as many people do at home, without having to explain.
+- Prayers, sayings and expressions that matter to you can be part of the conversation.
+
+None of this means you must have therapy in Urdu. Some people prefer English, especially for topics that feel easier to discuss at a little distance. The point is to have the choice.
+
+**Why culture matters as much as language**
+
+An Urdu-speaking therapist who understands Pakistani family life can often grasp quickly what might take a long time to explain elsewhere: joint family pressures, the expectations around marriage, the weight of "log kya kahenge", caring for parents, or the pull between two cultures for people who live abroad. They can also respect the role of faith in your life without either ignoring it or imposing it.
+
+Understanding your culture does not mean agreeing with every family expectation. A good therapist will help you think through what you want, in a way that fits your values.
+
+**How online therapy in Urdu works**
+
+Online therapy in Urdu works the same way as any video therapy session:
+
+1. You choose a therapist who lists Urdu, or Urdu and Punjabi, among their languages.
+2. You agree a time. If you live abroad, check that the time is shown in your own timezone.
+3. Before the session, you find a private, quiet space and test your camera, microphone and internet.
+4. You join the session by video. The first session usually focuses on what brought you, your background and what you would like to change.
+
+Many people find it easier to open up from the comfort of home. If privacy at home is difficult, some people take sessions from a parked car, an empty office room or another space where they cannot be overheard.
+
+**What can you get help with in Urdu?**
+
+Urdu-speaking psychologists help with the same range of concerns as any other therapist, including:
+
+- [Anxiety, panic and overthinking](/therapy/anxiety)
+- [Depression and low mood](/therapy/depression)
+- [Marriage, couples and in-law difficulties](/therapy/relationships)
+- [Parenting and child counselling](/therapy/child-and-family)
+- [Stress and burnout](/therapy/stress-and-burnout)
+- [Trauma and grief](/therapy/trauma-and-grief)
+
+Approaches such as cognitive behavioural therapy (CBT) and schema therapy can be delivered in Urdu, and therapists often adapt examples and exercises so they fit daily life in Pakistan or in a Pakistani home abroad.
+
+**Therapy in Urdu for Pakistanis abroad**
+
+Living abroad can bring its own pressures: distance from parents, loneliness, visa and work stress, racism, raising children between two cultures, or grief for someone you could not be with at the end. Local services in your country may have few Urdu-speaking therapists, and waiting lists can be long.
+
+Speaking with a psychologist based in Pakistan is one option many families choose. It is important to know that a therapist in Pakistan is usually not registered or licensed in your country of residence, and they cannot replace local emergency or medical services. For urgent help, always use local services where you live. Our pages for the [UK](/uk), [Germany](/germany), [Italy](/italy) and [Portugal](/portugal) explain how online sessions from MindEase work in those countries.
+
+**How to choose an Urdu-speaking therapist**
+
+When you compare therapists, look for:
+
+- Urdu, and Punjabi if you want it, clearly listed among their languages
+- Qualifications and supervised clinical training in psychology or counselling
+- Experience with your concern
+- A clear fee and session length
+- A first conversation in which you feel listened to, not judged
+
+Our guide to [choosing an online psychologist in Pakistan](/blog/online-psychologist-in-pakistan) has a fuller checklist and questions to ask before you book.
+
+**Finding a therapist in Urdu with MindEase**
+
+MindEase connects people in Pakistan and Pakistanis abroad with psychologists and counsellors who work in English, Urdu and Punjabi. On our [therapists page](/therapists), each profile shows the therapist's languages, focus areas, experience, qualifications and fee. You can choose someone yourself or [book a session](/book) and ask our coordinator to suggest a therapist who speaks your language and works with your concern. Session times are shown in your own timezone.
+
+If you would like to reflect first, our short [self-checks](/self-tests) on mood and anxiety take a few minutes. They are for reflection and do not give a diagnosis.
+
+If you are in immediate danger or thinking about harming yourself, contact local emergency services straight away: 1122 in many parts of Pakistan, 999 in the UK or 112 in the European Union. In the UK you can also call Samaritans free on 116 123, at any time.
+
+**Frequently asked questions**
+
+Can I have therapy in Urdu online? Yes. Many psychologists offer therapy in Urdu by video, and you can join from Pakistan or from abroad with a private space and a stable internet connection.
+
+Can I mix Urdu, Punjabi and English in my sessions? Yes. Many people switch between languages naturally, and a therapist who speaks all of them will follow you.
+
+Is therapy in Urdu as effective as therapy in English? The language itself matters less than how freely you can express yourself and how well you and your therapist work together. If you think and feel in Urdu, therapy in Urdu may make it easier to open up.
+
+I live in the UK. Can I see an Urdu-speaking therapist in Pakistan? Yes, by video. Keep in mind that a therapist based in Pakistan is usually not registered in the UK, and for emergencies you should always use local services such as 999 or NHS 111.
+
+Will my family find out that I am in therapy? Therapy is confidential. Your therapist will explain the rare situations, such as a serious risk to your safety, in which they may need to share information. Choosing a private space for online sessions also helps protect your privacy.`,
+    image_url:
+      "https://images.unsplash.com/photo-1491438590914-bc09fcaaf77a?auto=format&fit=crop&q=80&w=900&h=540",
+    published_at: "2026-12-21T06:00:00.000Z",
+  },
+  {
     id: "ai-impact-on-mental-health",
     slug: "ai-impact-on-mental-health",
     title: "How AI is affecting mental health: risks and benefits",

@@ -1763,6 +1763,17 @@ dd {
   margin-top: 8px;
 }
 
+.blog-article-body a {
+  color: var(--teal-dark);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.blog-article-body a:hover {
+  color: var(--teal);
+}
+
 .blog-source-note {
   background: #eef8f6;
   border: 1px solid #c9e6e1;
