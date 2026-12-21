@@ -33,8 +33,8 @@ const supportFormats = [
   ["Online Psychiatrist", "PMDC-licensed psychiatrists for assessment and medication guidance when clinically appropriate.", "/therapists", "Find a psychiatrist"],
   ["Online Psychologist", "Qualified psychologists for evidence-based talk therapy and counselling.", "/therapists", "Meet psychologists"],
   ["Therapy & Counselling", "Structured video or audio sessions for low mood, worry, and everyday life challenges.", "/therapists", "Find a counsellor"],
-  ["Child & Teen Specialists", "Specialists for behaviour, school, family, and emotional concerns affecting young people.", "/therapists", "Explore specialists"],
-  ["Relationship & Marriage", "Counselling for couples and families working through conflict, trust, and communication.", "/therapists", "Find relationship support"],
+  ["Child & Teen Specialists", "Specialists for behaviour, school, family, and emotional concerns affecting young people.", "/therapy/child-and-family", "Explore child and family therapy"],
+  ["Relationship & Marriage", "Counselling for couples and families working through conflict, trust, and communication.", "/therapy/relationships", "Explore relationship counselling"],
   ["Text Chat Counselling", "Prefer to write? Ask the coordinator which clinicians currently offer text-based support.", "#contact", "Ask about text support"],
   ["International Panel", "Consult experienced clinicians from abroad, designed for Pakistanis at home and overseas.", "/therapists", "View international panel"],
   ["Corporate Wellness", "Employee wellbeing programmes, webinars, and workplace emotional wellbeing assessments.", "#contact", "Discuss a programme"],
@@ -148,11 +148,10 @@ export default async function Home({
 
         <div className="hero-layout">
           <div className="hero-copy" data-animate="fade-up">
-            <p className="eyebrow">Online therapy, made more human</p>
-            <h1>Find a therapist who fits your <span className="text-gradient">concern, language, and schedule.</span></h1>
+            <h1>Online therapy with psychologists <span className="text-gradient">in Pakistan</span></h1>
             <p className="hero-lede">
-              Meet a psychologist or therapist online, from anywhere in Pakistan or abroad. Compare their
-              qualifications, languages and fees, or let us suggest someone.
+              Find a therapist who fits your language, budget and schedule. Compare qualifications and session fees,
+              or ask our coordinator to help you choose a therapist for a private video session.
             </p>
             <div className="hero-actions">
               <Link className="primary-btn" href="/book">Book a session</Link>
@@ -168,7 +167,7 @@ export default async function Home({
               {lowestFee ? (
                 <span className="trust-highlight">Sessions from {feeWithLocal(lowestFee, "PKR", local)}</span>
               ) : null}
-              <span>Approved profiles</span>
+              <Link href="/about">How we approve therapist profiles</Link>
               <span>Free private matching</span>
               <span>Urdu &amp; English</span>
             </div>

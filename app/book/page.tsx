@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { headers } from "next/headers";
 import { SiteFooter, SiteHeader } from "../components/SiteChrome";
 import { getLocalPricing } from "../local-currency";
@@ -49,6 +50,12 @@ export default async function BookPage({ searchParams }: { searchParams: Promise
               <li><strong>You pay</strong><span>Only after the session is confirmed. Never share a PIN or one-time code.</span></li>
               <li><strong>You join online</strong><span>You get a private link. The video room opens 15 minutes before the start.</span></li>
             </ol>
+            <h2>Before you choose</h2>
+            <ul>
+              <li><Link href="/blog/psychologist-fee-in-pakistan">How much does online therapy cost in Pakistan?</Link></li>
+              <li><Link href="/blog/therapy-in-urdu-online">What to expect from therapy in Urdu</Link></li>
+              <li><Link href="/blog/online-psychologist-in-pakistan">How to choose an online psychologist</Link></li>
+            </ul>
             <p>MindEase is not an emergency service. If someone is in immediate danger, contact local emergency services or go to the nearest hospital.</p>
           </aside>
         </div>

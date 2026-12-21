@@ -244,6 +244,8 @@ export default async function BlogPostPage({
             </aside>
           ) : null}
           <div className="blog-article-actions">
+            <Link className="ghost-btn" href="/therapists">Compare therapists and fees</Link>
+            <Link className="ghost-btn" href="/therapy">Explore therapy by concern</Link>
             <Link className="primary-btn" href="/book">
               Book a session
             </Link>
