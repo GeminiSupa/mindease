@@ -48,6 +48,7 @@ export async function CountryPage({ country }: { country: Country }) {
         </section>
         <AbroadTherapists heading="Therapists who speak Urdu" local={local} money={country.money} therapists={therapists} />
         <GoodToKnow country={country} />
+        <section><h2>Common questions</h2><h3>How can I check a therapist’s training?</h3><p>Open their profile for qualifications and any professional registration. Ask the coordinator about suitability for clients in {country.name} before booking.</p><h3>Can I choose someone by language or concern?</h3><p>Browse <Link href="/therapy-in-urdu">Urdu-speaking therapists</Link> or <Link href="/therapy">find support by concern</Link>. The coordinator confirms availability, fee and time with you.</p></section>
         <UrgentHelp country={country} />
         <p className="page-small">{country.publicHelp}</p>
         <section>

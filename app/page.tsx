@@ -614,6 +614,13 @@ export default async function Home({
 
       <HomeLeadPopup whatsappHref={whatsappHref} hasWhatsApp={hasWhatsApp} />
 
+      <section className="section" aria-labelledby="booking-questions">
+        <h2 id="booking-questions">Questions before booking online therapy</h2>
+        <h3>Can I book from Lahore, Karachi or Islamabad?</h3>
+        <p>Yes. You can meet by video from any of these cities. See <Link href="/pakistan">how to arrange online therapy in Pakistan</Link>.</p>
+        <h3>Can I speak Urdu in my session?</h3>
+        <p>Browse <Link href="/therapy-in-urdu">therapists who list Urdu</Link> and compare their training and fees. A coordinator confirms your preferred therapist and time before you pay.</p>
+      </section>
       <footer className="compliance-footer">
         <div className="footer-identity">
           <a className="footer-brand" href="#top"><BrandMark onDark /><span><strong>MindEase Online Clinic</strong><small>Confidential online therapy coordination.</small></span></a>

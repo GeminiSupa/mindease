@@ -47,6 +47,18 @@ test("server-renders the MindEase clinic landing page", async () => {
   assert.doesNotMatch(html, /codex-preview|react-loading-skeleton|SkeletonPreview/i);
 });
 
+test("booking guides render a canonical page, booking link and fees for each audience", async () => {
+  for (const path of ["/pakistan", "/therapy-in-urdu"]) {
+    const response = await render(path);
+    assert.equal(response.status, 200);
+    const html = await response.text();
+    assert.equal([...html.matchAll(/<h1\b/g)].length, 1);
+    assert.ok(html.includes(`href="https://www.mindeasetherapy.online${path}"`));
+    assert.match(html, /href="\/book"/);
+    assert.match(html, /What does a session cost/);
+  }
+});
+
 test("renders blog links and FAQ structured data", async () => {
   for (const slug of ["online-psychologist-in-pakistan", "psychologist-fee-in-pakistan", "therapy-in-urdu-online"]) {
     const response = await render(`/blog/${slug}`);

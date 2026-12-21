@@ -67,6 +67,7 @@ export default async function TopicPage({ params, searchParams }: Props) {
               {matched.map((item) => (
                 <Link href={`/therapists/${item.slug}`} key={item.id}>
                   <TherapistPhoto name={item.full_name} size={64} src={item.profile_image_url} />
+                  {item.qualifications && <span>{item.qualifications}</span>}
                   <div><h3>{item.full_name}</h3><p>{item.title}</p><small>{[experienceLabel(item.years_experience), cleanLanguages(item.languages).slice(0, 3).join(", "), Number(item.session_fee) > 0 ? feeWithLocal(Number(item.session_fee), item.currency ?? "PKR", local) : ""].filter(Boolean).join(" · ")}</small></div>
                 </Link>
               ))}
@@ -74,6 +75,7 @@ export default async function TopicPage({ params, searchParams }: Props) {
           </section>
         ) : null}
         <section className="is-text"><h2>Your first session</h2><p>{topic.firstSession}</p></section>
+        <p>Compare training, languages and session fees on each <Link href="/therapists">therapist profile</Link>. You can also <Link href="/therapy-in-urdu">choose an Urdu-speaking therapist</Link>. A coordinator confirms your fee and appointment before you pay, then you receive a private video link.</p>
         <section className="is-text"><h2>Common questions</h2>{topic.questions.map(([question, answer]) => <div className="topic-question" key={question}><h3>{question}</h3><p>{answer}</p></div>)}</section>
         {topic.selfCheck ? <div className="page-band"><div><h2>Not ready to talk yet?</h2><p>A short self-check can help you put it into words. It is not a diagnosis.</p></div><Link className="page-btn is-quiet" href={`/self-tests#${topic.selfCheck[0]}`}>{topic.selfCheck[1]}</Link></div> : null}
         <p className="page-small">This page is general information, not medical advice. MindEase is not an emergency service.</p>

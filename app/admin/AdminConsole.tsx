@@ -2130,6 +2130,7 @@ export function AdminConsole() {
                   onChange={(event) => updateBlogField("body", event.target.value)}
                   placeholder="Write the article here."
                 />
+                <small>To credit a clinician who wrote or reviewed this article, start with “Written by: [Name](/therapists/profile-slug)” or “Clinically reviewed by: [Name](/therapists/profile-slug)” on its own line. Use their actual profile link.</small>
               </label>
               <button disabled={saving || !blogForm.title} type="submit">
                 {saving ? "Saving..." : "Save blog post"}

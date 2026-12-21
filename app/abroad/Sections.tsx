@@ -20,6 +20,7 @@ export function AbroadTherapists({ heading, therapists, local, money }: { headin
             <TherapistPhoto name={item.full_name} size={64} src={item.profile_image_url} />
             <div>
               <h3>{item.full_name}</h3>
+              {item.qualifications && <p>{item.qualifications}</p>}
               <p>{focusAreas(item.specialization, 3).join(", ")}</p>
               <small>{[experienceLabel(item.years_experience), cleanLanguages(item.languages).slice(0, 3).join(", "), Number(item.session_fee) > 0 ? feeWithLocal(Number(item.session_fee), item.currency ?? "PKR", local) : ""].filter(Boolean).join(" · ")}</small>
             </div>

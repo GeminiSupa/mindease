@@ -53,6 +53,8 @@ export async function SiteFooter() {
         </div>
         <nav aria-label="Clinic">
           <strong>Clinic</strong>
+          <Link href="/pakistan">Online therapy in Pakistan</Link>
+          <Link href="/therapy-in-urdu">Urdu-speaking therapists</Link>
           <Link href="/therapists">Therapists</Link>
           <Link href="/therapy">What we help with</Link>
           <Link href="/book">Book a session</Link>

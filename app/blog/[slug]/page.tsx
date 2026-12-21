@@ -134,6 +134,11 @@ export default async function BlogPostPage({
   }
 
   const articleUrl = `${SITE_URL}/blog/${post.slug}`;
+  // Editors may credit a participating clinician using a first-line profile link.
+  const body = post.body ?? "";
+  const credit = /^(Written by|Clinically reviewed by): \[([^\]\r\n]+)\]\((\/therapists\/[a-z0-9-]+)\)\s*(?:\r?\n|$)/.exec(body);
+  const articleBody = credit ? body.slice(credit[0].length) : body;
+  const clinician = credit && { "@type": "Person", name: credit[2], url: SITE_URL + credit[3] };
   const articleSchema = {
     "@context": "https://schema.org",
     "@type": "Article",
@@ -143,7 +148,7 @@ export default async function BlogPostPage({
     datePublished: post.published_at,
     dateModified: post.published_at,
     mainEntityOfPage: articleUrl,
-    author: { "@type": "Organization", name: SITE_NAME },
+    author: credit?.[1] === "Written by" ? clinician : { "@type": "Organization", name: SITE_NAME },
     publisher: {
       "@type": "Organization",
       name: SITE_NAME,
@@ -208,6 +213,7 @@ export default async function BlogPostPage({
               : "Wellbeing journal"}
           </span>
           <h1>{post.title}</h1>
+          <p>{credit ? <>{credit[1]} <Link href={credit[3]}>{credit[2]}</Link></> : <>Published by <Link href="/about">{SITE_NAME}</Link></>}</p>
           {post.excerpt ? <p className="blog-article-excerpt">{post.excerpt}</p> : null}
         </div>
       </section>
@@ -226,7 +232,7 @@ export default async function BlogPostPage({
             priority
             unoptimized
           />
-          <BlogBody body={post.body ?? ""} />
+          <BlogBody body={articleBody} />
           {post.slug === "family-counselling-divorce-rate-pakistan" ? (
             <aside className="blog-source-note" aria-label="Article source">
               <strong>Source</strong>

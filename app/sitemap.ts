@@ -14,6 +14,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
   return [
     { url: SITE_URL, changeFrequency: "weekly", priority: 1 },
+    { url: `${SITE_URL}/pakistan` },
+    { url: `${SITE_URL}/therapy-in-urdu` },
     { url: `${SITE_URL}/therapists`, changeFrequency: "daily", priority: 0.9 },
     { url: `${SITE_URL}/book`, changeFrequency: "weekly", priority: 0.9 },
     { url: `${SITE_URL}/therapy`, changeFrequency: "monthly", priority: 0.8 },
