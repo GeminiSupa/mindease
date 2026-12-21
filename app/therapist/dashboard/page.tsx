@@ -132,6 +132,49 @@ const profileFieldNames: Record<string, string> = {
   registration_number: "Registration number",
 };
 
+/** Which form field holds each profile column. */
+const formFieldFor: Record<string, keyof ProfileForm> = {
+  title: "title",
+  qualifications: "qualifications",
+  bio: "bio",
+  specialization: "specialization",
+  languages: "languages",
+  profile_image_url: "profileImageUrl",
+  session_fee: "sessionFee",
+  country_of_origin: "countryOfOrigin",
+  country_code: "countryCode",
+  registration_body: "registrationBody",
+  registration_number: "registrationNumber",
+};
+
+function formValue(value: unknown) {
+  if (Array.isArray(value)) return value.join(", ");
+  return value === null || value === undefined ? "" : String(value);
+}
+
+function profileToForm(therapist: TherapistProfile, registration: DashboardData["registration"]): ProfileForm {
+  return {
+    title: therapist.title ?? "",
+    qualifications: therapist.qualifications ?? "",
+    bio: therapist.bio ?? "",
+    specialization: therapist.specialization ?? "",
+    languages: therapist.languages?.join(", ") ?? "Urdu, English",
+    profileImageUrl: therapist.profile_image_url ?? "",
+    sessionFee: therapist.session_fee ? String(therapist.session_fee) : "",
+    countryOfOrigin: therapist.country_of_origin ?? "Pakistan",
+    countryCode: therapist.country_code ?? "PK",
+    registrationBody: registration?.body ?? "",
+    registrationNumber: registration?.number ?? "",
+  };
+}
+
+/** Labels of the form fields that differ from another copy of the form. */
+function changedFields(form: ProfileForm, base: ProfileForm) {
+  return Object.entries(formFieldFor)
+    .filter(([, key]) => form[key].trim().replace(/\s*,\s*/g, ",") !== base[key].trim().replace(/\s*,\s*/g, ","))
+    .map(([field]) => profileFieldNames[field]);
+}
+
 function friendlyLabel(value: string) {
   const spaced = value.replace(/_/g, " ").trim();
   return spaced ? `${spaced.charAt(0).toUpperCase()}${spaced.slice(1)}` : "Not set";
@@ -172,6 +215,7 @@ export default function TherapistDashboard() {
   const [accountMessage, setAccountMessage] = useState<(InlineMessage & { form: "email" | "password" }) | null>(null);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [profileMessage, setProfileMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const [activeSection, setActiveSection] = useState<TherapistSection>("overview");
 
   const loadDashboard = useCallback(async (accessToken?: string) => {
@@ -191,19 +235,14 @@ export default function TherapistDashboard() {
     setDashboard(body);
     setLoadedAt(Date.now());
     if (therapist) {
-      setForm({
-        title: therapist.title ?? "",
-        qualifications: therapist.qualifications ?? "",
-        bio: therapist.bio ?? "",
-        specialization: therapist.specialization ?? "",
-        languages: therapist.languages?.join(", ") ?? "Urdu, English",
-        profileImageUrl: therapist.profile_image_url ?? "",
-        sessionFee: therapist.session_fee ? String(therapist.session_fee) : "",
-        countryOfOrigin: therapist.country_of_origin ?? "Pakistan",
-        countryCode: therapist.country_code ?? "PK",
-        registrationBody: body.registration?.body ?? "",
-        registrationNumber: body.registration?.number ?? "",
-      });
+      // Show the edits still waiting for approval, so the form matches what was sent.
+      const next = profileToForm(therapist, body.registration);
+      const waiting = body.changeRequests?.find((request) => request.status === "pending");
+      for (const [field, change] of Object.entries(waiting?.requestedChanges ?? {})) {
+        const key = formFieldFor[field];
+        if (key) next[key] = formValue(change);
+      }
+      setForm(next);
     }
     return body;
   }, []);
@@ -301,6 +340,7 @@ export default function TherapistDashboard() {
 
   function updateField(field: keyof ProfileForm, value: string) {
     setForm((current) => ({ ...current, [field]: value }));
+    setProfileMessage(null);
   }
 
   async function submitChanges(event: React.FormEvent) {
@@ -310,23 +350,24 @@ export default function TherapistDashboard() {
     setSaving(true);
     setError("");
     setNotice("");
+    setProfileMessage(null);
 
     try {
       const response = await fetch("/api/therapist/me", {
         method: "PATCH",
         headers: apiHeaders(session.access_token, true),
-        body: JSON.stringify(form),
+        body: JSON.stringify({ ...form, profileSubmit: true }),
       });
-      const body = (await response.json()) as { error?: string };
+      const body = (await response.json()) as { error?: string; withdrawn?: boolean };
 
       if (!response.ok) {
         throw new Error(body.error ?? "Could not submit profile changes.");
       }
 
-      setNotice("Profile changes submitted for admin approval. Public profile remains unchanged until approved.");
       await loadDashboard(session.access_token);
+      setProfileMessage({ ok: true, text: body.withdrawn ? "Your waiting edits were withdrawn." : "Sent. MindEase will review it soon." });
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not submit changes.");
+      setProfileMessage({ ok: false, text: err instanceof Error ? err.message : "Could not submit changes." });
     } finally {
       setSaving(false);
     }
@@ -451,7 +492,7 @@ export default function TherapistDashboard() {
       }
 
       updateField("profileImageUrl", String(body.url ?? ""));
-      setNotice("Photo uploaded. Submit profile edits to send it for admin approval.");
+      setProfileMessage({ ok: true, text: "Photo uploaded. Press Send below to send it for approval." });
     } catch (err) {
       setError(err instanceof Error ? err.message : "Upload failed.");
     } finally {
@@ -473,6 +514,16 @@ export default function TherapistDashboard() {
   const appointments = dashboard.appointments ?? [];
   const slots = dashboard.slots ?? [];
   const changeRequests = dashboard.changeRequests ?? [];
+  const waitingRequest = changeRequests.find((request) => request.status === "pending");
+  const liveForm = therapist ? profileToForm(therapist, dashboard.registration) : blankForm;
+  const waitingForm = { ...liveForm };
+  for (const [field, change] of Object.entries(waitingRequest?.requestedChanges ?? {})) {
+    const key = formFieldFor[field];
+    if (key) waitingForm[key] = formValue(change);
+  }
+  const waitingLabels = changedFields(waitingForm, liveForm);
+  const editedLabels = changedFields(form, waitingForm);
+  const pendingLabels = changedFields(form, liveForm);
   const activeSectionLabel =
     therapistSections.find((section) => section.id === activeSection)?.label ?? "Overview";
   const pendingReviewCount = changeRequests.filter((request) => request.status === "pending").length;
@@ -573,6 +624,12 @@ export default function TherapistDashboard() {
                 <h2>Update your public profile</h2>
               </div>
             </div>
+            {waitingRequest && waitingLabels.length > 0 ? (
+              <p className="profile-waiting" role="status">
+                <span aria-hidden="true">⏳</span>
+                <span><strong>Waiting for approval:</strong> {waitingLabels.join(", ")} · sent {whenLabel(waitingRequest.createdAt)}. Your public profile shows the old details until then.</span>
+              </p>
+            ) : null}
             <form className="admin-form-grid" onSubmit={submitChanges}>
               <label>
                 Professional title
@@ -638,7 +695,7 @@ export default function TherapistDashboard() {
                   type="file"
                 />
                 <strong>{saving ? "Uploading or saving..." : form.profileImageUrl ? "Choose a new photo to replace this one" : "Choose photo from device"}</strong>
-                <small>After upload, submit the profile edits below. The new photo goes live only after admin approval, and your old photo is then deleted.</small>
+                <small>Goes live after MindEase approves it. Your old photo is then deleted.</small>
               </label>
               {form.profileImageUrl ? (
                 <p className="wide-field photo-remove-row">
@@ -647,7 +704,6 @@ export default function TherapistDashboard() {
                     disabled={saving}
                     onClick={() => {
                       updateField("profileImageUrl", "");
-                      setNotice("Photo removed from the form. Submit profile edits to send the removal for admin approval.");
                     }}
                     type="button"
                   >
@@ -656,8 +712,8 @@ export default function TherapistDashboard() {
                 </p>
               ) : therapist?.profile_image_url ? (
                 <p className="wide-field photo-remove-row">
-                  <small>Your photo will be removed once you submit and an admin approves.</small>{" "}
-                  <button className="secondary" disabled={saving} onClick={() => { updateField("profileImageUrl", therapist.profile_image_url ?? ""); setNotice(""); }} type="button">
+                  <small>Your photo will be removed once you send this and MindEase approves.</small>{" "}
+                  <button className="secondary" disabled={saving} onClick={() => { updateField("profileImageUrl", therapist.profile_image_url ?? ""); }} type="button">
                     Keep my photo
                   </button>
                 </p>
@@ -685,7 +741,26 @@ export default function TherapistDashboard() {
                   <small>Uses your title, qualifications, focus areas and languages. It won&apos;t add facts you didn&apos;t give. Nothing goes public until you submit and MindEase approves it.</small>
                 </span>
               </label>
-              <button disabled={saving} type="submit">{saving ? "Submitting..." : "Submit edits for approval"}</button>
+              <div className="profile-submit-bar wide-field">
+                <span aria-live="polite" className={profileMessage ? `inline-message ${profileMessage.ok ? "ok" : "bad"}` : "profile-submit-summary"} role={profileMessage && !profileMessage.ok ? "alert" : undefined}>
+                  {profileMessage
+                    ? profileMessage.text
+                    : editedLabels.length > 0
+                      ? `Changed: ${editedLabels.join(", ")}`
+                      : waitingRequest
+                        ? "No new edits since you last sent."
+                        : "No changes yet."}
+                </span>
+                <button disabled={saving || editedLabels.length === 0} type="submit">
+                  {saving
+                    ? "Sending..."
+                    : waitingRequest && pendingLabels.length === 0
+                      ? "Withdraw waiting edits"
+                      : waitingRequest
+                        ? "Update waiting edits"
+                        : `Send ${editedLabels.length || ""} ${editedLabels.length === 1 ? "change" : "changes"} for approval`.replace("  ", " ")}
+                </button>
+              </div>
             </form>
           </article>
 
@@ -699,19 +774,21 @@ export default function TherapistDashboard() {
                 <h2>Submitted profile changes</h2>
               </div>
             </div>
-            <div className="admin-list">
+            <ul className="change-history">
               {changeRequests.map((request) => (
-                <div key={request.id}>
-                  <strong>{friendlyLabel(request.status)}</strong>
-                  <p>{request.createdAt ? whenLabel(request.createdAt) : "Submitted"}</p>
-                  <small>
+                <li key={request.id}>
+                  <span className={`change-status ${request.status}`}>{request.status === "pending" ? "Waiting" : friendlyLabel(request.status)}</span>
+                  <span className="change-fields">
                     {Object.keys(request.requestedChanges ?? {})
                       .map((field) => profileFieldNames[field] ?? friendlyLabel(field))
                       .join(", ") || "No changes listed"}
-                  </small>
-                  {request.adminNote ? <small>{request.adminNote}</small> : null}
-                </div>
+                    {request.adminNote ? <small>Note from MindEase: {request.adminNote}</small> : null}
+                  </span>
+                  <time>{request.createdAt ? whenLabel(request.createdAt) : ""}</time>
+                </li>
               ))}
+            </ul>
+            <div className="admin-list">
               {changeRequests.length === 0 ? (
                 <div className="empty-state compact">
                   <strong>No submitted changes.</strong>

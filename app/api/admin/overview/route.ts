@@ -112,6 +112,8 @@ type AdminOverview = {
     status: string;
     createdAt: string;
     changes: Record<string, unknown>;
+    /** The live value of each changed field, to show before and after. */
+    current: Record<string, unknown>;
   }>;
   blogPosts: Array<{
     id: string;
@@ -309,18 +311,22 @@ export async function GET(request: Request) {
     source: value(row, ["source"], ""),
   }));
 
+  const therapistRowById = new Map(therapistRows.map((row) => [value(row, ["id"], ""), row]));
   const pendingProfileChanges = changeRows.map((row) => {
     const therapistId = value(row, ["therapist_id"], "");
+    const changes =
+      row.requested_changes && typeof row.requested_changes === "object"
+        ? (row.requested_changes as Record<string, unknown>)
+        : {};
+    const live = therapistRowById.get(therapistId) ?? {};
     return {
+      current: Object.fromEntries(Object.keys(changes).map((field) => [field, live[field] ?? null])),
       id: value(row, ["id"], ""),
       therapistId,
       therapistName: therapistById.get(therapistId)?.name ?? "Therapist",
       status: value(row, ["status"], "pending"),
       createdAt: value(row, ["created_at"], ""),
-      changes:
-        row.requested_changes && typeof row.requested_changes === "object"
-          ? (row.requested_changes as Record<string, unknown>)
-          : {},
+      changes,
     };
   });
 

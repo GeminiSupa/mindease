@@ -2,6 +2,7 @@ import { isValidTimezone, utcToZonedInput, zonedTimeToUtc } from "../../../sessi
 import { calendarPath } from "../../_utils/calendar";
 import { chargedSessions } from "../../_utils/earnings";
 import {
+  deleteUnusedTherapistPhoto,
   getRows,
   getRowsResult,
   json,
@@ -20,6 +21,25 @@ type SlotDraft = {
 const MIN_SLOT_MINUTES = 20;
 const MAX_SLOT_MINUTES = 180;
 const MAX_RECURRENCE_COUNT = 12;
+
+const PROFILE_FIELDS = [
+  "title",
+  "qualifications",
+  "bio",
+  "specialization",
+  "languages",
+  "profile_image_url",
+  "session_fee",
+  "country_of_origin",
+  "country_code",
+];
+
+/** Treats empty, missing and null as the same, and compares lists item by item. */
+function sameProfileValue(next: unknown, saved: unknown) {
+  const flat = (item: unknown) =>
+    Array.isArray(item) ? item.map(String).join("\u0000") : item === null || item === undefined ? "" : String(item).trim();
+  return flat(next) === flat(saved);
+}
 
 function normalizeProfileChanges(body: Record<string, unknown>) {
   const languages =
@@ -229,22 +249,25 @@ export async function PATCH(request: Request) {
     return json({ therapist: Array.isArray(result) ? result[0] : result });
   }
 
-  const profileChanges = Object.fromEntries(
+  const profileChanges: Record<string, unknown> = Object.fromEntries(
     Object.entries(normalizeProfileChanges(body)).filter(([, next]) => next !== undefined),
   );
-  // The form always sends the registration. Keep it only when it changed, so an unrelated edit
-  // does not undo the "checked" mark, and never before the columns exist.
-  // The photo is sent every time as well: keep it only when it was replaced or removed.
-  if (["registration_body", "registration_number", "profile_image_url"].some((field) => field in profileChanges)) {
-    const { rows: [saved] } = await getRowsResult("therapists", `id=eq.${encodeURIComponent(therapistId)}&select=registration_body,registration_number,profile_image_url&limit=1`);
-    for (const field of ["registration_body", "registration_number"]) {
-      if (!saved || profileChanges[field] === value(saved, [field])) delete profileChanges[field];
-    }
-    if ("profile_image_url" in profileChanges && (profileChanges.profile_image_url ?? "") === value(saved ?? {}, ["profile_image_url"])) {
-      delete profileChanges.profile_image_url;
+  // The form sends the whole profile. Keep only what differs from the live profile, so the admin
+  // reviews just the real edits and an unrelated edit does not undo the registration "checked" mark.
+  if (Object.keys(profileChanges).length > 0) {
+    const [core, registration] = await Promise.all([
+      getRowsResult("therapists", `id=eq.${encodeURIComponent(therapistId)}&select=${PROFILE_FIELDS.join(",")}&limit=1`),
+      getRowsResult("therapists", `id=eq.${encodeURIComponent(therapistId)}&select=registration_body,registration_number&limit=1`),
+    ]);
+    if (core.error) return json({ error: "Your profile could not be read. Try again in a moment." }, 502);
+    const live = { ...core.rows[0], ...registration.rows[0] };
+    for (const field of Object.keys(profileChanges)) {
+      const isRegistration = field === "registration_body" || field === "registration_number";
+      if ((isRegistration && !registration.rows[0]) || sameProfileValue(profileChanges[field], live[field])) {
+        delete profileChanges[field];
+      }
     }
   }
-
   const slotStartsAt = typeof body.slotStartsAt === "string" ? body.slotStartsAt : "";
   const slotEndsAt = typeof body.slotEndsAt === "string" ? body.slotEndsAt : "";
   const slotType = body.slotType === "blocked" ? "blocked" : "available";
@@ -257,23 +280,53 @@ export async function PATCH(request: Request) {
 
   const results: Record<string, unknown> = {};
 
-  if (Object.keys(profileChanges).length > 0) {
-    const response = await serviceFetch("/rest/v1/therapist_profile_change_requests", {
-      method: "POST",
-      headers: { prefer: "return=representation" },
-      body: JSON.stringify({
-        therapist_id: therapistId,
-        user_id: session.user.id,
-        requested_changes: profileChanges,
-        status: "pending",
-      }),
-    });
-    const result = await response.json();
+  const isProfileSubmit = body.profileSubmit === true;
+  // One waiting request per therapist: a new submit replaces what is still waiting, so the admin
+  // sees a single, current set of edits. Fields set back to their live value drop out of it.
+  if (isProfileSubmit || Object.keys(profileChanges).length > 0) {
+    const { rows: waiting, error: waitingError } = await getRowsResult(
+      "therapist_profile_change_requests",
+      `therapist_id=eq.${encodeURIComponent(therapistId)}&status=eq.pending&select=id,requested_changes&order=created_at.desc`,
+    );
+    if (waitingError) return json({ error: "Your waiting edits could not be read. Try again in a moment." }, 502);
+    const [current, ...older] = waiting;
+    const replacedPhotos = waiting
+      .map((row) => (row.requested_changes as Record<string, unknown> | null)?.profile_image_url)
+      .filter((url) => url && url !== profileChanges.profile_image_url);
 
-    if (!response.ok) {
-      return json({ error: result?.message ?? "Could not submit profile changes." }, response.status);
+    if (Object.keys(profileChanges).length === 0) {
+      if (!current) return json({ error: "Nothing has changed yet. Edit a field, then submit." }, 400);
+      // Everything was set back to the live profile: withdraw the waiting edits.
+      await serviceFetch(`/rest/v1/therapist_profile_change_requests?therapist_id=eq.${encodeURIComponent(therapistId)}&status=eq.pending`, { method: "DELETE" });
+      results.withdrawn = true;
+    } else {
+      const response = current
+        ? await serviceFetch(`/rest/v1/therapist_profile_change_requests?id=eq.${encodeURIComponent(value(current, ["id"]))}`, {
+            method: "PATCH",
+            headers: { prefer: "return=representation" },
+            body: JSON.stringify({ requested_changes: profileChanges, created_at: new Date().toISOString() }),
+          })
+        : await serviceFetch("/rest/v1/therapist_profile_change_requests", {
+            method: "POST",
+            headers: { prefer: "return=representation" },
+            body: JSON.stringify({
+              therapist_id: therapistId,
+              user_id: session.user.id,
+              requested_changes: profileChanges,
+              status: "pending",
+            }),
+          });
+      const result = await response.json();
+
+      if (!response.ok) {
+        return json({ error: result?.message ?? "Could not submit profile changes." }, response.status);
+      }
+      results.profileChangeRequest = Array.isArray(result) ? result[0] : result;
+      for (const row of older) {
+        await serviceFetch(`/rest/v1/therapist_profile_change_requests?id=eq.${encodeURIComponent(value(row, ["id"]))}`, { method: "DELETE" });
+      }
     }
-    results.profileChangeRequest = Array.isArray(result) ? result[0] : result;
+    for (const url of replacedPhotos) await deleteUnusedTherapistPhoto(url, therapistId);
   }
 
   if (slotStartsAt && slotEndsAt) {

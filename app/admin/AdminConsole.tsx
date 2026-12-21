@@ -138,6 +138,7 @@ type Overview = {
     status: string;
     createdAt: string;
     changes: Record<string, unknown>;
+    current?: Record<string, unknown>;
   }>;
   blogPosts?: Array<{
     id: string;
@@ -314,6 +315,43 @@ function displayProfileChange(value: unknown) {
   if (typeof value === "boolean") return value ? "Yes" : "No";
   if (value === null || value === undefined || value === "") return "Not set";
   return String(value);
+}
+
+/** One changed profile field: photos side by side, short text inline, long text folded. */
+function ProfileDiffRow({ field, before, next, name }: { field: string; before: unknown; next: unknown; name: string }) {
+  const label = profileFieldNames[field] ?? friendlyLabel(field);
+  if (field === "profile_image_url") {
+    const photo = (src: unknown, alt: string) =>
+      src ? <Image alt={alt} height={64} src={String(src)} unoptimized width={64} /> : <span className="profile-diff-none">No photo</span>;
+    return (
+      <div>
+        <dt>{label}</dt>
+        <dd className="profile-diff-photos">{photo(before, `Current photo of ${name}`)}<span aria-label="changes to">→</span>{photo(next, `New photo for ${name}`)}</dd>
+      </div>
+    );
+  }
+  const oldText = displayProfileChange(before);
+  const newText = displayProfileChange(next);
+  if (newText.length > 90 || oldText.length > 90) {
+    return (
+      <div>
+        <dt>{label}</dt>
+        <dd>
+          <details>
+            <summary>{newText.slice(0, 90)}{newText.length > 90 ? "…" : ""}</summary>
+            <p><b>New:</b> {newText}</p>
+            <p className="profile-diff-old"><b>Now:</b> {oldText}</p>
+          </details>
+        </dd>
+      </div>
+    );
+  }
+  return (
+    <div>
+      <dt>{label}</dt>
+      <dd><span className="profile-diff-old">{oldText}</span> → <strong>{newText}</strong></dd>
+    </div>
+  );
 }
 
 /** Shown next to the fee. Other states need no note. */
@@ -1619,24 +1657,12 @@ export function AdminConsole() {
                 .map((change) => (
                   <div key={change.id}>
                     <strong>{change.therapistName}</strong>
-                    <p>{change.createdAt ? whenLabel(change.createdAt) : "Submitted"}</p>
-                    <small>{Object.keys(change.changes).length} profile {Object.keys(change.changes).length === 1 ? "field" : "fields"} changed</small>
-                    <div className="admin-change-summary">
-                      {Object.entries(change.changes).map(([field, value]) => (
-                        <div key={field}>
-                          <span>{profileFieldNames[field] ?? friendlyLabel(field)}</span>
-                          {field === "profile_image_url" ? (
-                            value ? (
-                              <strong><Image alt={`New photo for ${change.therapistName}`} height={96} src={String(value)} style={{ borderRadius: 12, objectFit: "cover" }} unoptimized width={96} /></strong>
-                            ) : (
-                              <strong>Remove current photo</strong>
-                            )
-                          ) : (
-                            <strong>{displayProfileChange(value)}</strong>
-                          )}
-                        </div>
+                    <small>{Object.keys(change.changes).length} {Object.keys(change.changes).length === 1 ? "field" : "fields"} changed · {change.createdAt ? whenLabel(change.createdAt) : "Submitted"}</small>
+                    <dl className="profile-diff">
+                      {Object.entries(change.changes).map(([field, next]) => (
+                        <ProfileDiffRow before={change.current?.[field]} field={field} key={field} name={change.therapistName} next={next} />
                       ))}
-                    </div>
+                    </dl>
                     <div className="admin-actions">
                       <button
                         className="primary-action"
