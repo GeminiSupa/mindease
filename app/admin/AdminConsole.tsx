@@ -1625,7 +1625,15 @@ export function AdminConsole() {
                       {Object.entries(change.changes).map(([field, value]) => (
                         <div key={field}>
                           <span>{profileFieldNames[field] ?? friendlyLabel(field)}</span>
-                          <strong>{displayProfileChange(value)}</strong>
+                          {field === "profile_image_url" ? (
+                            value ? (
+                              <strong><Image alt={`New photo for ${change.therapistName}`} height={96} src={String(value)} style={{ borderRadius: 12, objectFit: "cover" }} unoptimized width={96} /></strong>
+                            ) : (
+                              <strong>Remove current photo</strong>
+                            )
+                          ) : (
+                            <strong>{displayProfileChange(value)}</strong>
+                          )}
                         </div>
                       ))}
                     </div>

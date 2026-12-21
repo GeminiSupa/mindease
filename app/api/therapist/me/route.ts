@@ -30,11 +30,14 @@ function normalizeProfileChanges(body: Record<string, unknown>) {
           .filter(Boolean)
       : undefined;
 
+  // An empty value asks to remove the photo; otherwise only our own therapist uploads are accepted.
+  const rawImageUrl = typeof body.profileImageUrl === "string" ? body.profileImageUrl.trim() : undefined;
   const profileImageUrl =
-    typeof body.profileImageUrl === "string" &&
-    body.profileImageUrl.includes("/storage/v1/object/public/mindease-media/therapists/")
-      ? body.profileImageUrl.trim()
-      : undefined;
+    rawImageUrl === ""
+      ? null
+      : rawImageUrl?.includes("/storage/v1/object/public/mindease-media/therapists/")
+        ? rawImageUrl
+        : undefined;
 
   return {
     title: typeof body.title === "string" ? body.title.trim() : undefined,
@@ -231,10 +234,14 @@ export async function PATCH(request: Request) {
   );
   // The form always sends the registration. Keep it only when it changed, so an unrelated edit
   // does not undo the "checked" mark, and never before the columns exist.
-  if ("registration_body" in profileChanges || "registration_number" in profileChanges) {
-    const { rows: [saved] } = await getRowsResult("therapists", `id=eq.${encodeURIComponent(therapistId)}&select=registration_body,registration_number&limit=1`);
+  // The photo is sent every time as well: keep it only when it was replaced or removed.
+  if (["registration_body", "registration_number", "profile_image_url"].some((field) => field in profileChanges)) {
+    const { rows: [saved] } = await getRowsResult("therapists", `id=eq.${encodeURIComponent(therapistId)}&select=registration_body,registration_number,profile_image_url&limit=1`);
     for (const field of ["registration_body", "registration_number"]) {
       if (!saved || profileChanges[field] === value(saved, [field])) delete profileChanges[field];
+    }
+    if ("profile_image_url" in profileChanges && (profileChanges.profile_image_url ?? "") === value(saved ?? {}, ["profile_image_url"])) {
+      delete profileChanges.profile_image_url;
     }
   }
 

@@ -296,3 +296,40 @@ export function money(amount: unknown) {
   if (typeof amount === "string" && amount.trim()) return amount;
   return "PKR 0";
 }
+
+const THERAPIST_PHOTO_PREFIX = `${SUPABASE_URL}/storage/v1/object/public/mindease-media/`;
+
+/**
+ * Deletes a therapist photo from storage once nothing uses it any more.
+ * Only files under therapists/ are touched; a failure is logged and never blocks the caller.
+ */
+export async function deleteUnusedTherapistPhoto(url: unknown, therapistId: string) {
+  if (typeof url !== "string" || !url.startsWith(THERAPIST_PHOTO_PREFIX)) return;
+  const path = decodeURI(url.slice(THERAPIST_PHOTO_PREFIX.length));
+  if (!path.startsWith("therapists/") || path.includes("..")) return;
+
+  const [live, pending] = await Promise.all([
+    getRowsResult("therapists", `profile_image_url=eq.${encodeURIComponent(url)}&select=id&limit=1`),
+    getRowsResult(
+      "therapist_profile_change_requests",
+      `therapist_id=eq.${encodeURIComponent(therapistId)}&status=eq.pending&select=requested_changes`,
+    ),
+  ]);
+  // When in doubt, keep the file.
+  if (live.error || pending.error) return;
+  const stillWanted = pending.rows.some((row) => {
+    const changes = row.requested_changes as RecordLike | null;
+    return changes?.profile_image_url === url;
+  });
+  if (live.rows.length > 0 || stillWanted) return;
+
+  try {
+    const response = await fetch(`${SUPABASE_URL}/storage/v1/object/mindease-media/${encodeURI(path)}`, {
+      method: "DELETE",
+      headers: serviceHeaders(),
+    });
+    if (!response.ok) console.error("Could not delete old therapist photo", path, response.status);
+  } catch (err) {
+    console.error("Could not delete old therapist photo", path, err);
+  }
+}

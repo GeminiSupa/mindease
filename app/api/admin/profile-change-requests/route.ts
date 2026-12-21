@@ -1,4 +1,5 @@
 import {
+  deleteUnusedTherapistPhoto,
   getRows,
   json,
   requireAdmin,
@@ -59,13 +60,19 @@ export async function PATCH(request: Request) {
   }
 
   let changes: Record<string, unknown> = {};
+  const therapistId =
+    typeof changeRequest.therapist_id === "string" ? changeRequest.therapist_id : "";
+  const requested = (changeRequest.requested_changes ?? {}) as Record<string, unknown>;
+  let previousPhoto: unknown = null;
 
   if (action === "approve") {
-    const therapistId =
-      typeof changeRequest.therapist_id === "string" ? changeRequest.therapist_id : "";
     changes = sanitizeChanges(body.editedChanges ?? changeRequest.requested_changes);
     // New registration details have not been checked yet, whatever was ticked before.
     if ("registration_body" in changes || "registration_number" in changes) changes.registration_checked_at = null;
+    if ("profile_image_url" in changes) {
+      const [current] = await getRows("therapists", `id=eq.${encodeURIComponent(therapistId)}&select=profile_image_url&limit=1`);
+      previousPhoto = current?.profile_image_url ?? null;
+    }
 
     const therapistResponse = await serviceFetch(
       `/rest/v1/therapists?id=eq.${encodeURIComponent(therapistId)}`,
@@ -99,6 +106,14 @@ export async function PATCH(request: Request) {
 
   if (!response.ok) {
     return json({ error: result?.message ?? "Could not update change request." }, response.status);
+  }
+
+  // A replaced or removed photo, or a declined new one, is deleted from storage once nothing uses it.
+  if (action === "approve" && "profile_image_url" in changes && previousPhoto !== changes.profile_image_url) {
+    await deleteUnusedTherapistPhoto(previousPhoto, therapistId);
+  }
+  if (action === "decline") {
+    await deleteUnusedTherapistPhoto(requested.profile_image_url, therapistId);
   }
 
   await writeAuditLog({

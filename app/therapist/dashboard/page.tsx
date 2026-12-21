@@ -632,13 +632,36 @@ export default function TherapistDashboard() {
                   disabled={saving}
                   onChange={(event) => {
                     const file = event.target.files?.[0];
+                    event.target.value = "";
                     if (file) void uploadProfilePhoto(file);
                   }}
                   type="file"
                 />
-                <strong>{saving ? "Uploading or saving..." : "Choose photo from device"}</strong>
-                <small>After upload, submit the profile edits below. The new photo goes live only after admin approval.</small>
+                <strong>{saving ? "Uploading or saving..." : form.profileImageUrl ? "Choose a new photo to replace this one" : "Choose photo from device"}</strong>
+                <small>After upload, submit the profile edits below. The new photo goes live only after admin approval, and your old photo is then deleted.</small>
               </label>
+              {form.profileImageUrl ? (
+                <p className="wide-field photo-remove-row">
+                  <button
+                    className="secondary"
+                    disabled={saving}
+                    onClick={() => {
+                      updateField("profileImageUrl", "");
+                      setNotice("Photo removed from the form. Submit profile edits to send the removal for admin approval.");
+                    }}
+                    type="button"
+                  >
+                    Remove photo
+                  </button>
+                </p>
+              ) : therapist?.profile_image_url ? (
+                <p className="wide-field photo-remove-row">
+                  <small>Your photo will be removed once you submit and an admin approves.</small>{" "}
+                  <button className="secondary" disabled={saving} onClick={() => { updateField("profileImageUrl", therapist.profile_image_url ?? ""); setNotice(""); }} type="button">
+                    Keep my photo
+                  </button>
+                </p>
+              ) : null}
               <label className="wide-field">
                 Bio
                 <textarea
