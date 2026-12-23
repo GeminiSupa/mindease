@@ -16,6 +16,8 @@ export type Topic = {
   match: RegExp;
   selfCheck?: [string, string];
   note?: string;
+  /** A longer article on the same concern. */
+  guide?: [string, string];
 };
 
 export const topics: Topic[] = [
@@ -36,6 +38,7 @@ export const topics: Topic[] = [
     ],
     match: /anxi|panic|ocd|phobia|cbt/i,
     selfCheck: ["anxiety-patterns", "Try the anxiety self-check"],
+    guide: ["/blog/anxiety-symptoms-and-how-therapy-helps", "Anxiety symptoms, causes and how therapy can help"],
   },
   {
     slug: "depression",

@@ -6,6 +6,10 @@ import { getBlogPostBySlug } from "../posts";
 import { SITE_NAME, SITE_URL } from "../../seo";
 import { BrandMark, BrandName } from "../../components/Brand";
 import { SiteFooter } from "../../components/SiteChrome";
+import TherapistPhoto from "../../components/TherapistPhoto";
+import { acceptsClients, getApprovedTherapists } from "../../therapist-data";
+import { cleanLanguages, experienceLabel } from "../../therapist-format";
+import { topics } from "../../therapy/topics";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -133,6 +137,11 @@ export default async function BlogPostPage({
     notFound();
   }
 
+  const topic = topics.find((item) => item.slug === post.topic);
+  const therapists = topic
+    ? (await getApprovedTherapists()).filter((item) => acceptsClients(item) && topic.match.test(item.specialization ?? "")).slice(0, 4)
+    : [];
+
   const articleUrl = `${SITE_URL}/blog/${post.slug}`;
   // Editors may credit a participating clinician using a first-line profile link.
   const body = post.body ?? "";
@@ -248,6 +257,24 @@ export default async function BlogPostPage({
                 View the official census table
               </a>
             </aside>
+          ) : null}
+          {topic && therapists.length ? (
+            <section className="blog-therapists" aria-labelledby="blog-therapists-title">
+              <h2 id="blog-therapists-title">Therapists who can help</h2>
+              <p>They list {topic.name.toLowerCase()} or a related approach as a focus. <Link href={`/therapy/${topic.slug}`}>See how therapy works for {topic.name.toLowerCase()}</Link>.</p>
+              <div>
+                {therapists.map((item) => (
+                  <Link href={`/therapists/${item.slug}`} key={item.id}>
+                    <TherapistPhoto name={item.full_name} size={56} src={item.profile_image_url} />
+                    <span>
+                      <strong>{item.full_name}</strong>
+                      <small>{item.title}</small>
+                      <small>{[experienceLabel(item.years_experience), cleanLanguages(item.languages).slice(0, 3).join(", ")].filter(Boolean).join(" · ")}</small>
+                    </span>
+                  </Link>
+                ))}
+              </div>
+            </section>
           ) : null}
           <div className="blog-article-actions">
             <Link className="ghost-btn" href="/therapists">Compare therapists and fees</Link>

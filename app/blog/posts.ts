@@ -15,9 +15,116 @@ export type BlogPost = {
   body?: string;
   image_url?: string;
   published_at?: string;
+  /** Slug of the matching /therapy page. The article then lists therapists who work with that concern. */
+  topic?: string;
 };
 
 export const fallbackPosts: BlogPost[] = [
+  {
+    id: "anxiety-symptoms-and-how-therapy-helps",
+    slug: "anxiety-symptoms-and-how-therapy-helps",
+    title: "Anxiety: symptoms, causes and how therapy can help",
+    excerpt:
+      "Racing thoughts, a tight chest or constant worry? Learn the common symptoms of anxiety, what can help today and how an online psychologist can support you.",
+    topic: "anxiety",
+    body: `Your heart races before a phone call. You lie awake going over a conversation from last week. Someone at home says "zyada mat socho", but the worry does not switch off. If this sounds familiar, you are not weak and you are not alone. Anxiety is one of the most common mental health concerns, and it can be treated.
+
+This guide explains what anxiety feels like, why it happens, what you can try today and how the psychologists and counsellors at MindEase can help.
+
+**What is anxiety?**
+
+Anxiety is your body's alarm system. It prepares you to deal with danger, so some anxiety before an exam, a job interview or a big family decision is normal and usually passes.
+
+It becomes a problem when the alarm keeps ringing without a clear danger, feels much bigger than the situation, or stops you doing things that matter to you. In Urdu, many people describe it as ghabrahat, bechaini or a constant pressure on the chest.
+
+**Common symptoms of anxiety**
+
+Anxiety affects the body, thoughts and behaviour. You may notice:
+
+- A racing heart, tight chest, sweating, shaking or an upset stomach
+- Worry that is hard to control, or always expecting the worst
+- Overthinking conversations, decisions or your health
+- Trouble falling asleep, tiredness or poor concentration
+- Feeling restless, irritable or on edge
+- Avoiding calls, crowds, travel, driving or social events
+- Asking others for reassurance again and again
+
+Some physical illnesses, medicines and too much caffeine can cause similar symptoms. See a doctor if your symptoms are new or you are unsure. Get urgent medical help for chest pain, fainting or trouble breathing, and do not assume it is only anxiety.
+
+**Types of anxiety**
+
+- Generalised anxiety: worry about many everyday things, such as money, health, work or family, on most days
+- Panic attacks: sudden waves of intense fear with strong body symptoms, often followed by fear of the next one
+- Social anxiety: strong fear of being judged or embarrassed in front of others
+- Phobias: intense fear of a specific thing or situation, such as flying, heights or needles
+- Health anxiety: ongoing fear of being seriously ill, even after tests are clear
+
+You do not need to know which one fits you before you ask for help. Working that out is part of a professional assessment.
+
+**What causes anxiety?**
+
+There is rarely one single cause. Family history, temperament, long periods of stress, painful experiences and physical health can all play a part. Daily pressures add to it: exams, job insecurity, money, marriage expectations, conflict at home, caring for relatives or living far from family.
+
+Avoidance often keeps anxiety going. Staying away from what you fear brings quick relief, but it also teaches your mind that the situation really was dangerous. This is one of the patterns therapy can help you change.
+
+**What can help with anxiety right now**
+
+1. Slow your breathing. Breathe in gently, then make the breath out a little longer than the breath in. Continue for a few minutes.
+2. Ground yourself. Name five things you can see, four you can touch and three you can hear.
+3. Write the worry down. Ask whether it is a problem you can act on today or a "what if" you cannot solve tonight.
+4. Take one small step towards something you have been avoiding, instead of waiting to feel completely ready.
+5. Look after the basics: regular sleep, meals, movement and less caffeine. Our article on [stress and sleep](/blog/sleep-and-stress) has more ideas.
+6. Tell one person you trust how you have been feeling.
+
+These steps can ease the moment, but they do not replace treatment if anxiety keeps returning.
+
+**When should you see a psychologist for anxiety?**
+
+Consider talking to someone if worry has been there on most days for several weeks, if you have panic attacks, if you are avoiding things you need or want to do, or if your sleep, studies, work or relationships are suffering. You do not have to wait until it becomes severe.
+
+Not sure yet? Our free [anxiety self-check](/self-tests#anxiety-patterns) takes about two minutes. It is for reflection and does not give a diagnosis, but it can help you find the words for a first conversation.
+
+**How MindEase therapists help with anxiety**
+
+Our psychologists and counsellors meet you by private video session. The plan depends on you and the therapist you choose, but [online therapy for anxiety](/therapy/anxiety) can involve:
+
+- Understanding your pattern: what sets off the anxiety, what it makes you do and what keeps it going
+- Working with anxious thoughts: noticing them and testing them against the facts, a central part of cognitive behavioural therapy (CBT)
+- Facing fears gradually: small steps you agree together, at a pace you can manage
+- Handling panic: learning what is happening in your body and how to ride out the wave
+- Looking at the wider picture: [stress and burnout](/therapy/stress-and-burnout), [relationship problems](/therapy/relationships), [low mood](/therapy/depression) or [past trauma](/therapy/trauma-and-grief) that may be feeding the anxiety
+- Planning ahead: knowing your early signs and what to do if anxiety returns
+
+You can talk in English or Urdu, and some therapists offer other languages too. If the words come more easily in Urdu, see [therapy in Urdu](/therapy-in-urdu).
+
+Psychologists do not prescribe medicine. If medicine might help, a psychiatrist or your doctor can advise you, and some people use both therapy and medicine.
+
+**How to start with MindEase**
+
+1. Compare profiles on our [therapists page](/therapists). Each one shows the therapist's focus areas, languages and fee.
+2. [Book a session](/book) with the therapist you prefer, or ask our coordinator to suggest someone who works with anxiety.
+3. Confirm the therapist, time and fee with the coordinator. You pay only after that.
+4. Join by video from a private place, in [Pakistan](/pakistan) or abroad.
+
+New to therapy? Read [what happens in a first therapy session](/blog/first-therapy-session), or see our guide to [psychologist fees in Pakistan](/blog/psychologist-fee-in-pakistan).
+
+If you are in immediate danger or thinking about harming yourself, do not wait for an appointment. Contact local emergency services straight away (1122 in many parts of Pakistan) or go to the nearest hospital emergency department.
+
+**Frequently asked questions**
+
+What are the main symptoms of anxiety? Common symptoms include constant worry, a racing heart, a tight chest, restlessness, poor sleep, trouble concentrating and avoiding situations that feel frightening.
+
+Can anxiety be treated without medicine? Many people improve with talking therapy such as CBT. Others benefit from medicine, or from both together. A psychologist can help with therapy, and a psychiatrist or doctor can advise you about medicine.
+
+What is the difference between anxiety and a panic attack? Anxiety often builds up and can last for hours or days. A panic attack is a sudden surge of intense fear with strong body symptoms that usually peaks within minutes. New or severe chest pain or trouble breathing needs urgent medical care.
+
+Does online therapy work for anxiety? Talking therapy by video can work well for many people with anxiety, including CBT. Your therapist will tell you if in-person care would suit you better.
+
+How many therapy sessions will I need for anxiety? It depends on your symptoms and goals. Ask your therapist for a rough plan after the first session or two, and review your progress together.`,
+    image_url:
+      "https://images.unsplash.com/photo-1518241353330-0f7941c2d9b5?auto=format&fit=crop&q=80&w=900&h=540",
+    published_at: "2026-12-23T12:00:00.000Z",
+  },
   {
     id: "online-psychologist-in-pakistan",
     slug: "online-psychologist-in-pakistan",
@@ -553,7 +660,7 @@ Data note: Figures in this article are calculated from Pakistan Bureau of Statis
 - Notice whether caffeine, workload, or conflict is spiking late in the day
 
 **When therapy may be useful**
-If sleep disruption continues for weeks, starts affecting mood or focus, or comes with persistent worry or panic, a therapist can help you map triggers and build a steadier plan. At MindEase, sessions are fully online and matched to your language, concern, and schedule.`,
+If sleep disruption continues for weeks, starts affecting mood or focus, or comes with persistent [worry or panic](/blog/anxiety-symptoms-and-how-therapy-helps), a therapist can help you map triggers and build a steadier plan. At MindEase, sessions are fully online and matched to your language, concern, and schedule.`,
     image_url:
       "https://images.unsplash.com/photo-1506126613408-eca07ce68773?auto=format&fit=crop&q=80&w=900&h=540",
     published_at: "2026-08-15T00:00:00.000Z",

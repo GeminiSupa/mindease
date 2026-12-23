@@ -60,7 +60,7 @@ test("booking guides render a canonical page, booking link and fees for each aud
 });
 
 test("renders blog links and FAQ structured data", async () => {
-  for (const slug of ["online-psychologist-in-pakistan", "psychologist-fee-in-pakistan", "therapy-in-urdu-online"]) {
+  for (const slug of ["online-psychologist-in-pakistan", "psychologist-fee-in-pakistan", "therapy-in-urdu-online", "anxiety-symptoms-and-how-therapy-helps"]) {
     const response = await render(`/blog/${slug}`);
     assert.equal(response.status, 200, slug);
 
