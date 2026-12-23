@@ -1,5 +1,6 @@
 "use client";
 
+import { track } from "@vercel/analytics";
 import Link from "next/link";
 import { useState } from "react";
 
@@ -37,6 +38,7 @@ export default function ResultGate({ onUnlock }: { onUnlock: () => void }) {
         setError(body?.error ?? "Please check your details and try again.");
         return;
       }
+      if (response.ok) track("Contact details left", { place: "self-check" });
       // If saving failed on our side, the person still gets the result they were promised.
       onUnlock();
     } catch {
@@ -68,7 +70,7 @@ export default function ResultGate({ onUnlock }: { onUnlock: () => void }) {
       </label>
       <label className="result-gate-consent">
         <input checked={consent} onChange={(event) => setConsent(event.target.checked)} required type="checkbox" />
-        <span>MindEase may store these details, my approximate location and how I found the site, and contact me about therapy. My answers, result and choice of self-check are not sent. <Link href="/privacy" target="_blank">Privacy</Link></span>
+        <span>MindEase may store these details, my approximate location and how I found the site, and contact me about therapy. My answers and result are not sent, and my choice of self-check is not saved with my details. <Link href="/privacy" target="_blank">Privacy</Link></span>
       </label>
       {error ? <p className="result-gate-error" role="alert">{error}</p> : null}
       <button className="primary-btn" disabled={saving} type="submit">{saving ? "Saving..." : "Show my result"}</button>

@@ -74,6 +74,17 @@ test("renders blog links and FAQ structured data", async () => {
   }
 });
 
+test("keeps private addresses out of visitor analytics", async () => {
+  const { analyticsUrl } = await import("../app/analytics-url.ts");
+  const site = "https://example.test";
+  for (const path of ["/session/token", "/assessment/token", "/referral/consent/token", "/appointments/confirm?token=x", "/admin", "/client/dashboard", "/therapist/login"]) {
+    assert.equal(analyticsUrl(site + path), null, path);
+  }
+  assert.equal(analyticsUrl(`${site}/therapists/a-name`), `${site}/therapists/a-name`);
+  assert.equal(analyticsUrl(`${site}/book?therapist=a&utm_source=x#y`), `${site}/book?utm_source=x`);
+  assert.equal(analyticsUrl(`${site}/self-tests/pornography-control`, true), `${site}/self-tests`);
+});
+
 test("lists every article and serves the adult health topics", async () => {
   const blog = await render("/blog");
   assert.equal(blog.status, 200);

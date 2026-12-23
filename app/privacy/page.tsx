@@ -86,6 +86,7 @@ export default async function PrivacyPage() {
         <section>
           <h2>Cookies and your device</h2>
           <p>We use cookies to keep you signed in to the client, therapist or admin area, and one cookie to remember that you already left your contact details. Your browser may also remember that you closed a pop-up. We guess your country from your connection to show an approximate fee in your currency.</p>
+          <p>We use Vercel Web Analytics to count visits to our public pages, including self-check pages, and how many people book or leave their details. It does not use cookies, and we do not link these counts to your name or contact details. It sees the page address, the site you came from, your approximate location, and your device and browser type. Dashboards, session links and other private pages are not counted.</p>
         </section>
 
         <section>

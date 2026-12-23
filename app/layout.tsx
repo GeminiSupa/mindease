@@ -5,6 +5,7 @@ import "./brand-refresh.css";
 import "./trust-pages.css";
 import HelpChat from "./components/HelpChat";
 import ScrollAnimations from "./components/ScrollAnimations";
+import SiteAnalytics from "./components/SiteAnalytics";
 import { contactRoutes, getPublicContactSettings } from "./site-settings";
 import { SITE_NAME, SITE_URL } from "./seo";
 
@@ -105,6 +106,7 @@ export default async function RootLayout({
         {children}
         <HelpChat whatsappNumber={contactSettings.whatsappNumber} />
         <ScrollAnimations />
+        <SiteAnalytics />
       </body>
     </html>
   );

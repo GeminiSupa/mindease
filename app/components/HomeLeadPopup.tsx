@@ -1,5 +1,6 @@
 "use client";
 
+import { track } from "@vercel/analytics";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 type HomeLeadPopupProps = {
@@ -220,6 +221,7 @@ export default function HomeLeadPopup({ whatsappHref, hasWhatsApp }: HomeLeadPop
         setError(body?.error ?? "We couldn't save your details. Please try again.");
         return;
       }
+      track("Contact details left", { place: "homepage" });
       setStep(3);
       setShowTab(false);
     } catch {

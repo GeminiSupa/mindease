@@ -1,5 +1,6 @@
 "use client";
 
+import { track } from "@vercel/analytics";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { HEARD_FROM } from "../heard-from";
@@ -72,6 +73,7 @@ export default function BookingForm({ therapists, slots, initialTherapistId, wha
       });
       const body = await response.json().catch(() => ({}));
       if (!response.ok) return setError({ text: body.error ?? "Your request could not be sent. Please try again.", field: body.field });
+      track("Booking request");
       setDone(body);
     } catch {
       setError({ text: "Could not connect. Check your internet and try again." });
