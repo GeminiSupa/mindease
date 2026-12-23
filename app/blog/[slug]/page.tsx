@@ -1,8 +1,11 @@
 import Image from "next/image";
 import Link from "next/link";
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { getBlogPostBySlug } from "../posts";
+import { getLocalPricing } from "../../local-currency";
+import { feeWithLocal } from "../../local-price";
 import { SITE_NAME, SITE_URL } from "../../seo";
 import { BrandMark, BrandName } from "../../components/Brand";
 import { SiteFooter } from "../../components/SiteChrome";
@@ -138,9 +141,10 @@ export default async function BlogPostPage({
   }
 
   const topic = topics.find((item) => item.slug === post.topic);
-  const therapists = topic
-    ? (await getApprovedTherapists()).filter((item) => acceptsClients(item) && topic.match.test(item.specialization ?? "")).slice(0, 4)
-    : [];
+  const [approved, local] = await Promise.all([getApprovedTherapists(), headers().then((list) => getLocalPricing(list))]);
+  const therapists = approved
+    .filter((item) => acceptsClients(item) && (!topic || topic.match.test(item.specialization ?? "")))
+    .slice(0, 4);
 
   const articleUrl = `${SITE_URL}/blog/${post.slug}`;
   // Editors may credit a participating clinician using a first-line profile link.
@@ -224,6 +228,11 @@ export default async function BlogPostPage({
           <h1>{post.title}</h1>
           <p>{credit ? <>{credit[1]} <Link href={credit[3]}>{credit[2]}</Link></> : <>Published by <Link href="/about">{SITE_NAME}</Link></>}</p>
           {post.excerpt ? <p className="blog-article-excerpt">{post.excerpt}</p> : null}
+          <div className="blog-hero-actions">
+            <Link className="primary-btn" href="/book">Book a session</Link>
+            <Link className="ghost-btn" href={topic ? `/therapy/${topic.slug}` : "/therapists"}>See therapists and fees</Link>
+          </div>
+          <p className="blog-hero-note">Private video sessions. You confirm the therapist, time and fee before you pay.</p>
         </div>
       </section>
 
@@ -258,10 +267,10 @@ export default async function BlogPostPage({
               </a>
             </aside>
           ) : null}
-          {topic && therapists.length ? (
+          {therapists.length ? (
             <section className="blog-therapists" aria-labelledby="blog-therapists-title">
-              <h2 id="blog-therapists-title">Therapists who can help</h2>
-              <p>They list {topic.name.toLowerCase()} or a related approach as a focus. <Link href={`/therapy/${topic.slug}`}>See how therapy works for {topic.name.toLowerCase()}</Link>.</p>
+              <h2 id="blog-therapists-title">{topic ? "Therapists who can help" : "Talk to a therapist online"}</h2>
+              {topic ? <p>They list {topic.name.toLowerCase()} or a related approach as a focus. <Link href={`/therapy/${topic.slug}`}>See how therapy works for {topic.name.toLowerCase()}</Link>.</p> : <p>These therapists are taking online requests. <Link href="/therapists">Compare all therapists in Pakistan and abroad</Link>.</p>}
               <div>
                 {therapists.map((item) => (
                   <Link href={`/therapists/${item.slug}`} key={item.id}>
@@ -269,6 +278,7 @@ export default async function BlogPostPage({
                     <span>
                       <strong>{item.full_name}</strong>
                       <small>{item.title}</small>
+                      {Number(item.session_fee) > 0 ? <small>{feeWithLocal(Number(item.session_fee), item.currency ?? "PKR", local)} per session</small> : null}
                       <small>{[experienceLabel(item.years_experience), cleanLanguages(item.languages).slice(0, 3).join(", ")].filter(Boolean).join(" · ")}</small>
                     </span>
                   </Link>

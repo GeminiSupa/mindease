@@ -15,11 +15,106 @@ export type BlogPost = {
   body?: string;
   image_url?: string;
   published_at?: string;
-  /** Slug of the matching /therapy page. The article then lists therapists who work with that concern. */
+  /** Slug of the matching /therapy page, so the article lists therapists who work with that concern. */
   topic?: string;
 };
 
 export const fallbackPosts: BlogPost[] = [
+  {
+    id: "depression-therapy-in-pakistan",
+    slug: "depression-therapy-in-pakistan",
+    title: "Depression therapy in Pakistan: signs, treatment and where to start",
+    excerpt:
+      "Looking for depression therapy in Pakistan? Learn the signs, how therapy and medicine differ, what sessions involve, what to ask about fees and how to start online.",
+    topic: "depression",
+    body: `You get through the day, but everything feels heavier than it should. Things you used to enjoy no longer interest you. People may tell you to be grateful, pray more or keep busy, and you may already be trying. Depression is a health condition. It is not laziness, weak faith or a lack of willpower, and it can be treated.
+
+This guide explains the signs of depression, the treatment options in Pakistan, what happens in therapy and how to take a first step from home.
+
+**Is it sadness or depression?**
+
+Sadness usually has a reason and eases with time, rest and support. Depression lasts longer and reaches into daily life. Professionals usually look for a low mood or a loss of interest on most days for at least two weeks, together with other changes such as:
+
+- Sleeping or eating much more or much less than usual
+- Tiredness that rest does not fix
+- Trouble concentrating, studying or making decisions
+- Feeling guilty, worthless or like a burden
+- Irritability, anger or pulling away from people
+- Headaches, body aches or stomach problems without a clear cause
+- Thoughts of death or of harming yourself
+
+Many people in Pakistan first notice the physical signs and see a doctor about tiredness or pain. That is a sensible step, because thyroid problems, anaemia, some vitamin deficiencies and some medicines can cause similar symptoms.
+
+If you are thinking about ending your life or harming yourself, do not wait for an appointment. Contact local emergency services now (1122 in many parts of Pakistan), go to the nearest hospital emergency department, or stay with someone you trust.
+
+**Depression treatment options in Pakistan**
+
+- Talking therapy with a psychologist or trained counsellor. This helps you understand what keeps the low mood going and change it step by step.
+- Medicine prescribed by a psychiatrist or another doctor. Antidepressants can help, especially when depression is moderate or severe. They take time to work, and you should not start, change or stop them without medical advice.
+- Both together. This is often recommended when depression is more severe.
+- Support around treatment, such as regular sleep, movement, time with people you trust and help from family. These support recovery but do not replace care when depression is serious.
+
+Psychologists do not prescribe medicine. If you are not sure who to see, our guide to [choosing an online psychologist in Pakistan](/blog/online-psychologist-in-pakistan) explains the difference.
+
+**What happens in therapy for depression?**
+
+The first session is mainly a conversation. Your therapist will ask how you have been feeling, how long it has lasted, your health, your support at home and whether you have thoughts of harming yourself. They ask everyone this last question, to keep people safe.
+
+After that, sessions depend on you and the approach your therapist uses. They may include:
+
+1. Bringing back small, meaningful activities, even before motivation returns
+2. Noticing harsh or hopeless thoughts and testing them against the facts, as in cognitive behavioural therapy (CBT)
+3. Working through a loss, a conflict or an old hurt that sits underneath the low mood
+4. Improving sleep and daily routine
+5. Planning for difficult days and spotting early signs if depression returns
+
+You can read more on our page about [online therapy for depression](/therapy/depression).
+
+**Can online therapy help with depression?**
+
+Many people with mild or moderate depression do talking therapy by video. It can make starting easier when leaving the house feels like too much, when you live far from a clinic or when you want privacy. It also means you can choose a therapist from any city.
+
+Online therapy is not the right first step if you are in immediate danger, are hearing or seeing things others do not, or cannot look after your basic needs. In those cases, get in-person medical care straight away.
+
+**How much does depression therapy cost in Pakistan?**
+
+Fees depend on the therapist's training, experience and session length. Before you book, ask for the fee, how long the session is and what happens if you need to reschedule. On MindEase, each therapist's profile shows the fee, and you pay only after the therapist, time and fee are confirmed. Our article on [psychologist fees in Pakistan](/blog/psychologist-fee-in-pakistan) explains how to compare and how to make therapy more affordable.
+
+**How to choose a therapist for depression**
+
+- Look for training in psychology or counselling, and experience with depression
+- Check that they work in the language you find easiest, such as [Urdu](/therapy-in-urdu) or English
+- Ask which approach they use and how you will review progress
+- Notice how you feel after the first session or two. You should feel heard, not judged
+
+**How to help someone with depression**
+
+Listen before you give advice. Say "I am here" rather than "others have it worse". Offer practical help, such as finding a therapist together or sitting nearby during a first call. If you are worried about their safety, ask them directly whether they are thinking about suicide. Asking does not put the idea in their head. Stay with them and get urgent help if they say yes.
+
+**How to start with MindEase**
+
+1. Compare [online therapists in Pakistan](/therapists) by focus, language and fee.
+2. [Book a session](/book), or ask our coordinator to suggest someone who works with depression. One sentence about how you feel is enough.
+3. Confirm the therapist, time and fee, then pay.
+4. Join by private video from home.
+
+Not ready to talk yet? Try our short [low mood self-check](/self-tests#low-mood-functioning). It does not give a diagnosis, but it can help you find the words. If worry is a big part of how you feel, read our guide to [anxiety symptoms and therapy](/blog/anxiety-symptoms-and-how-therapy-helps) too.
+
+**Frequently asked questions**
+
+Can depression be treated without medicine? Often, yes. Many people with mild or moderate depression improve with talking therapy. For more severe depression, doctors often recommend medicine together with therapy. A professional assessment will help you decide.
+
+Should I see a psychologist or a psychiatrist for depression? A psychologist is a good first step for talking therapy. See a psychiatrist or doctor if your symptoms are severe, if you may need medicine or if you cannot manage daily life. Some people see both.
+
+How long does therapy for depression take? It varies. Some people feel a difference within a few weeks, while others need several months. Ask your therapist when you will review progress together.
+
+Is online depression therapy private? Sessions take place by private video link, and your therapist keeps what you share confidential, except in rare situations such as a serious risk to someone's safety. Choose a place where you cannot be overheard.
+
+Can I get depression therapy in Urdu? Yes. Many therapists in Pakistan work in Urdu, and you can check the languages on each profile before you book.`,
+    image_url:
+      "https://images.unsplash.com/photo-1470252649378-9c29740c9fa8?auto=format&fit=crop&q=80&w=900&h=540",
+    published_at: "2026-12-23T18:00:00.000Z",
+  },
   {
     id: "anxiety-symptoms-and-how-therapy-helps",
     slug: "anxiety-symptoms-and-how-therapy-helps",
@@ -199,7 +294,7 @@ After the first one or two sessions, you should feel listened to and respected, 
 
 **Online therapy with MindEase**
 
-MindEase connects people in Pakistan and Pakistanis abroad with psychologists and counsellors by private video session. Each profile on our [therapists page](/therapists) shows the therapist's languages, experience, qualifications, focus areas and fee, so you can compare before you choose. Our therapists work in English, Urdu and Punjabi, with approaches such as CBT and schema therapy, and with individuals, couples and families.
+MindEase connects people in Pakistan and Pakistanis abroad with psychologists and counsellors by private video session. You can compare [online therapists in Pakistan](/therapists) by language, experience, qualifications, focus areas and fee before you choose. Our therapists work in English, Urdu and Punjabi, with approaches such as CBT and schema therapy, and with individuals, couples and families.
 
 When you [book a session](/book), you can pick a therapist yourself or ask our coordinator to suggest one. The coordinator confirms the therapist, time and fee first, and payment is requested only after that.
 
@@ -575,6 +670,7 @@ Can therapy help with job loss? Yes. Therapy can help you process the loss, mana
   {
     id: "family-counselling-divorce-pakistan",
     slug: "family-counselling-divorce-rate-pakistan",
+    topic: "relationships",
     title: "Divorce in Pakistan: how family counselling can help",
     excerpt:
       "What Pakistan’s latest official divorce figures actually show—and how family counsellors can help couples communicate, make safer decisions, and protect family wellbeing.",
@@ -643,6 +739,7 @@ Data note: Figures in this article are calculated from Pakistan Bureau of Statis
   {
     id: "sample-blog-sleep",
     slug: "sleep-and-stress",
+    topic: "stress-and-burnout",
     title: "When stress starts showing up in your sleep",
     excerpt: "Small signs that your nervous system may need steadier support, and what to discuss in therapy.",
     body: `Stress often shows up in the body before we can name it clearly. Sleep is one of the first places people notice that something needs attention.
@@ -695,6 +792,7 @@ If the fit feels right, you can book follow-ups through the same care contact. I
   {
     id: "sample-blog-family-therapy-online",
     slug: "family-therapy-online-eft-approach",
+    topic: "relationships",
     title: "Family therapy online: how an EFT-informed approach works",
     excerpt:
       "How couples and families work through conflict, trust, and communication patterns in secure video sessions—with structured EFT-informed support and clear care coordination.",

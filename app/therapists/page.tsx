@@ -41,7 +41,7 @@ export default async function TherapistsDirectoryPage({
       <main id="main-content">
       <div className="dir-hero">
         <div className="dir-hero-inner" data-animate="fade-up">
-          <h1>Online psychologists and therapists</h1>
+          <h1>Online psychologists and therapists in Pakistan</h1>
           <p>
             Compare qualifications, focus, language and fee. Open a profile to read more, or book a session
             and we will confirm the time with you.

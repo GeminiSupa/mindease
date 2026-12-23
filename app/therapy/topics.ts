@@ -43,8 +43,8 @@ export const topics: Topic[] = [
   {
     slug: "depression",
     name: "Depression and low mood",
-    title: "Online Therapy for Depression in Pakistan",
-    heading: "Online therapy for depression and low mood",
+    title: "Online Depression Therapy in Pakistan",
+    heading: "Online therapy for depression in Pakistan",
     description: "Speak to a psychologist online about low mood, lost interest, sleep or energy. Compare therapists who work with depression by fee and language.",
     intro: "Depression is more than a bad day. It can make ordinary things such as getting up, eating, praying, studying or talking to family feel heavy. It is a health problem, not a weakness.",
     signs: ["Feeling low, empty or irritable most of the day for two weeks or more", "Losing interest in things you used to enjoy", "Sleeping or eating much more or much less than usual", "Feeling worthless or guilty", "Trouble concentrating or making decisions"],
@@ -57,6 +57,7 @@ export const topics: Topic[] = [
     ],
     match: /depress|mood|bi ?polar/i,
     selfCheck: ["low-mood-functioning", "Try the low mood self-check"],
+    guide: ["/blog/depression-therapy-in-pakistan", "Depression signs, treatment options and where to start"],
     note: "If you are thinking about ending your life or harming yourself, do not wait for an appointment. Go to the nearest hospital emergency department, call your local emergency number, or stay with someone you trust.",
   },
   {

@@ -60,13 +60,14 @@ test("booking guides render a canonical page, booking link and fees for each aud
 });
 
 test("renders blog links and FAQ structured data", async () => {
-  for (const slug of ["online-psychologist-in-pakistan", "psychologist-fee-in-pakistan", "therapy-in-urdu-online", "anxiety-symptoms-and-how-therapy-helps"]) {
+  for (const slug of ["online-psychologist-in-pakistan", "psychologist-fee-in-pakistan", "therapy-in-urdu-online", "anxiety-symptoms-and-how-therapy-helps", "depression-therapy-in-pakistan"]) {
     const response = await render(`/blog/${slug}`);
     assert.equal(response.status, 200, slug);
 
     const html = await response.text();
     assert.match(html, /href="\/therapists"/, slug);
-    assert.match(html, /href="\/therapy\/anxiety"/, slug);
+    assert.match(html, /href="\/book"/, slug);
+    assert.match(html, /href="\/therapy\/(anxiety|depression)"/, slug);
     assert.match(html, /"@type":"FAQPage"/, slug);
     assert.match(html, /emergency/i, slug);
     assert.doesNotMatch(html, /\]\(\//, `${slug} shows raw link syntax`);
