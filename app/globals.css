@@ -2369,6 +2369,69 @@ dd {
   color: #d9f4ee;
 }
 
+.test-share {
+  align-items: center;
+  border: 1px solid var(--teal-dark);
+  border-radius: 8px;
+  color: var(--teal-dark);
+  display: flex;
+  flex-wrap: wrap;
+  font-weight: 700;
+  gap: 2px 10px;
+  justify-content: center;
+  margin-top: 18px;
+  min-height: 48px;
+  padding: 8px 14px;
+}
+
+.test-share small {
+  color: var(--muted);
+  font-weight: 500;
+}
+
+.post-list {
+  display: grid;
+  gap: 18px;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr));
+}
+
+.post-list a {
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  overflow: hidden;
+}
+
+.post-list a:hover {
+  border-color: var(--teal-dark);
+}
+
+.post-list img {
+  aspect-ratio: 5 / 3;
+  display: block;
+  height: auto;
+  object-fit: cover;
+  width: 100%;
+}
+
+.post-list a > div {
+  padding: 16px 18px 20px;
+}
+
+.post-list h2 {
+  color: var(--ink);
+  font-size: 1.08rem;
+  line-height: 1.35;
+  margin: 0 0 8px;
+}
+
+.post-list p {
+  color: var(--muted);
+  font-size: 0.94rem;
+  line-height: 1.55;
+  margin: 0;
+}
+
 .test-select {
   display: none;
 }

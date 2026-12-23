@@ -21,6 +21,153 @@ export type BlogPost = {
 
 export const fallbackPosts: BlogPost[] = [
   {
+    id: "how-to-stop-porn-addiction",
+    slug: "how-to-stop-porn-addiction",
+    title: "How to stop porn addiction: signs, triggers and steps that help",
+    excerpt:
+      "Trying to quit porn but keep going back? Learn the signs of a problem, what triggers the urge, practical steps to stop and how private online therapy can help.",
+    topic: "porn-addiction",
+    body: `You promise yourself it was the last time. A few days later, you are tired, alone and awake at 1 am, and it happens again. Then comes the guilt. If this is your pattern, you are not the only one, and it does not mean you are a bad person. It does mean that willpower and shame on their own are not enough.
+
+This guide is for adults. It explains when pornography use becomes a problem, why it is hard to stop and what actually helps.
+
+**Is porn addiction real?**
+
+Many people use the word addiction, although experts do not all agree on it. The World Health Organization recognises a condition called compulsive sexual behaviour disorder. It describes a long-lasting difficulty controlling sexual urges that harms a person's life.
+
+Not everyone who watches pornography has this disorder. Some people feel strong guilt because it goes against their values, even when their use is not out of control. Both situations are worth talking about, and the help may be different.
+
+**Signs that it has become a problem**
+
+- You have tried to stop or cut down many times and could not
+- It takes time from sleep, work, study, prayer or family
+- You need more time or stronger material than before
+- You use it mainly to escape stress, loneliness, boredom or low mood
+- You hide it, lie about it or feel constantly afraid of being found out
+- It is affecting closeness, trust or your sex life with your spouse
+
+Our private [pornography use and control check](/self-tests/pornography-control) has five short questions. It never asks what you watch, and your answers stay on your device.
+
+**Why is it so hard to stop?**
+
+The habit usually follows a loop. A trigger, such as stress, an argument, boredom or scrolling in bed, brings discomfort. Pornography gives quick relief. Then guilt arrives, which is itself uncomfortable, and so the loop starts again. This is why hating yourself tends to feed the habit instead of ending it.
+
+**Steps that can help you stop**
+
+1. Know your trigger times. For one week, write down when the urge comes, where you are and what you were feeling. Patterns appear quickly.
+2. Change the setting. Charge your phone outside the bedroom, use a website blocker and avoid being online alone late at night.
+3. Ride out the urge. An urge rises, peaks and falls. Wait ten minutes, get up, wash your face, pray, walk or call someone.
+4. Replace it, do not just remove it. Plan something for your risky hours, such as exercise, a class, time with friends or proper sleep.
+5. Work on what is underneath. [Anxiety](/therapy/anxiety), [low mood](/therapy/depression) and [stress](/therapy/stress-and-burnout) often drive the habit.
+6. Treat a slip as information. Ask what set it off and adjust your plan. One slip does not cancel your progress.
+7. Tell one safe person, or a professional. Secrecy gives the habit much of its power.
+
+**If you are married**
+
+Discovering pornography use can feel like a betrayal for a husband or wife, and shame can make the other person defensive. Try not to have the whole conversation in the heat of the moment. Honesty, patience and clear agreements help more than checking phones. [Relationship counselling](/therapy/relationships) can give you both a calmer place to talk. If closeness itself has become difficult, read about [intimacy problems in marriage](/blog/performance-anxiety-and-intimacy-in-marriage).
+
+**Faith, guilt and getting help**
+
+For many people in Pakistan, faith is an important reason to stop. Healthy guilt can guide you towards change. Constant shame that tells you that you are worthless usually keeps you stuck. Seeking professional help can sit alongside prayer and tawbah. A therapist can respect your beliefs without lecturing you.
+
+**How therapy for porn addiction works**
+
+A therapist will help you understand your own loop, plan for high-risk moments, change the thoughts that lead to a slip and treat any anxiety, depression or loneliness underneath. Cognitive behavioural therapy (CBT) is one approach often used. You do not need to describe what you watch.
+
+With MindEase, you can speak by private video from home. See [who works with pornography and compulsive habits](/therapy/porn-addiction), compare fees and languages, and [book a session](/book) when you are ready. You confirm the therapist, time and fee before you pay.
+
+**When to get help quickly**
+
+Contact a professional soon if you feel hopeless, if you are taking risks that could harm you or others, or if you are being blackmailed over images or messages. If you are thinking about harming yourself, contact local emergency services now (1122 in many parts of Pakistan) or go to the nearest hospital emergency department.
+
+**Frequently asked questions**
+
+Can porn addiction be treated? Yes, many people gain control with a clear plan and support. Therapy can help you manage urges and deal with the stress, anxiety or loneliness behind them.
+
+How long does it take to stop watching porn? There is no fixed number of days. Many people need several weeks or months to build new habits, and slips are common along the way. Look for steady progress rather than a perfect record.
+
+Can porn cause problems in marriage? It can, especially when there is secrecy, broken agreements or less closeness. Couples can work through this with honest conversation and, if needed, counselling.
+
+Is online therapy for porn addiction private? Sessions take place by private video link, and your therapist keeps what you share confidential, except in rare situations such as a serious risk to someone's safety.`,
+    image_url:
+      "https://images.unsplash.com/photo-1500534314209-a25ddb2bd429?auto=format&fit=crop&q=80&w=900&h=540",
+    published_at: "2026-12-23T19:30:00.000Z",
+  },
+  {
+    id: "performance-anxiety-and-intimacy-in-marriage",
+    slug: "performance-anxiety-and-intimacy-in-marriage",
+    title: "Performance anxiety and intimacy problems in marriage: what helps",
+    excerpt:
+      "Performance anxiety, low desire or painful sex in marriage are common and can be helped. Learn the causes, when to see a doctor and how private therapy can help.",
+    topic: "sexual-health",
+    body: `Few people in Pakistan are taught how to talk about sex, even after they marry. So when something is difficult, many couples stay silent, blame themselves or look for a quick fix online. Problems with intimacy are common, they are nobody's fault, and most can be helped.
+
+This guide is for adults. It explains common difficulties, when to see a doctor and how talking to a therapist can help.
+
+**Common intimacy problems in marriage**
+
+- Performance anxiety: worrying so much about how things will go that your body does not respond
+- Erection problems, or finishing sooner than you would like
+- Low desire, or very different levels of desire between husband and wife
+- Pain, fear or tightness that makes sex difficult or impossible
+- A marriage that has not been consummated, sometimes for months or years
+- Closeness that faded after a baby, an illness, a loss or years of arguments
+
+**What is performance anxiety?**
+
+Performance anxiety is a loop. You worry that you will fail, so your body goes into alarm. Alarm makes arousal difficult. When things do not go well, the worry grows for next time, and soon you may avoid closeness altogether. It can affect men and women, and it is common in newly married couples who feel watched, rushed or expected to know everything.
+
+**What causes these problems?**
+
+Often there is more than one cause:
+
+- Health: diabetes, high blood pressure, heart disease, hormone changes, pregnancy and birth, and some medicines
+- Mind: [anxiety](/therapy/anxiety), [depression](/therapy/depression), stress, tiredness and shame
+- Relationship: unresolved arguments, lack of privacy in a joint family, or feeling criticised
+- Past experiences: fear-based messages about sex, or [abuse and trauma](/therapy/trauma-and-grief)
+
+**When to see a doctor first**
+
+See a qualified doctor for pain, bleeding, erection problems, a sudden change or any symptom that worries you. Erection problems can sometimes be an early sign of diabetes or heart disease, so a check-up matters. A gynaecologist can help with pain, and a urologist with erection problems.
+
+Be careful with pills, oils and "guaranteed" cures sold online or by unqualified sellers. Some contain hidden medicines that can be dangerous, especially with heart or blood pressure treatment.
+
+**What couples can try at home**
+
+1. Talk about it at a calm time, not in bed and not during an argument.
+2. Take the pressure off. Agree to spend time being affectionate without any goal for a few weeks.
+3. Say what feels good, what does not and what worries you. Use "I feel" rather than "you never".
+4. Protect privacy and rest. Exhaustion and thin walls affect everyone.
+5. Never push through pain, and never pressure each other. Both of you must be free to say no, in marriage too.
+
+**How therapy can help**
+
+A therapist can help you break the anxiety loop, talk to each other without blame and work through fear, shame or a painful experience. If a doctor finds a physical cause, therapy can still help with the worry and distance it created. Sessions are conversation only. You choose how much to share, and you can come alone or as a couple.
+
+At MindEase, you can talk by private video in Urdu or English. Read more about [online help for sexual and intimacy problems](/therapy/sexual-health), compare [therapists and fees](/therapists), or [book a session](/book) and tell our coordinator if you prefer a male or female therapist.
+
+Not ready to talk? Try the private [intimacy and sexual wellbeing check](/self-tests/intimacy-wellbeing) or the [marriage health check](/self-tests/marriage-health). If pornography is part of the problem, read [how to stop porn addiction](/blog/how-to-stop-porn-addiction).
+
+**If you do not feel safe**
+
+If your spouse forces, threatens or hurts you, this is not an intimacy problem to solve together. It is not your fault. Speak to someone you trust or a therapist alone, and contact local emergency services if you are in danger (15 for police or 1122 for rescue in many parts of Pakistan).
+
+**Frequently asked questions**
+
+Is performance anxiety common in newly married couples? Yes. Tiredness, pressure and little privacy make the first weeks stressful for many couples. Patience, honest talk and less pressure often help. Get support if it continues.
+
+Can performance anxiety be cured without medicine? Often, yes, when anxiety is the main cause. Therapy can help you break the cycle of worry. See a doctor as well, to rule out a physical cause.
+
+What if sex is painful? Do not push through it. See a gynaecologist or another qualified doctor. Pain is a real medical concern and is often treatable, sometimes with physiotherapy and therapy together.
+
+Can I come to therapy without my husband or wife? Yes. Many people start alone. Your therapist can help you decide whether, and how, to involve your spouse later.
+
+Is it embarrassing to talk about this with a therapist? Many people feel nervous at first. You can start with one sentence, such as "we are having trouble with closeness". You decide how much detail to give.`,
+    image_url:
+      "https://images.unsplash.com/photo-1516589178581-6cd7833ae3b2?auto=format&fit=crop&q=80&w=900&h=540",
+    published_at: "2026-12-23T19:00:00.000Z",
+  },
+  {
     id: "depression-therapy-in-pakistan",
     slug: "depression-therapy-in-pakistan",
     title: "Depression therapy in Pakistan: signs, treatment and where to start",
@@ -820,7 +967,7 @@ Online family therapy can work well when everyone has a private space, a stable 
   },
 ];
 
-function mergeBlogPosts(dbPosts: BlogPost[], limit?: number) {
+function mergeBlogPosts(dbPosts: BlogPost[]) {
   const seen = new Set<string>();
   const merged: BlogPost[] = [];
 
@@ -841,8 +988,7 @@ function mergeBlogPosts(dbPosts: BlogPost[], limit?: number) {
       const aTime = a.published_at ? new Date(a.published_at).getTime() : 0;
       const bTime = b.published_at ? new Date(b.published_at).getTime() : 0;
       return bTime - aTime;
-    })
-    .slice(0, limit);
+    });
 }
 
 function enrichPost(post: BlogPost): BlogPost {
@@ -877,13 +1023,17 @@ async function fetchPublishedPosts(limit = "10") {
   return (await response.json()) as BlogPost[];
 }
 
+// Everyone lands on the homepage, so adult topics are left to search, the articles page and their own topic pages.
+const homepagePosts = (posts: BlogPost[]) =>
+  mergeBlogPosts(posts).map(enrichPost).filter((post) => !["sexual-health", "porn-addiction"].includes(post.topic ?? "")).slice(0, 3);
+
 /** The latest three posts, for the homepage. */
 export async function getPublishedBlogPosts() {
   try {
     const posts = await fetchPublishedPosts();
-    return mergeBlogPosts(posts, 3);
+    return homepagePosts(posts);
   } catch {
-    return mergeBlogPosts([], 3);
+    return homepagePosts([]);
   }
 }
 

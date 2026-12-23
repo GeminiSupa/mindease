@@ -26,6 +26,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       ...country.cities.map((city) => ({ url: `${SITE_URL}/${country.slug}/${city.slug}`, changeFrequency: "monthly" as const, priority: 0.7 })),
     ]),
     ...therapists.map((therapist) => ({ url: `${SITE_URL}/therapists/${therapist.slug}`, changeFrequency: "weekly" as const, priority: 0.8 })),
+    { url: `${SITE_URL}/blog`, changeFrequency: "weekly", priority: 0.8 },
     { url: `${SITE_URL}/about`, changeFrequency: "monthly", priority: 0.7 },
     { url: `${SITE_URL}/self-tests`, changeFrequency: "monthly", priority: 0.8 },
     ...assessments.map((check) => ({ url: `${SITE_URL}/self-tests/${check.id}`, changeFrequency: "monthly" as const, priority: 0.7 })),

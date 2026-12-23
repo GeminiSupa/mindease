@@ -5,6 +5,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { BrandMark, BrandName } from "../components/Brand";
+import { SITE_URL } from "../seo";
 import ResultGate from "./ResultGate";
 import { assessments } from "./assessments";
 
@@ -208,6 +209,16 @@ export default function SelfCheck({ checkId, children }: { checkId?: string; chi
               </>
             )}
           </div>
+          {checkId ? (
+            <a
+              className="test-share"
+              href={`https://wa.me/?text=${encodeURIComponent(`${active.title}: a short, private self-check from MindEase. ${SITE_URL}/self-tests/${active.id}?utm_source=whatsapp_share`)}`}
+              rel="noreferrer"
+              target="_blank"
+            >
+              Share this check on WhatsApp <small>Your answers are not included</small>
+            </a>
+          ) : null}
           <p className="test-disclaimer">
             These checks are conversation starters, not validated diagnostic screenings. MindEase is not an emergency service.
             If you or someone else may be in immediate danger, contact local emergency services or the nearest hospital emergency department.

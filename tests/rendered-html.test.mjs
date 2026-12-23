@@ -60,7 +60,7 @@ test("booking guides render a canonical page, booking link and fees for each aud
 });
 
 test("renders blog links and FAQ structured data", async () => {
-  for (const slug of ["online-psychologist-in-pakistan", "psychologist-fee-in-pakistan", "therapy-in-urdu-online", "anxiety-symptoms-and-how-therapy-helps", "depression-therapy-in-pakistan"]) {
+  for (const slug of ["online-psychologist-in-pakistan", "psychologist-fee-in-pakistan", "therapy-in-urdu-online", "anxiety-symptoms-and-how-therapy-helps", "depression-therapy-in-pakistan", "how-to-stop-porn-addiction", "performance-anxiety-and-intimacy-in-marriage"]) {
     const response = await render(`/blog/${slug}`);
     assert.equal(response.status, 200, slug);
 
@@ -71,6 +71,19 @@ test("renders blog links and FAQ structured data", async () => {
     assert.match(html, /"@type":"FAQPage"/, slug);
     assert.match(html, /emergency/i, slug);
     assert.doesNotMatch(html, /\]\(\//, `${slug} shows raw link syntax`);
+  }
+});
+
+test("lists every article and serves the adult health topics", async () => {
+  const blog = await render("/blog");
+  assert.equal(blog.status, 200);
+  const html = await blog.text();
+  assert.match(html, /href="\/blog\/how-to-stop-porn-addiction"/);
+  assert.match(html, /href="\/blog\/sleep-and-stress"/);
+  for (const topic of ["sexual-health", "porn-addiction"]) {
+    const page = await render(`/therapy/${topic}`);
+    assert.equal(page.status, 200, topic);
+    assert.match(await page.text(), /This page is for adults/, topic);
   }
 });
 

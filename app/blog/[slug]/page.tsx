@@ -213,8 +213,8 @@ export default async function BlogPostPage({
         </nav>
 
         <div className="blog-article-shell">
-          <Link className="blog-back-link" href="/#blog">
-            Back to latest reads
+          <Link className="blog-back-link" href="/blog">
+            All articles
           </Link>
           <span className="blog-article-date">
             {post.published_at
@@ -270,7 +270,7 @@ export default async function BlogPostPage({
           {therapists.length ? (
             <section className="blog-therapists" aria-labelledby="blog-therapists-title">
               <h2 id="blog-therapists-title">{topic ? "Therapists who can help" : "Talk to a therapist online"}</h2>
-              {topic ? <p>They list {topic.name.toLowerCase()} or a related approach as a focus. <Link href={`/therapy/${topic.slug}`}>See how therapy works for {topic.name.toLowerCase()}</Link>.</p> : <p>These therapists are taking online requests. <Link href="/therapists">Compare all therapists in Pakistan and abroad</Link>.</p>}
+              {topic ? <p>They list {topic.name.toLowerCase()} or a related area as a focus. <Link href={`/therapy/${topic.slug}`}>See how therapy works for {topic.name.toLowerCase()}</Link>.</p> : <p>These therapists are taking online requests. <Link href="/therapists">Compare all therapists in Pakistan and abroad</Link>.</p>}
               <div>
                 {therapists.map((item) => (
                   <Link href={`/therapists/${item.slug}`} key={item.id}>

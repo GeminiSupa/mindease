@@ -43,6 +43,7 @@ export async function GET() {
       link("Find a therapist", "/therapists", "All approved therapists, with languages, focus areas and fees"),
       link("Book a session", "/book", "Choose a therapist and a time, or ask for a suggestion"),
       link("Self-checks", "/self-tests", "Short questionnaires for reflection"),
+      link("Articles", "/blog", "Guides on mental health, relationships and therapy"),
       link("About MindEase", "/about"),
       link("Terms and clinical safety", "/terms"),
       link("Privacy notice", "/privacy"),

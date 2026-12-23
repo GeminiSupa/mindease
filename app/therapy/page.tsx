@@ -5,7 +5,7 @@ import { topics } from "./topics";
 
 export const metadata: Metadata = {
   title: "What Online Therapy Can Help With",
-  description: "Online therapy for anxiety, depression, marriage and relationships, children and families, stress, trauma and grief, with therapists in Pakistan and abroad.",
+  description: "Online therapy for anxiety, depression, marriage and relationships, children and families, stress, trauma, grief and intimacy problems, with therapists in Pakistan and abroad.",
   alternates: { canonical: "/therapy" },
   openGraph: { title: "What Online Therapy Can Help With | MindEase", description: "Find the concern closest to yours and the therapists who work with it.", url: "/therapy", images: [{ url: "/og.png", alt: "MindEase Online Clinic" }] },
 };

@@ -62,7 +62,7 @@ export default async function TopicPage({ params, searchParams }: Props) {
         </div>
         {matched.length ? (
           <section>
-            <h2>Therapists who list this as a focus</h2>
+            <h2>{topic.listHeading ?? "Therapists who list this as a focus"}</h2>
             <div className="topic-therapists">
               {matched.map((item) => (
                 <Link href={`/therapists/${item.slug}`} key={item.id}>

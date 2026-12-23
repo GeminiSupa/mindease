@@ -179,6 +179,7 @@ export const assessments: Assessment[] = [
   },
   {
     id: "pornography-control",
+    topic: "porn-addiction",
     category: "Habits & control",
     title: "Pornography Use & Control Check",
     concept: "Choice, control, and effect on daily life",
@@ -316,6 +317,24 @@ export const assessments: Assessment[] = [
       "We have talked, or could talk, about money, work, and where we would live.",
       "I know which values matter most to me in a marriage.",
       "I can handle disagreement without losing respect for the other person.",
+    ],
+  },
+  {
+    id: "intimacy-wellbeing",
+    topic: "sexual-health",
+    category: "Marriage & couples",
+    title: "Intimacy & Sexual Wellbeing Check",
+    concept: "For adults: comfort, choice, and closeness",
+    description: "For adults in a relationship. A private look at how comfortable, safe, and close you feel. It does not ask for intimate details.",
+    low: "Your answers suggest intimacy may feel stressful or distant right now. This is common and can improve with the right help. See a doctor first for pain, bleeding, or a sudden change. If anyone pressures or forces you, that is not your fault, and you can talk to a therapist alone.",
+    medium: "Your answers suggest some comfort alongside some worry. One calm, honest talk with your partner, away from the bedroom, is a good place to start.",
+    high: "Your answers suggest you mostly feel comfortable, safe, and close in this part of your life.",
+    questions: [
+      "I feel free to say yes or no, and my answer is respected.",
+      "I can be close to my partner without worrying about how I perform or look.",
+      "I can talk to my partner about what I need or what feels uncomfortable.",
+      "Closeness feels comfortable for my body, without pain or fear.",
+      "We show each other affection in everyday life too.",
     ],
   },
   {

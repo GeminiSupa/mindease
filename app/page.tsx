@@ -489,7 +489,7 @@ export default async function Home({
             device, and the result is not a diagnosis.
           </p>
         </div>
-        <a className="primary-btn" href="/self-tests">Open self-checks</a>
+        <Link className="primary-btn" href="/self-tests">Open self-checks</Link>
       </section>
 
       <section className="section" id="blog">
@@ -498,6 +498,7 @@ export default async function Home({
             <span>Wellbeing journal</span>
             <h2>Latest wellbeing reads.</h2>
           </div>
+          <Link className="ghost-btn" href="/blog">See all articles</Link>
         </div>
         <div className="blog-grid">
           {posts.map((post, pIdx) => (

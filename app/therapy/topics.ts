@@ -14,6 +14,8 @@ export type Topic = {
   questions: Array<[string, string]>;
   /** Matched against the focus areas therapists list on their own profiles. */
   match: RegExp;
+  /** Replaces the usual heading when the match is a related area, not this exact one. */
+  listHeading?: string;
   selfCheck?: [string, string];
   note?: string;
   /** A longer article on the same concern. */
@@ -131,5 +133,47 @@ export const topics: Topic[] = [
     ],
     match: /trauma|ptsd|grief|loss|abuse/i,
     selfCheck: ["grounding-recovery", "Try the grounding self-check"],
+  },
+  {
+    slug: "sexual-health",
+    name: "Sexual and intimacy problems",
+    title: "Online Therapy for Sexual and Intimacy Problems in Pakistan",
+    heading: "Private online help for sexual and intimacy problems",
+    description: "Talk privately online about performance anxiety, low desire, painful sex or distance in marriage. Compare therapists who work with couples, by fee and language.",
+    intro: "Many adults and couples have difficulties with sex or closeness at some point, and few feel able to talk about them. Stress, anxiety, health, pain, past experiences and problems in the relationship can all play a part. You can talk about it here without being judged.",
+    signs: ["Worry about performance that makes you avoid closeness", "Loss of desire, or very different levels of desire between you", "Fear, tightness or pain that makes sex difficult", "A marriage that has not been consummated, or closeness that has stopped", "Shame, silence or arguments about intimacy"],
+    help: ["Lower the anxiety and pressure around intimacy", "Talk with your partner about needs, limits and consent", "Work through shame, fear or a painful experience at your own pace", "Know when a medical check should come first"],
+    firstSession: "Your therapist will ask what is worrying you, how long it has been going on, your general health and how it affects you or your relationship. You choose how much detail to share, and you can come alone or as a couple.",
+    questions: [
+      ["Should I see a doctor or a therapist first?", "See a doctor first for pain, bleeding, erection problems or a sudden change. Erection problems can sometimes be an early sign of diabetes or heart disease. Therapy can help when anxiety, stress or the relationship plays a part, and many people need both."],
+      ["Will it stay private?", "Your therapist keeps what you share confidential, except in rare situations such as a serious risk to someone's safety. Choose a place for the call where you cannot be overheard."],
+      ["Can I ask for a male or female therapist?", "Yes. Tell us your preference when you book and we will look for a match."],
+      ["Does the therapist examine me?", "No. Sessions are conversation only. A therapist will never ask you to undress or to do anything sexual. If that ever happens, end the call and tell us."],
+    ],
+    match: /sexual (?!abuse)|intima|marital|marri|couple|relationship/i,
+    listHeading: "Therapists who work with couples and relationships",
+    selfCheck: ["intimacy-wellbeing", "Try the intimacy self-check"],
+    guide: ["/blog/performance-anxiety-and-intimacy-in-marriage", "Performance anxiety and intimacy problems in marriage"],
+    note: "This page is for adults. If someone is forcing or pressuring you into sex, including a spouse, that is not something to fix by trying harder. Contact someone you trust or local emergency services if you are in danger.",
+  },
+  {
+    slug: "porn-addiction",
+    name: "Pornography and compulsive habits",
+    title: "Porn Addiction Help Online in Pakistan",
+    heading: "Private online help for porn addiction",
+    description: "Struggling to stop watching porn? Talk privately online to a therapist about urges, shame and its effect on your marriage or studies. See fees and languages.",
+    intro: "If you keep going back to pornography after deciding to stop, you are not the only one, and shame alone rarely helps. Therapy looks at what sets off the urge, what it does for you and how to build a life in which it has less power.",
+    signs: ["Trying to stop or cut down again and again", "Losing sleep, work or study time", "Needing more time or stronger material than before", "Hiding it, or conflict with your spouse because of it", "Using it to escape stress, loneliness or low mood"],
+    help: ["Spot triggers and plan for the moments that are hardest", "Handle urges without giving in or hating yourself", "Treat the stress, anxiety or loneliness underneath", "Rebuild trust and closeness with your spouse"],
+    firstSession: "Your therapist will ask how long this has been a problem, when it is strongest and what you want to change. You do not need to describe what you watch.",
+    questions: [
+      ["Is porn addiction a real diagnosis?", "Experts do not all agree on the word addiction. The World Health Organization does recognise compulsive sexual behaviour disorder, in which a person cannot control sexual urges over a long time and it harms their life. You do not need a diagnosis to get help."],
+      ["Will I be judged?", "A professional therapist's job is to understand and help, not to shame you. You can also talk about your faith and values if they matter to you."],
+      ["I found out my husband or wife watches porn. Can I talk to someone?", "Yes. You can come on your own to talk about hurt and trust, or together if you both agree and feel safe."],
+    ],
+    match: /porn|addict|compuls/i,
+    selfCheck: ["pornography-control", "Try the private self-check"],
+    guide: ["/blog/how-to-stop-porn-addiction", "How to stop porn addiction: signs, triggers and steps that help"],
+    note: "This page is for adults. If you are under 18 and worried about this, talk to a parent, a school counsellor or another adult you trust.",
   },
 ];
