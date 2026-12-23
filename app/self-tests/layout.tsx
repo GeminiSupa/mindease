@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 
 export const metadata: Metadata = {
   title: "Private Mental Health Self-Checks",
-  description: "Try private, informational mental health self-checks for anxiety, mood, stress, sleep, relationships, and general wellbeing.",
+  description: "Try private, informational mental health self-checks for anxiety, mood, stress, sleep, marriage, in-laws, anger, phone use, faith, and wellbeing.",
   alternates: { canonical: "/self-tests" },
   openGraph: {
     title: "Private Mental Health Self-Checks | MindEase",

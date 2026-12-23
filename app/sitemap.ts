@@ -1,6 +1,7 @@
 import type { MetadataRoute } from "next";
 import { countries } from "./abroad/countries";
 import { getAllPublishedBlogPosts } from "./blog/posts";
+import { assessments } from "./self-tests/assessments";
 import { SITE_URL } from "./seo";
 import { getApprovedTherapists } from "./therapist-data";
 import { topics } from "./therapy/topics";
@@ -27,6 +28,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     ...therapists.map((therapist) => ({ url: `${SITE_URL}/therapists/${therapist.slug}`, changeFrequency: "weekly" as const, priority: 0.8 })),
     { url: `${SITE_URL}/about`, changeFrequency: "monthly", priority: 0.7 },
     { url: `${SITE_URL}/self-tests`, changeFrequency: "monthly", priority: 0.8 },
+    ...assessments.map((check) => ({ url: `${SITE_URL}/self-tests/${check.id}`, changeFrequency: "monthly" as const, priority: 0.7 })),
     { url: `${SITE_URL}/self-tests/listing`, changeFrequency: "monthly", priority: 0.7 },
     { url: `${SITE_URL}/therapists/join`, changeFrequency: "monthly", priority: 0.6 },
     { url: `${SITE_URL}/privacy`, changeFrequency: "yearly", priority: 0.4 },

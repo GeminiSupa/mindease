@@ -98,7 +98,7 @@ Listen before you give advice. Say "I am here" rather than "others have it worse
 3. Confirm the therapist, time and fee, then pay.
 4. Join by private video from home.
 
-Not ready to talk yet? Try our short [low mood self-check](/self-tests#low-mood-functioning). It does not give a diagnosis, but it can help you find the words. If worry is a big part of how you feel, read our guide to [anxiety symptoms and therapy](/blog/anxiety-symptoms-and-how-therapy-helps) too.
+Not ready to talk yet? Try our short [low mood self-check](/self-tests/low-mood-functioning). It does not give a diagnosis, but it can help you find the words. If worry is a big part of how you feel, read our guide to [anxiety symptoms and therapy](/blog/anxiety-symptoms-and-how-therapy-helps) too.
 
 **Frequently asked questions**
 
@@ -177,7 +177,7 @@ These steps can ease the moment, but they do not replace treatment if anxiety ke
 
 Consider talking to someone if worry has been there on most days for several weeks, if you have panic attacks, if you are avoiding things you need or want to do, or if your sleep, studies, work or relationships are suffering. You do not have to wait until it becomes severe.
 
-Not sure yet? Our free [anxiety self-check](/self-tests#anxiety-patterns) takes about two minutes. It is for reflection and does not give a diagnosis, but it can help you find the words for a first conversation.
+Not sure yet? Our free [anxiety self-check](/self-tests/anxiety-patterns) takes about two minutes. It is for reflection and does not give a diagnosis, but it can help you find the words for a first conversation.
 
 **How MindEase therapists help with anxiety**
 

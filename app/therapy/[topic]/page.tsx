@@ -78,7 +78,7 @@ export default async function TopicPage({ params, searchParams }: Props) {
         <p>Compare training, languages and session fees on each <Link href="/therapists">therapist profile</Link>. You can also <Link href="/therapy-in-urdu">choose an Urdu-speaking therapist</Link>. A coordinator confirms your fee and appointment before you pay, then you receive a private video link.</p>
         <section className="is-text"><h2>Common questions</h2>{topic.questions.map(([question, answer]) => <div className="topic-question" key={question}><h3>{question}</h3><p>{answer}</p></div>)}</section>
         {topic.guide ? <p>Want to read more first? See our guide: <Link href={topic.guide[0]}>{topic.guide[1]}</Link>.</p> : null}
-        {topic.selfCheck ? <div className="page-band"><div><h2>Not ready to talk yet?</h2><p>A short self-check can help you put it into words. It is not a diagnosis.</p></div><Link className="page-btn is-quiet" href={`/self-tests#${topic.selfCheck[0]}`}>{topic.selfCheck[1]}</Link></div> : null}
+        {topic.selfCheck ? <div className="page-band"><div><h2>Not ready to talk yet?</h2><p>A short self-check can help you put it into words. It is not a diagnosis.</p></div><Link className="page-btn is-quiet" href={`/self-tests/${topic.selfCheck[0]}`}>{topic.selfCheck[1]}</Link></div> : null}
         <p className="page-small">This page is general information, not medical advice. MindEase is not an emergency service.</p>
       </main>
       <SiteFooter />

@@ -74,6 +74,18 @@ test("renders blog links and FAQ structured data", async () => {
   }
 });
 
+test("gives each self-check its own page and says contact details are needed", async () => {
+  for (const id of ["marriage-health", "in-laws-relatives", "islamic-wellbeing", "pornography-control"]) {
+    const response = await render(`/self-tests/${id}`);
+    assert.equal(response.status, 200, id);
+    const html = await response.text();
+    assert.match(html, new RegExp(`rel="canonical" href="[^"]*/self-tests/${id}"`), id);
+    assert.match(html, /you leave an email or WhatsApp number/, id);
+    assert.match(html, /href="\/book"/, id);
+  }
+  assert.equal((await render("/self-tests/not-a-check")).status, 404);
+});
+
 test("removes starter preview code and metadata", async () => {
   const [page, layout, packageJson] = await Promise.all([
     readFile(new URL("../app/page.tsx", import.meta.url), "utf8"),

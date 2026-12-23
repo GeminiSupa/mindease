@@ -17,12 +17,17 @@ function clean(value: unknown, max = 200) {
   return typeof value === "string" ? value.trim().slice(0, max) : "";
 }
 
+/** Drops the name of a self-check, so a lead never shows which personal concern someone looked at. */
+function cleanUrl(value: unknown) {
+  return clean(value, 1000).split("#")[0].replace(/(\/self-tests)\/[^?\s]*/, "$1");
+}
+
 function validEmail(value: string) {
   return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/i.test(value) && value.length <= 254;
 }
 
 function normalizePhone(value: string) {
-  const normalized = value.replace(/[\s().-]/g, "");
+  const normalized = value.replace(/[\s().-]/g, "").replace(/^00/, "+").replace(/^0(3\d{9})$/, "+92$1"); // 0300 1234567 is how people in Pakistan write it
   return /^\+?[1-9]\d{9,14}$/.test(normalized) ? normalized : "";
 }
 
@@ -106,9 +111,9 @@ export async function POST(req: Request) {
           ip_prefix: maskIp(forwardedIp) || null,
           ip_hash: ipHash || null,
           source,
-          page_url: clean(body.pageUrl, 1000) || null,
-          landing_page: clean(body.landingPage, 1000) || null,
-          referrer: clean(body.referrer, 1000) || null,
+          page_url: cleanUrl(body.pageUrl) || null,
+          landing_page: cleanUrl(body.landingPage) || null,
+          referrer: cleanUrl(body.referrer) || null,
           utm_source: utmSource || null,
           utm_medium: clean(body.utmMedium, 120) || null,
           utm_campaign: utmCampaign || null,

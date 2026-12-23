@@ -1,71 +1,16 @@
 import Link from 'next/link';
 import Image from 'next/image';
 import type { Metadata } from 'next';
-import { cookies } from 'next/headers';
-import LeadCaptureModal from '../../components/LeadCaptureModal';
 import { BrandMark, BrandName } from "../../components/Brand";
+import { assessments } from '../assessments';
 
 export const metadata: Metadata = {
   title: 'Mental Health Self-Check Directory',
-  description: 'Browse private self-checks for anxiety, low mood, stress, relationships, sleep, and general wellbeing.',
+  description: 'Browse private self-checks for anxiety, low mood, stress, marriage, in-laws, anger, faith, sleep, and more.',
   alternates: { canonical: '/self-tests/listing' },
 };
 
-const selfTests = [
-  {
-    id: 'anxiety',
-    category: 'Anxiety & panic',
-    title: 'Anxiety Pattern Check',
-    description: 'A brief reflection on how manageable anxiety-related experiences have felt during the past two weeks.',
-    time: '~2 minutes',
-    href: '/self-tests#anxiety-patterns',
-  },
-  {
-    id: 'depression',
-    category: 'Depression',
-    title: 'Mood & Daily Function Check',
-    description: 'A non-diagnostic snapshot of how supported and manageable daily life has felt recently.',
-    time: '~2 minutes',
-    href: '/self-tests#low-mood-functioning',
-  },
-  {
-    id: 'stress',
-    category: 'Stress & burnout',
-    title: 'Stress Load Check',
-    description: 'Reviews tension, recovery, irritability, and your current sense of control.',
-    time: '~2 minutes',
-    href: '/self-tests#stress-load',
-  },
-  {
-    id: 'relationship',
-    category: 'Relationship issues',
-    title: 'Relationship Adjustment Check',
-    description: 'Looks at satisfaction, agreement, closeness, and repair after conflict.',
-    time: '~2 minutes',
-    href: '/self-tests#relationship-adjustment',
-  },
-  {
-    id: 'sleep',
-    category: 'Sleep & recovery',
-    title: 'Sleep Quality Check',
-    description: 'Looks at falling asleep, staying asleep, restfulness, and daytime effects.',
-    time: '~2 minutes',
-    href: '/self-tests#sleep-quality',
-  },
-  {
-    id: 'wellbeing',
-    category: 'General wellbeing',
-    title: 'Quality of Life Snapshot',
-    description: 'Reviews life satisfaction across routine, relationships, work or study, and meaning.',
-    time: '~2 minutes',
-    href: '/self-tests#quality-of-life',
-  },
-];
-
-export default async function SelfTestsListingPage() {
-  const cookieStore = await cookies();
-  const hasCaptured = cookieStore.get('lead_captured')?.value === 'true';
-
+export default function SelfTestsListingPage() {
   return (
     <main className="directory-page" id="main-content">
       <section className="test-hero">
@@ -90,10 +35,10 @@ export default async function SelfTestsListingPage() {
           <div className="directory-copy">
             <span className="eyebrow">Private, informational self-checks</span>
             <h1>Pause, notice a pattern, and find a useful next step.</h1>
-            <p>Choose a quick check, answer five plain-language questions, and see your score immediately. Nothing is saved or sent to MindEase.</p>
+            <p>Choose a quick check, and answer five plain-language questions. To see your result, you leave an email or WhatsApp number. Your answers are never sent to MindEase.</p>
             <div className="test-trust-row" aria-label="Self-check details">
               <span>About 2 minutes</span>
-              <span>Results stay on this device</span>
+              <span>Answers stay on this device</span>
               <span>Not a diagnosis</span>
             </div>
           </div>
@@ -108,7 +53,7 @@ export default async function SelfTestsListingPage() {
               style={{ width: '100%', height: '100%', objectFit: 'cover', objectPosition: 'center 30%' }}
             />
             <div>
-              <strong>{selfTests.length} guided checks</strong>
+              <strong>{assessments.length} guided checks</strong>
               <span>Choose the one that fits today.</span>
             </div>
           </div>
@@ -124,10 +69,9 @@ export default async function SelfTestsListingPage() {
 
         <div
           className="therapist-grid"
-          style={!hasCaptured ? { filter: 'blur(6px)', pointerEvents: 'none', userSelect: 'none', opacity: 0.6, marginTop: '28px' } : { marginTop: '28px' }}
-          aria-hidden={!hasCaptured}
+          style={{ marginTop: '28px' }}
         >
-          {selfTests.map((test) => (
+          {assessments.map((test) => (
             <article className="therapist-card" key={test.id}>
               <div>
                 <span className="eyebrow" style={{ marginBottom: '6px', display: 'block' }}>{test.category}</span>
@@ -135,14 +79,13 @@ export default async function SelfTestsListingPage() {
                 <p style={{ color: 'var(--muted)', fontSize: '0.9rem', lineHeight: 1.55, margin: 0 }}>{test.description}</p>
               </div>
               <div className="card-footer" style={{ marginTop: 'auto' }}>
-                <span style={{ color: 'var(--muted)', fontSize: '0.82rem', fontWeight: 850 }}>{test.time}</span>
-                <a className="primary-btn" href={test.href} style={{ minWidth: '100px' }}>Start check</a>
+                <span style={{ color: 'var(--muted)', fontSize: '0.82rem', fontWeight: 850 }}>~2 minutes</span>
+                <Link className="primary-btn" href={`/self-tests/${test.id}`} style={{ minWidth: '100px' }}>Start check</Link>
               </div>
             </article>
           ))}
         </div>
 
-        {!hasCaptured && <LeadCaptureModal />}
       </section>
 
       <footer className="simple-footer" aria-label="MindEase links">

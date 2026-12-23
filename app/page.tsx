@@ -282,7 +282,7 @@ export default async function Home({
             </article>
             <article data-animate="fade-up" data-delay="200">
               <strong>02</strong>
-              <div><h3>Reflect privately</h3><p>Self-check results stay on your device and are never a diagnosis.</p></div>
+              <div><h3>Reflect privately</h3><p>Self-check answers stay on your device and are never a diagnosis.</p></div>
             </article>
             <article data-animate="fade-up" data-delay="300">
               <strong>03</strong>
@@ -485,8 +485,8 @@ export default async function Home({
           <span>Informational self-checks</span>
           <h2>Not ready to talk yet?</h2>
           <p>
-            Use a quick, private self-check to understand your patterns. Results are immediate, non-diagnostic,
-            and not saved.
+            Use a quick, private self-check to understand your patterns. Your answers stay on your
+            device, and the result is not a diagnosis.
           </p>
         </div>
         <a className="primary-btn" href="/self-tests">Open self-checks</a>
