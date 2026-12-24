@@ -1,6 +1,8 @@
 import {
   getRows,
+  getRowsResult,
   json,
+  readBody,
   requireAdmin,
   serviceFetch,
   SUPABASE_SERVICE_ROLE_KEY,
@@ -9,11 +11,11 @@ import {
 } from "../../_utils/mindease";
 
 async function hasConflict(slotId: string, therapistId: string, startsAt: string, endsAt: string) {
-  const existing = await getRows(
+  const existing = await getRowsResult(
     "availability_slots",
     `therapist_id=eq.${encodeURIComponent(therapistId)}&id=neq.${encodeURIComponent(slotId)}&starts_at=lt.${encodeURIComponent(endsAt)}&ends_at=gt.${encodeURIComponent(startsAt)}&approval_status=neq.declined&select=id,starts_at,ends_at&limit=20`,
   );
-  return existing.length > 0;
+  return Boolean(existing.error) || existing.rows.length > 0;
 }
 
 export async function PATCH(request: Request) {
@@ -24,7 +26,7 @@ export async function PATCH(request: Request) {
   const admin = await requireAdmin(request);
   if (!admin) return json({ error: "Admin access required." }, 403);
 
-  const body = await request.json();
+  const body = await readBody(request);
   const id = typeof body.id === "string" ? body.id : "";
   const action = typeof body.action === "string" ? body.action : "";
   const override = body.override === true;
@@ -39,6 +41,8 @@ export async function PATCH(request: Request) {
   );
   const slot = slots[0];
   if (!slot) return json({ error: "Availability slot not found." }, 404);
+
+  if (slot.is_booked === true) return json({ error: "A client is booked into this slot. Move or cancel the session first." }, 409);
 
   const startsAt = value(slot, ["starts_at"], "");
   const endsAt = value(slot, ["ends_at"], "");
@@ -70,7 +74,7 @@ export async function PATCH(request: Request) {
         approved_at: new Date().toISOString(),
       };
 
-  const response = await serviceFetch(`/rest/v1/availability_slots?id=eq.${encodeURIComponent(id)}`, {
+  const response = await serviceFetch(`/rest/v1/availability_slots?id=eq.${encodeURIComponent(id)}&is_booked=eq.false`, {
     method: "PATCH",
     headers: { prefer: "return=representation" },
     body: JSON.stringify(update),
@@ -80,6 +84,8 @@ export async function PATCH(request: Request) {
   if (!response.ok) {
     return json({ error: result?.message ?? "Could not update availability." }, response.status);
   }
+
+  if (Array.isArray(result) && !result.length) return json({ error: "A client was just booked into this slot. Refresh the page." }, 409);
 
   await writeAuditLog({
     actorId: admin.id,

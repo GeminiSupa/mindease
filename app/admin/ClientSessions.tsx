@@ -58,6 +58,7 @@ export default function ClientSessions({ leadId, clientName, timezone, token, on
     event.preventDefault();
     if (!at || fee === null) return;
     setBusy(true); setError(""); setNotice("");
+    try {
     const response = await fetch("/api/admin/client-sessions", {
       method: "POST", headers,
       body: JSON.stringify({
@@ -67,7 +68,6 @@ export default function ClientSessions({ leadId, clientName, timezone, token, on
       }),
     });
     const body = await response.json().catch(() => ({}));
-    setBusy(false);
     if (!response.ok) { setError(body.error ?? "Could not save the session."); return; }
     const next = body.linkedToReferral ? ` To book the next session with ${therapist?.name ?? "this therapist"}, open Referrals: ${clientName}'s card is ready to book.` : "";
     setNotice(`Session saved${paid ? " with its payment" : ""}.${next}`);
@@ -75,6 +75,7 @@ export default function ClientSessions({ leadId, clientName, timezone, token, on
     setForm(emptyForm); setOpen(false); setInFuture(false);
     await load().catch(() => undefined);
     onChanged?.();
+    } catch { setError("MindEase could not be reached. Check the list of sessions before you save again."); } finally { setBusy(false); }
   }
 
   return <section className="account-access client-sessions">

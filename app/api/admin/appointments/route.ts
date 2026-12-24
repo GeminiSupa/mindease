@@ -1,15 +1,17 @@
 import {
   getRows,
   json,
+  readBody,
   requireAdmin,
   serviceFetch,
   SUPABASE_SERVICE_ROLE_KEY,
   value,
   writeAuditLog,
 } from "../../_utils/mindease";
-import { releaseSlot } from "../../_utils/slots";
+import { claimSlot, openSlotAt, releaseSlot, sessionClash } from "../../_utils/slots";
 import { cancelMeetEvents } from "../../_utils/google";
 import { readPayment } from "../../_utils/payments";
+import { appointmentProblem, type AppointmentAction } from "../../../appointment-rules";
 
 const actionMap = {
   mark_payment_pending: {
@@ -27,6 +29,10 @@ const actionMap = {
   complete: {
     status: "completed",
     lifecycle_stage: "completed",
+  },
+  no_show: {
+    status: "no_show",
+    lifecycle_stage: "session_confirmed",
   },
   cancel: {
     status: "cancelled",
@@ -66,11 +72,11 @@ export async function PATCH(request: Request) {
   const admin = await requireAdmin(request);
   if (!admin) return json({ error: "Admin access required." }, 403);
 
-  const body = await request.json();
+  const body = await readBody(request);
   const id = typeof body.id === "string" ? body.id : "";
   const action = typeof body.action === "string" ? body.action : "";
 
-  if (!id || !(action in actionMap)) {
+  if (!id || (!["set_time", "save_note"].includes(action) && !Object.hasOwn(actionMap, action))) {
     return json({ error: "Valid appointment id and action are required." }, 400);
   }
 
@@ -80,6 +86,16 @@ export async function PATCH(request: Request) {
   );
   const appointment = appointments[0];
   if (!appointment) return json({ error: "Appointment not found." }, 404);
+
+  if (action === "save_note") return saveNote(id, admin.id, body.adminNotes);
+  const problem = appointmentProblem(action as AppointmentAction, {
+    status: value(appointment, ["status"]),
+    scheduledAt: value(appointment, ["scheduled_at"]),
+    paid: Boolean(appointment.payment_recorded_at),
+    fromReferral: Boolean(appointment.referral_id),
+  });
+  if (problem) return json({ error: problem }, 409);
+  if (action === "set_time") return setTime(appointment, admin.id, body);
 
   const recording = action === "record_payment";
   const correcting = recording && body.correction === true;
@@ -104,7 +120,7 @@ export async function PATCH(request: Request) {
     ...(recording && (held || correcting || appointment.status === "cancelled") ? unchanged : {}),
     ...(payment?.sessionDone ? { status: "completed", lifecycle_stage: "completed", client_confirmation_status: "confirmed" } : {}),
     ...(payment?.sessionAt ? { scheduled_at: payment.sessionAt } : {}),
-    ...(movedFromFuture ? { availability_slot_id: null } : {}),
+    ...(movedFromFuture || action === "cancel" ? { availability_slot_id: null } : {}),
     ...(payment ? { amount: payment.amount, payment_provider: payment.provider } : {}),
     ...(correcting ? {} : { notification_status: "queued" }),
     payment_reference: payment ? paymentReference || null : paymentReference || value(appointment, ["payment_reference"], ""),
@@ -178,4 +194,61 @@ export async function PATCH(request: Request) {
     ...(calendarProblems.length ? { warning: `The ${action === "cancel" ? "session was cancelled" : "payment was saved"}. ${calendarProblems[0]} Delete the event in Google Calendar by hand.` } : {}),
     ...(ledgerProblem ? { warning: "The session shows the payment, but its entry in the payments list could not be saved. Select Correct payment and save it again." } : {}),
   });
+}
+
+async function saveNote(id: string, adminId: string, input: unknown) {
+  const response = await serviceFetch(`/rest/v1/appointments?id=eq.${encodeURIComponent(id)}`, {
+    method: "PATCH", headers: { prefer: "return=minimal" }, body: JSON.stringify({ admin_notes: typeof input === "string" ? input.trim().slice(0, 1000) : "" }),
+  });
+  if (!response.ok) return json({ error: "Could not save the note. Please try again." }, response.status);
+  await writeAuditLog({ actorId: adminId, action: "appointment_note_saved", subjectTable: "appointments", subjectId: id });
+  return json({ saved: true });
+}
+
+const LENGTHS = [30, 45, 50, 60, 75, 90];
+
+/** Sets or moves the time of a session that was not booked from a referral. */
+async function setTime(appointment: Record<string, unknown>, adminId: string, body: Record<string, unknown>) {
+  const id = value(appointment, ["id"]);
+  const therapistId = value(appointment, ["therapist_id"]);
+  if (!therapistId) return json({ error: "Choose a therapist for this client in Client inquiries first." }, 409);
+  const startsAt = new Date(String(body.scheduledAt ?? ""));
+  if (Number.isNaN(startsAt.getTime())) return json({ error: "Choose a valid date and time." }, 400);
+  if (Math.abs(startsAt.getTime() - Date.now()) > 366 * 86400000) return json({ error: "Check the date: it is more than a year away." }, 400);
+  const minutes = LENGTHS.includes(Number(body.durationMinutes)) ? Number(body.durationMinutes) : Number(appointment.duration_minutes) || 50;
+
+  const oldSlot = value(appointment, ["availability_slot_id"]);
+  const sameTime = new Date(value(appointment, ["scheduled_at"])).getTime() === startsAt.getTime();
+  const upcoming = startsAt.getTime() > Date.now();
+  if (upcoming) {
+    const clash = await sessionClash(therapistId, startsAt, minutes, id);
+    if (clash) return json({ error: clash }, 409);
+  }
+  let slotId = sameTime ? oldSlot : "";
+  let claimed = "";
+  if (!slotId && upcoming) {
+    slotId = await openSlotAt(therapistId, startsAt);
+    if (slotId) {
+      const slotError = await claimSlot(slotId, therapistId, startsAt);
+      if (slotError) return json({ error: slotError }, 409);
+      claimed = slotId;
+    }
+  }
+
+  const update = {
+    scheduled_at: startsAt.toISOString(), duration_minutes: minutes, availability_slot_id: slotId || null,
+    // A client who asked for another time now has one.
+    ...(appointment.status === "reschedule_requested" ? { status: "confirmed", lifecycle_stage: "session_confirmed" } : {}),
+  };
+  const response = await serviceFetch(`/rest/v1/appointments?id=eq.${encodeURIComponent(id)}`, {
+    method: "PATCH", headers: { prefer: "return=representation" }, body: JSON.stringify(update),
+  });
+  const result = await response.json().catch(() => null);
+  if (!response.ok) {
+    if (claimed) await releaseSlot(claimed);
+    return json({ error: result?.message ?? "Could not save the session time." }, response.status);
+  }
+  if (oldSlot && oldSlot !== slotId) await releaseSlot(oldSlot, id);
+  await writeAuditLog({ actorId: adminId, action: "appointment_set_time", subjectTable: "appointments", subjectId: id, details: { from: appointment.scheduled_at ?? null, to: update.scheduled_at, minutes } });
+  return json({ appointment: Array.isArray(result) ? result[0] : result });
 }

@@ -1,4 +1,4 @@
-import { getRows, getRowsResult, json, requireAdmin, serviceFetch, value, writeAuditLog } from "../../_utils/mindease";
+import { getRows, getRowsResult, json, readBody, requireAdmin, serviceFetch, value, writeAuditLog } from "../../_utils/mindease";
 
 export const runtime = "nodejs";
 
@@ -24,7 +24,7 @@ export async function GET(request: Request) {
 export async function PATCH(request: Request) {
   const admin = await requireAdmin(request);
   if (!admin) return json({ error: "Admin access required." }, 403);
-  const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
+  const body = (await readBody(request)) as Record<string, unknown>;
   const id = String(body.id ?? "");
   if (!UUID.test(id) || !["approve", "decline"].includes(String(body.action))) return json({ error: "Choose a review and an action." }, 400);
   const approved = body.action === "approve";
@@ -42,7 +42,7 @@ export async function PATCH(request: Request) {
 export async function DELETE(request: Request) {
   const admin = await requireAdmin(request);
   if (!admin) return json({ error: "Admin access required." }, 403);
-  const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
+  const body = (await readBody(request)) as Record<string, unknown>;
   const id = String(body.id ?? "");
   if (!UUID.test(id) || body.confirm !== true) return json({ error: "Choose a review to delete." }, 400);
   const response = await serviceFetch(`/rest/v1/reviews?id=eq.${id}`, { method: "DELETE", headers: { prefer: "return=minimal" } });

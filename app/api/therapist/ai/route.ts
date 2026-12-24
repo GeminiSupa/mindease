@@ -1,5 +1,5 @@
 import { aiConfigured, askClaude, clip, parseJsonObject, redactContactDetails } from "../../_utils/ai";
-import { json, requireTherapist, writeAuditLog } from "../../_utils/mindease";
+import { json, readBody, requireTherapist, writeAuditLog } from "../../_utils/mindease";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -36,7 +36,7 @@ export async function POST(request: Request) {
   if (!session) return json({ error: "Therapist access required." }, 403);
   if (!aiConfigured()) return json({ error: "AI is not set up yet. Ask the MindEase admin to add the AI key." }, 503);
 
-  const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
+  const body = (await readBody(request)) as Record<string, unknown>;
   const action = body.action;
 
   if (action === "polish_bio") {

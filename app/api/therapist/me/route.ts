@@ -6,6 +6,7 @@ import {
   getRows,
   getRowsResult,
   json,
+  readBody,
   requireTherapist,
   serviceFetch,
   SUPABASE_SERVICE_ROLE_KEY,
@@ -117,10 +118,12 @@ async function hasConflict(therapistId: string, slots: SlotDraft[]) {
 
   const start = new Date(Math.min(...slots.map((slot) => slot.starts.getTime()))).toISOString();
   const end = new Date(Math.max(...slots.map((slot) => slot.ends.getTime()))).toISOString();
-  const existing = await getRows(
+  const { rows: existing, error } = await getRowsResult(
     "availability_slots",
     `therapist_id=eq.${encodeURIComponent(therapistId)}&starts_at=lt.${encodeURIComponent(end)}&ends_at=gt.${encodeURIComponent(start)}&select=id,starts_at,ends_at,slot_type,approval_status,is_booked&limit=1000`,
   );
+
+  if (error) throw new Error("Your other slots could not be checked. Please try again.");
 
   return slots.some((slot) =>
     existing.some((row) => {
@@ -140,12 +143,12 @@ export async function GET(request: Request) {
   }
 
   const therapistId = value(session.therapist, ["id"]);
-  const [appointmentsRows, slotRows, changeRows, earnings, registrationRows] = await Promise.all([
-    getRows(
+  const [appointmentsResult, slotResult, changeRows, earnings, registrationRows] = await Promise.all([
+    getRowsResult(
       "appointments",
       `therapist_id=eq.${encodeURIComponent(therapistId)}&select=id,client_name,scheduled_at,duration_minutes,status,concern,lifecycle_stage,client_confirmation_status,client_timezone,meeting_url,referral_id&order=scheduled_at.desc.nullslast&limit=200`,
     ),
-    getRows(
+    getRowsResult(
       "availability_slots",
       `therapist_id=eq.${encodeURIComponent(therapistId)}&ends_at=gte.${encodeURIComponent(new Date().toISOString())}&select=id,starts_at,ends_at,is_booked,slot_type,approval_status,recurrence_rule,notes&order=starts_at.asc&limit=200`,
     ),
@@ -157,6 +160,10 @@ export async function GET(request: Request) {
     // Read on its own: these columns are missing until their migration is run.
     getRowsResult("therapists", `id=eq.${encodeURIComponent(therapistId)}&select=registration_body,registration_number,registration_checked_at&limit=1`),
   ]);
+  // An empty list here would tell the therapist they have no sessions.
+  if (appointmentsResult.error || slotResult.error) return json({ error: "Your sessions could not be loaded. Refresh the page to try again." }, 502);
+  const appointmentsRows = appointmentsResult.rows;
+  const slotRows = slotResult.rows;
   const registration = registrationRows.rows[0];
   const appointmentIds = appointmentsRows.map((row) => value(row, ["id"])).filter(Boolean);
   const noteRows = appointmentIds.length
@@ -221,7 +228,7 @@ export async function PATCH(request: Request) {
     return json({ error: "Therapist access required." }, 403);
   }
 
-  const body = (await request.json()) as Record<string, unknown>;
+  const body = (await readBody(request)) as Record<string, unknown>;
   const therapistId = value(session.therapist, ["id"]);
 
   if (body.action === "set_availability_status") {
@@ -247,6 +254,13 @@ export async function PATCH(request: Request) {
       details: { availabilityStatus },
     });
     return json({ therapist: Array.isArray(result) ? result[0] : result });
+  }
+
+  // "2,500" and "PKR 2500" are read as 2500. Anything else that is not a fee is refused, not ignored.
+  if (body.sessionFee !== undefined && String(body.sessionFee).trim()) {
+    const fee = Number(String(body.sessionFee).replace(/^\s*PKR/i, "").replace(/[,\s]/g, ""));
+    if (!Number.isFinite(fee) || fee < 0 || fee > 1000000) return json({ error: "Enter your session fee as a number, for example 2500." }, 400);
+    body.sessionFee = fee;
   }
 
   const profileChanges: Record<string, unknown> = Object.fromEntries(
@@ -335,8 +349,12 @@ export async function PATCH(request: Request) {
     const validationError = validateSlots(slots);
     if (validationError) return json({ error: validationError }, 400);
 
-    if (await hasConflict(therapistId, slots)) {
-      return json({ error: "Requested availability overlaps an existing slot or blocked time." }, 409);
+    try {
+      if (await hasConflict(therapistId, slots)) {
+        return json({ error: "Requested availability overlaps an existing slot or blocked time." }, 409);
+      }
+    } catch (error) {
+      return json({ error: (error as Error).message }, 502);
     }
 
     const recurrenceGroupId = slots.length > 1 ? crypto.randomUUID() : null;
@@ -395,7 +413,7 @@ export async function DELETE(request: Request) {
   const session = await requireTherapist(request);
   if (!session) return json({ error: "Therapist access required." }, 403);
 
-  const body = (await request.json()) as Record<string, unknown>;
+  const body = (await readBody(request)) as Record<string, unknown>;
   const slotId = typeof body.slotId === "string" ? body.slotId : "";
   if (!slotId) return json({ error: "Availability slot id is required." }, 400);
 

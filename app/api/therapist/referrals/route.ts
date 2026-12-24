@@ -1,4 +1,4 @@
-import { getRows, json, requireTherapist, serviceFetch, value } from "../../_utils/mindease";
+import { getRows, json, readBody, requireTherapist, serviceFetch, value } from "../../_utils/mindease";
 
 export const runtime = "nodejs";
 
@@ -21,7 +21,7 @@ export async function GET(request: Request) {
   if (!session) return json({ error: "Unauthorized" }, 401);
   const therapistId = value(session.therapist, ["id"]);
   const referrals = await getRows("client_referrals", `therapist_id=eq.${encodeURIComponent(therapistId)}&status=not.in.(transferred,closed)&select=${COLUMNS}&order=updated_at.desc&limit=100`);
-  const messages = await getRows("referral_messages", `referral_id=in.(${referrals.map((item) => item.id).filter(Boolean).join(",") || "00000000-0000-0000-0000-000000000000"})&select=*&order=created_at.asc&limit=500`);
+  const messages = await getRows("referral_messages", `referral_id=in.(${referrals.map((item) => item.id).filter(Boolean).join(",") || "00000000-0000-0000-0000-000000000000"})&select=*&order=created_at.desc&limit=500`);
   const consentedLeadIds = referrals.filter((item) => CONSENTED.includes(String(item.status))).map((item) => item.lead_id).filter(Boolean);
   const leads = consentedLeadIds.length ? await getRows("leads", `id=in.(${consentedLeadIds.join(",")})&select=id,name,contact_method,contact_value,city,timezone`) : [];
   const bookedIds = referrals.filter((item) => String(item.status) === "booked").map((item) => item.id).filter(Boolean);
@@ -30,7 +30,7 @@ export async function GET(request: Request) {
     : [];
   return json({
     referrals: referrals.map((item) => (CONSENTED.includes(String(item.status)) ? item : { ...item, lead_id: null, client_display_name: initials(value(item, ["client_display_name"])) })),
-    messages, leads, sessions,
+    messages: messages.reverse(), leads, sessions,
   });
 }
 
@@ -38,14 +38,15 @@ export async function PATCH(request: Request) {
   const session = await requireTherapist(request);
   if (!session) return json({ error: "Unauthorized" }, 401);
   const therapistId = value(session.therapist, ["id"]);
-  const body = await request.json();
+  const body = await readBody(request);
   const id = typeof body.id === "string" ? body.id : "";
   const [referral] = await getRows("client_referrals", `id=eq.${encodeURIComponent(id)}&therapist_id=eq.${encodeURIComponent(therapistId)}&select=id,status&limit=1`);
   if (!referral) return json({ error: "Referral is no longer available." }, 404);
   if (body.action === "message") {
     const message = String(body.message ?? "").trim().slice(0, 2000);
     if (!message) return json({ error: "Write a message first." }, 400);
-    await serviceFetch("/rest/v1/referral_messages", { method: "POST", headers: { prefer: "return=minimal" }, body: JSON.stringify({ referral_id: id, sender_id: session.user.id, sender_role: "therapist", message }) });
+    const sent = await serviceFetch("/rest/v1/referral_messages", { method: "POST", headers: { prefer: "return=minimal" }, body: JSON.stringify({ referral_id: id, sender_id: session.user.id, sender_role: "therapist", message }) });
+    if (!sent.ok) return json({ error: "Your message was not sent. Please try again." }, 502);
     await addLog(id, session.user.id, "secure_message_sent");
     return json({ ok: true });
   }

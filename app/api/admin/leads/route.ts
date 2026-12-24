@@ -1,4 +1,4 @@
-import { getRows, json, requireAdmin, serviceFetch, SUPABASE_SERVICE_ROLE_KEY, writeAuditLog } from "../../_utils/mindease";
+import { getRows, json, readBody, requireAdmin, serviceFetch, SUPABASE_SERVICE_ROLE_KEY, writeAuditLog } from "../../_utils/mindease";
 import { guessFromPhone, isValidTimezone, normalizePhone } from "../../../session-utils";
 
 export const runtime = "nodejs";
@@ -34,7 +34,7 @@ export async function POST(request: Request) {
   if (!SUPABASE_SERVICE_ROLE_KEY) return json({ error: "Lead management is not configured." }, 500);
   const admin = await requireAdmin(request);
   if (!admin) return json({ error: "Unauthorized" }, 401);
-  const body = await request.json();
+  const body = await readBody(request);
   const name = String(body.name ?? "").trim().slice(0, 120);
   const contactMethod = body.contactMethod === "email" ? "email" : "whatsapp";
   const rawContact = String(body.contactValue ?? "").trim();
@@ -67,14 +67,18 @@ export async function PATCH(request: Request) {
   if (!SUPABASE_SERVICE_ROLE_KEY) return json({ error: "Lead management is not configured." }, 500);
   const admin = await requireAdmin(request);
   if (!admin) return json({ error: "Unauthorized" }, 401);
-  const body = await request.json();
+  const body = await readBody(request);
   const id = typeof body.id === "string" ? body.id : "";
   if (body.action === "edit_details") return editDetails(id, admin.id, body);
   const leadStatus = typeof body.leadStatus === "string" && ["new", "contacted", "qualified", "booked", "not_interested"].includes(body.leadStatus) ? body.leadStatus : "";
   if (!id || !leadStatus) return json({ error: "Lead and status are required." }, 400);
+  const [current] = await getRows("leads", `id=eq.${encodeURIComponent(id)}&select=converted_at,last_contacted_at&limit=1`);
+  if (!current) return json({ error: "Client not found." }, 404);
   const converted = leadStatus === "booked" || body.converted === true;
-  const update = { lead_status: leadStatus, notes: typeof body.notes === "string" ? body.notes.trim().slice(0, 2000) : "", converted,
-    converted_at: converted ? new Date().toISOString() : null, last_contacted_at: ["contacted", "qualified", "booked"].includes(leadStatus) ? new Date().toISOString() : null };
+  const now = new Date().toISOString();
+  const update = { lead_status: leadStatus, ...(typeof body.notes === "string" ? { notes: body.notes.trim().slice(0, 2000) } : {}), converted,
+    // The first booking date and the last contact date are history, so another save must not erase them.
+    converted_at: converted ? current.converted_at ?? now : null, last_contacted_at: ["contacted", "qualified", "booked"].includes(leadStatus) ? now : current.last_contacted_at ?? null };
   const response = await serviceFetch(`/rest/v1/leads?id=eq.${encodeURIComponent(id)}`, { method: "PATCH", headers: { prefer: "return=representation" }, body: JSON.stringify(update) });
   const result = await response.json();
   if (!response.ok) return json({ error: result?.message ?? "Could not update lead." }, response.status);

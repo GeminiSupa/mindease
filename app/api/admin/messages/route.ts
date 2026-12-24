@@ -1,11 +1,11 @@
-import { json, requireAdmin, serviceFetch, SUPABASE_SERVICE_ROLE_KEY, writeAuditLog } from "../../_utils/mindease";
+import { json, readBody, requireAdmin, serviceFetch, SUPABASE_SERVICE_ROLE_KEY, writeAuditLog } from "../../_utils/mindease";
 
 export async function PATCH(request: Request) {
   if (!SUPABASE_SERVICE_ROLE_KEY) return json({ error: "Clinic data service is not configured." }, 503);
   const admin = await requireAdmin(request);
   if (!admin) return json({ error: "Admin access required." }, 403);
 
-  const body = await request.json();
+  const body = await readBody(request);
   const id = typeof body.id === "string" ? body.id : "";
   const status = typeof body.status === "string" ? body.status : "";
   if (!id || !["open", "in_progress", "closed", "spam"].includes(status)) {

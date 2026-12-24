@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { formatInZone } from "../../session-utils";
 import type { SaveFn } from "./AvailabilityPanel";
+import { useNow } from "../../use-now";
 
 export type Appointment = {
   id: string;
@@ -45,7 +46,7 @@ function googleEventLink(item: Appointment) {
 }
 
 export default function SessionsPanel({ appointments, calendarPath, onWriteNote, save, saving }: Props) {
-  const [now] = useState(() => Date.now());
+  const now = useNow();
   const [showAll, setShowAll] = useState(false);
   const { upcoming, past } = splitSessions(appointments, now);
   const visiblePast = showAll ? past : past.slice(0, FIRST_PAST);

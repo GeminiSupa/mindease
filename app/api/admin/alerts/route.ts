@@ -1,5 +1,5 @@
 import { alertAdmins } from "../../_utils/admin-alerts";
-import { getRowsResult, json, requireAdmin, serviceFetch, SUPABASE_SERVICE_ROLE_KEY } from "../../_utils/mindease";
+import { getRowsResult, json, readBody, requireAdmin, serviceFetch, SUPABASE_SERVICE_ROLE_KEY } from "../../_utils/mindease";
 import { isPushDevice, pushPublicKey } from "../../_utils/push";
 
 export const runtime = "nodejs";
@@ -17,7 +17,7 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   const admin = await requireAdmin(request);
   if (!admin) return json({ error: "Admin access required." }, 403);
-  const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
+  const body = (await readBody(request)) as Record<string, unknown>;
   const device = { endpoint: text(body.endpoint, 1000), p256dh: text(body.p256dh, 120), auth: text(body.auth, 60) };
   if (!isPushDevice(device)) return json({ error: "This browser is not supported. Try Chrome, Edge, Firefox or Safari." }, 400);
   const saved = await serviceFetch("/rest/v1/admin_alert_devices?on_conflict=endpoint", {
@@ -32,7 +32,7 @@ export async function POST(request: Request) {
 
 export async function DELETE(request: Request) {
   if (!(await requireAdmin(request))) return json({ error: "Admin access required." }, 403);
-  const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
+  const body = (await readBody(request)) as Record<string, unknown>;
   const endpoint = text(body.endpoint, 1000);
   if (!endpoint) return json({ error: "Choose a device." }, 400);
   const response = await serviceFetch(`/rest/v1/admin_alert_devices?endpoint=eq.${encodeURIComponent(endpoint)}`, { method: "DELETE", headers: { prefer: "return=minimal" } });

@@ -1,6 +1,8 @@
 import {
   getRows,
+  getRowsResult,
   json,
+  readBody,
   requireTherapist,
   type RecordLike,
   serviceFetch,
@@ -41,21 +43,24 @@ export async function GET(request: Request) {
   const caseId = new URL(request.url).searchParams.get("caseId") ?? "";
 
   if (!caseId) {
-    const cases = await getRows("clinical_cases", `therapist_id=eq.${encodeURIComponent(therapistId)}&select=*&order=updated_at.desc&limit=100`);
+    const { rows: cases, error } = await getRowsResult("clinical_cases", `therapist_id=eq.${encodeURIComponent(therapistId)}&select=*&order=updated_at.desc&limit=500`);
+    if (error) return json({ error: "Your client cases could not be loaded. Please try again." }, 502);
     return json({ cases: await withSessions(therapistId, cases) });
   }
   const clinicalCase = await ownedCase(therapistId, caseId);
   if (!clinicalCase) return json({ error: "Clinical case not found." }, 404);
 
   const [intakes, notes, assignments, documents] = await Promise.all([
-    getRows("clinical_intakes", `case_id=eq.${encodeURIComponent(caseId)}&select=*&limit=1`),
-    getRows("clinical_notes", `case_id=eq.${encodeURIComponent(caseId)}&select=*&order=created_at.desc&limit=100`),
+    getRowsResult("clinical_intakes", `case_id=eq.${encodeURIComponent(caseId)}&select=*&limit=1`),
+    getRowsResult("clinical_notes", `case_id=eq.${encodeURIComponent(caseId)}&select=*&order=created_at.desc&limit=100`),
     getRows("assessment_assignments", `case_id=eq.${encodeURIComponent(caseId)}&select=*,assessment_responses(*)&order=created_at.desc&limit=100`),
     getRows("clinical_documents", `case_id=eq.${encodeURIComponent(caseId)}&select=*&order=created_at.desc&limit=100`),
   ]);
-  const visibleNotes = notes.filter((note) => note.note_type !== "psychotherapy" || note.author_id === session.user.id);
+  // An empty form after a failed read could be saved over the real history, so stop here instead.
+  if (intakes.error || notes.error) return json({ error: "This record could not be loaded completely. Please try again." }, 502);
+  const visibleNotes = notes.rows.filter((note) => note.note_type !== "psychotherapy" || note.author_id === session.user.id);
   const safeDocuments = documents.map((document) => ({ id: document.id, file_name: document.file_name, mime_type: document.mime_type, file_size: document.file_size, category: document.category, created_at: document.created_at, shared_with_client: document.shared_with_client === true }));
-  return json({ clinicalCase, intake: intakes[0] ?? null, notes: visibleNotes, assessments: assignments, documents: safeDocuments, portalLinked: Boolean(clinicalCase.client_id) });
+  return json({ clinicalCase, intake: intakes.rows[0] ?? null, notes: visibleNotes, assessments: assignments, documents: safeDocuments, portalLinked: Boolean(clinicalCase.client_id) });
 }
 
 export async function POST(request: Request) {
@@ -63,8 +68,10 @@ export async function POST(request: Request) {
   const session = await requireTherapist(request);
   if (!session) return json({ error: "Therapist access required." }, 403);
   const therapistId = value(session.therapist, ["id"]);
-  const body = (await request.json()) as Record<string, unknown>;
+  const body = (await readBody(request)) as Record<string, unknown>;
   const action = typeof body.action === "string" ? body.action : "";
+  // Refused, never cut short: part of a clinical note must not disappear without the therapist knowing.
+  if (Object.values(body).some((item) => typeof item === "string" && item.length > LONG_TEXT)) return json({ error: "One of the fields is too long to save. Shorten it, or split it into two notes." }, 400);
 
   if (action === "create_case") {
     if (body.consent !== true) return json({ error: "Record client consent before opening a clinical case." }, 400);
@@ -72,7 +79,9 @@ export async function POST(request: Request) {
     const appointment = await ownedAppointment(therapistId, appointmentId);
     if (!appointment) return json({ error: "Assigned appointment not found." }, 404);
     // A returning client keeps one case, so their history and plan stay together.
-    const existing = (await withSessions(therapistId, await getRows("clinical_cases", `therapist_id=eq.${encodeURIComponent(therapistId)}&select=*&limit=1000`)))
+    const cases = await getRowsResult("clinical_cases", `therapist_id=eq.${encodeURIComponent(therapistId)}&select=*&limit=1000`);
+    if (cases.error) return json({ error: "Your existing cases could not be checked. Please try again." }, 502);
+    const existing = (await withSessions(therapistId, cases.rows))
       .find((item) => item.session_ids.includes(appointmentId));
     if (existing) return json({ clinicalCase: existing });
     const response = await serviceFetch("/rest/v1/clinical_cases?on_conflict=appointment_id", {
@@ -98,11 +107,11 @@ export async function POST(request: Request) {
   if (action === "save_intake") {
     endpoint = "clinical_intakes";
     payload = {
-      case_id: caseId, current_symptoms: body.currentSymptoms, symptom_onset: body.symptomOnset,
-      previous_treatment: body.previousTreatment, medical_history: body.medicalHistory, medications: body.medications,
-      substance_use: body.substanceUse, family_history: body.familyHistory, social_context: body.socialContext,
-      strengths_resources: body.strengthsResources, risk_assessment: body.riskAssessment,
-      protective_factors: body.protectiveFactors, created_by: session.user.id, updated_at: new Date().toISOString(),
+      case_id: caseId, current_symptoms: longText(body, "currentSymptoms"), symptom_onset: longText(body, "symptomOnset"),
+      previous_treatment: longText(body, "previousTreatment"), medical_history: longText(body, "medicalHistory"), medications: longText(body, "medications"),
+      substance_use: longText(body, "substanceUse"), family_history: longText(body, "familyHistory"), social_context: longText(body, "socialContext"),
+      strengths_resources: longText(body, "strengthsResources"), risk_assessment: longText(body, "riskAssessment"),
+      protective_factors: longText(body, "protectiveFactors"), created_by: session.user.id, updated_at: new Date().toISOString(),
     };
   } else if (action === "add_note") {
     const noteType = ["progress", "psychotherapy", "risk", "consultation", "discharge"].includes(String(body.noteType)) ? body.noteType : "progress";
@@ -115,8 +124,8 @@ export async function POST(request: Request) {
     endpoint = "clinical_notes";
     payload = { case_id: caseId, appointment_id: sessionId, author_id: session.user.id, note_type: noteType,
       format: ["DAP", "SOAP", "BIRP", "free"].includes(String(body.format)) ? body.format : "DAP",
-      subjective: body.subjective, objective: body.objective, assessment: body.assessment, plan: body.plan,
-      interventions: body.interventions, client_response: body.clientResponse, risk_level: body.riskLevel || null,
+      subjective: longText(body, "subjective"), objective: longText(body, "objective"), assessment: longText(body, "assessment"), plan: longText(body, "plan"),
+      interventions: longText(body, "interventions"), client_response: longText(body, "clientResponse"), risk_level: RISK_LEVELS.includes(String(body.riskLevel)) ? body.riskLevel : null,
       signed_at: body.sign === true ? new Date().toISOString() : null };
   } else if (action === "assign_assessment") {
     const instrument = body.instrument === "GAD-7" ? "GAD-7" : "PHQ-9";
@@ -126,8 +135,8 @@ export async function POST(request: Request) {
     return updateClientDetails(caseId, session.user.id, body);
   } else if (action === "update_plan") {
     const response = await serviceFetch(`/rest/v1/clinical_cases?id=eq.${encodeURIComponent(caseId)}`, {
-      method: "PATCH", headers: { prefer: "return=representation" }, body: JSON.stringify({ goals: body.goals, formulation: body.formulation,
-        treatment_plan: body.treatmentPlan, risk_level: body.riskLevel || "not_assessed", risk_plan: body.riskPlan, updated_at: new Date().toISOString(),
+      method: "PATCH", headers: { prefer: "return=representation" }, body: JSON.stringify({ goals: longText(body, "goals"), formulation: longText(body, "formulation"),
+        treatment_plan: longText(body, "treatmentPlan"), risk_level: RISK_LEVELS.includes(String(body.riskLevel)) ? body.riskLevel : "not_assessed", risk_plan: longText(body, "riskPlan"), updated_at: new Date().toISOString(),
         ...(typeof body.shareGoalsWithClient === "boolean" ? { share_goals_with_client: body.shareGoalsWithClient } : {}) }),
     });
     const result = await response.json();
@@ -144,6 +153,14 @@ export async function POST(request: Request) {
   const record = Array.isArray(result) ? result[0] : result;
   await writeAuditLog({ actorId: session.user.id, action: `clinical_${action}`, subjectTable: endpoint, subjectId: record?.id, details: { caseId } });
   return json({ record, assessmentUrl: action === "assign_assessment" && record?.token ? `/assessment/${record.token}` : undefined }, 201);
+}
+
+const RISK_LEVELS = ["low", "moderate", "high", "imminent"];
+const LONG_TEXT = 50000;
+
+/** Free text for a record: undefined when the form did not send the field, so a missing field never erases saved text. */
+function longText(body: Record<string, unknown>, key: string) {
+  return typeof body[key] === "string" ? String(body[key]) : undefined;
 }
 
 const CASE_STATUSES = ["active", "paused", "discharged", "transferred"];

@@ -2,6 +2,7 @@ import {
   deleteUnusedTherapistPhoto,
   getRows,
   json,
+  readBody,
   requireAdmin,
   serviceFetch,
   SUPABASE_SERVICE_ROLE_KEY,
@@ -40,7 +41,7 @@ export async function PATCH(request: Request) {
     return json({ error: "Admin access required." }, 403);
   }
 
-  const body = await request.json();
+  const body = await readBody(request);
   const id = typeof body.id === "string" ? body.id : "";
   const action = typeof body.action === "string" ? body.action : "";
   const adminNote = typeof body.adminNote === "string" ? body.adminNote.trim() : "";
@@ -59,6 +60,9 @@ export async function PATCH(request: Request) {
     return json({ error: "Change request not found." }, 404);
   }
 
+  // Applying an old request again would undo newer changes to the live profile.
+  if (changeRequest.status !== "pending") return json({ error: "These edits have already been reviewed. Refresh the page." }, 409);
+
   let changes: Record<string, unknown> = {};
   const therapistId =
     typeof changeRequest.therapist_id === "string" ? changeRequest.therapist_id : "";
@@ -66,7 +70,7 @@ export async function PATCH(request: Request) {
   let previousPhoto: unknown = null;
 
   if (action === "approve") {
-    changes = sanitizeChanges(body.editedChanges ?? changeRequest.requested_changes);
+    changes = sanitizeChanges(changeRequest.requested_changes);
     // New registration details have not been checked yet, whatever was ticked before.
     if ("registration_body" in changes || "registration_number" in changes) changes.registration_checked_at = null;
     if ("profile_image_url" in changes) {

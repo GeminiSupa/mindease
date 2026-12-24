@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { formatInZone, JOIN_OPENS_MINUTES_BEFORE } from "../../session-utils";
+import { useNow, useOnReturn } from "../../use-now";
 
 type Row = Record<string, unknown>;
 const label = (value: unknown) => String(value ?? "").replaceAll("_", " ").replace(/^./, (letter) => letter.toUpperCase());
@@ -37,13 +38,21 @@ function SessionCard({ session, now, onOpenSessions, onWriteNote }: { session: R
 }
 
 export default function ReferralInbox({ token, onOpenSessions, onWriteNote }: { token?: string } & Links) {
-  const [data, setData] = useState<{ referrals: Row[]; messages: Row[]; leads: Row[]; sessions: Row[] }>({ referrals: [], messages: [], leads: [], sessions: [] }); const [error, setError] = useState(""); const [busy, setBusy] = useState(false); const [now, setNow] = useState(0);
+  const [data, setData] = useState<{ referrals: Row[]; messages: Row[]; leads: Row[]; sessions: Row[] }>({ referrals: [], messages: [], leads: [], sessions: [] }); const [error, setError] = useState(""); const [busy, setBusy] = useState(false); const now = useNow();
   const headers = useMemo(() => ({ "content-type": "application/json", ...(token ? { authorization: `Bearer ${token}` } : {}) }), [token]);
-  const load = useCallback(async () => { const response = await fetch("/api/therapist/referrals", { headers, cache: "no-store" }); const body = await response.json(); if (!response.ok) throw new Error(body.error); setData({ sessions: [], ...body }); setNow(Date.now()); }, [headers]);
+  const load = useCallback(async () => { const response = await fetch("/api/therapist/referrals", { headers, cache: "no-store" }); const body = await response.json(); if (!response.ok) throw new Error(body.error); setData({ sessions: [], ...body }); }, [headers]);
   // Initial server synchronization is intentionally performed after hydration.
   // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { void load().catch((reason) => setError(reason.message)); }, [load]);
-  async function act(id: unknown, action: string, note = "") { setBusy(true); const response = await fetch("/api/therapist/referrals", { method: "PATCH", headers, body: JSON.stringify({ id, action, note, message: note }) }); const body = await response.json(); setBusy(false); if (!response.ok) return setError(body.error); await load(); }
+  async function act(id: unknown, action: string, note = "") {
+    setBusy(true); setError("");
+    try {
+      const response = await fetch("/api/therapist/referrals", { method: "PATCH", headers, body: JSON.stringify({ id, action, note, message: note }) }); const body = await response.json().catch(() => ({}));
+      if (!response.ok) return setError(body.error ?? "Could not save your answer. Please try again.");
+      await load().catch(() => setError("Saved, but the page could not refresh. Reload it to see the latest details."));
+    } catch { setError("MindEase could not be reached. Check your internet connection and try again."); } finally { setBusy(false); }
+  }
+  useOnReturn(useCallback(() => void load().catch(() => undefined), [load]));
   const upcoming = data.sessions.filter((row) => !isOver(row, now)).length;
 
   return <article className="admin-panel wide referral-workspace" id="referrals">

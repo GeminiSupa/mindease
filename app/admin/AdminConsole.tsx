@@ -1,23 +1,24 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import AccountAccess from "./AccountAccess";
+import AccountAccess, { temporaryPassword } from "./AccountAccess";
 import ClientManager from "./ClientManager";
 import ClinicEarnings from "./ClinicEarnings";
 import AlertsBar from "./AlertsBar";
+import AppointmentsPanel, { type AdminAppointment, type AppointmentUpdate } from "./AppointmentsPanel";
 import ReviewsPanel from "./ReviewsPanel";
-import RecordPayment, { paidOnLabel } from "./RecordPayment";
 import ReferralConsole from "./ReferralConsole";
 import TreatmentPlans from "./TreatmentPlans";
 import { THERAPIST_COUNTRIES, countryFlag } from "../countries";
 import { DashboardIcon, type DashboardIconName } from "../components/DashboardIcon";
 import { DashboardNav } from "../components/DashboardNav";
+import { PasswordInput } from "../components/PasswordInput";
 import { useKeepSignedIn } from "../components/useKeepSignedIn";
 import { whenLabel } from "../dashboard-format";
 import { heardFromLabel, isBooking } from "../heard-from";
-import type { PaymentStatus } from "../payment-details";
+import { formatInZone } from "../session-utils";
 import { slotLabel } from "../therapist-format";
 import { BrandMark, BrandName } from "../components/Brand";
 
@@ -91,26 +92,9 @@ type Overview = {
     activeTherapists: number;
     pendingTherapists: number;
     openMessages: number;
-    paidThisMonth: string;
     totalLeads: number;
   };
-  appointments?: Array<{
-    id: string;
-    client: string;
-    therapist: string;
-    time: string;
-    status: string;
-    lifecycleStage: string;
-    confirmationStatus: string;
-    paymentReference: string;
-    paymentStatus: PaymentStatus;
-    paymentInstructions: string;
-    amount: string;
-    fee: number;
-    currency: string;
-    paymentProvider: string;
-    paidAt: string;
-  }>;
+  appointments?: AdminAppointment[];
   therapists?: AdminTherapist[];
   pendingTherapists?: AdminTherapist[];
   messages?: Array<{
@@ -119,6 +103,8 @@ type Overview = {
     topic: string;
     status: string;
     contact: string;
+    phone?: string;
+    email?: string;
     createdAt: string;
     suggestedTherapistId?: string;
     suggestedTherapistName?: string;
@@ -146,10 +132,12 @@ type Overview = {
     slug: string;
     status: string;
     excerpt: string;
+    body?: string;
     imageUrl: string;
     publishedAt: string;
   }>;
   availabilityError?: string;
+  loadError?: string;
   availabilitySlots?: Array<{
     id: string;
     therapistId: string;
@@ -184,7 +172,6 @@ const emptyOverview: Overview = {
     activeTherapists: 0,
     pendingTherapists: 0,
     openMessages: 0,
-    paidThisMonth: "PKR 0",
     totalLeads: 0,
   },
   appointments: [],
@@ -354,8 +341,17 @@ function ProfileDiffRow({ field, before, next, name }: { field: string; before: 
   );
 }
 
-/** Shown next to the fee. Other states need no note. */
-const PAYMENT_NOTE: Partial<Record<PaymentStatus, string>> = { paid: "Paid", due: "Not paid", checking: "To check" };
+const FIRST_ROWS = 50;
+const deleteWarning = (name: string) => `Permanently delete ${name}, their reviews, time slots and sign-in account? Finished appointments stay in the clinic's records. This cannot be undone.`;
+
+/** "Wed, 16 Dec 2026, 7:00 pm to 7:50 pm", in the clinic's time. */
+function slotTimes(startsAt: string, endsAt: string) {
+  const end = new Date(endsAt);
+  const until = Number.isNaN(end.getTime()) ? "" : ` to ${end.toLocaleTimeString("en-GB", { hour: "numeric", minute: "2-digit", hour12: true, timeZone: "Asia/Karachi" })}`;
+  return `${formatInZone(startsAt, "Asia/Karachi", false)}${until}`;
+}
+
+const isAdminSection = (value: string): value is AdminSection => adminSections.some((section) => section.id === value);
 
 function confirmAction(message: string, action: () => void) {
   if (window.confirm(message)) action();
@@ -398,8 +394,14 @@ export function AdminConsole() {
   const [uploading, setUploading] = useState(false);
   const [lastCreatedTherapist, setLastCreatedTherapist] = useState<{ email: string; loginUrl: string } | null>(null);
   const [messageDrafts, setMessageDrafts] = useState<Record<string, { therapistId: string; note: string; status: string; slotId: string; paymentInstructions: string }>>({});
-  const [appointmentDrafts, setAppointmentDrafts] = useState<Record<string, string>>({});
-  const [payingId, setPayingId] = useState("");
+  const [messageFilter, setMessageFilter] = useState<"active" | "done">("active");
+  const [showAllLeads, setShowAllLeads] = useState(false);
+  const [showAllSlots, setShowAllSlots] = useState(false);
+  const [editingPostId, setEditingPostId] = useState("");
+  const [loaded, setLoaded] = useState(false);
+  const [loadProblem, setLoadProblem] = useState("");
+  // Refreshing the page data must not replace contact details that are being typed.
+  const settingsEdited = useRef(false);
   const [leadsFilter, setLeadsFilter] = useState<"all" | "email" | "whatsapp">("all");
   const [leadStatusFilter, setLeadStatusFilter] = useState("all");
   const [leadSearch, setLeadSearch] = useState("");
@@ -411,23 +413,36 @@ export function AdminConsole() {
   // Coming back from Google's consent screen opens Referrals, where the Google Calendar card is.
   // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { if (new URLSearchParams(window.location.search).has("google")) setActiveSection("referrals"); }, []);
-  // A new-request alert opens Inquiries.
-  // eslint-disable-next-line react-hooks/set-state-in-effect
-  useEffect(() => { if (window.location.hash === "#messages") setActiveSection("messages"); }, []);
+  // The address names the open section, so refresh, Back and new-request alerts land in the right place.
+  useEffect(() => {
+    const follow = () => {
+      const section = window.location.hash.slice(1);
+      if (isAdminSection(section)) setActiveSection(section);
+      else if (!new URLSearchParams(window.location.search).has("google")) setActiveSection("overview");
+    };
+    follow();
+    window.addEventListener("hashchange", follow);
+    window.addEventListener("popstate", follow);
+    return () => {
+      window.removeEventListener("hashchange", follow);
+      window.removeEventListener("popstate", follow);
+    };
+  }, []);
 
   const firstName = useMemo(() => {
     return session?.user?.email?.split("@")[0] ?? "Admin";
   }, [session?.user?.email]);
 
   const loadOverview = useCallback(async (accessToken = session?.access_token) => {
+    const load = async () => {
     const read = () => fetch("/api/admin/overview", { headers: apiHeaders(accessToken), cache: "no-store" });
     let response = await read();
     if (response.status === 401 || response.status === 403) {
       // The sign-in may only need renewing. If it cannot be renewed, show the sign-in page, never an empty dashboard.
       const renewed = await fetch("/api/admin/session", { cache: "no-store" });
       if (!renewed.ok) {
+        if (renewed.status >= 500) throw new Error("The clinic dashboard could not be refreshed. Please try again.");
         setSession(null);
-        setOverview(emptyOverview);
         setNotice("");
         setError("Your admin session has ended. Please sign in again.");
         return;
@@ -436,15 +451,19 @@ export function AdminConsole() {
     }
     const body = (await response.json()) as Overview & { error?: string };
 
-    if (!response.ok) {
-      setOverview({ ...emptyOverview, setupSteps: body.setupSteps ?? emptyOverview.setupSteps });
-      setError(body.error ?? "The clinic dashboard could not load. Please sign in again or check the site connection.");
-      return;
-    }
+    if (!response.ok) throw new Error(body.error ?? "The clinic dashboard could not be refreshed. Please try again.");
 
-    setError("");
     setOverview(body);
-    setContactSettings(body.contactSettings ?? defaultContactSettings);
+    setLoaded(true);
+    setLoadProblem(body.loadError ?? "");
+    if (!settingsEdited.current) setContactSettings(body.contactSettings ?? defaultContactSettings);
+    };
+    // A failed refresh keeps what is already on screen. It must never look like an empty clinic.
+    try {
+      await load();
+    } catch (reason) {
+      setLoadProblem(reason instanceof TypeError || reason instanceof SyntaxError || !(reason instanceof Error) ? "MindEase could not be reached. Check your internet connection, then try again." : reason.message);
+    }
   }, [session?.access_token]);
 
   useEffect(() => {
@@ -456,6 +475,7 @@ export function AdminConsole() {
       .then((body) => {
         if (body?.user) setSession({ user: body.user });
       })
+      .catch(() => setError("MindEase could not be reached. Check your internet connection, then refresh the page."))
       .finally(() => setCheckingSession(false));
   }, []);
 
@@ -481,8 +501,6 @@ export function AdminConsole() {
       const nextSession = body as AdminSession;
       setSession(nextSession);
       setPassword("");
-      setNotice("Signed in.");
-      await loadOverview(nextSession.access_token);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Login failed");
     } finally {
@@ -649,7 +667,7 @@ export function AdminConsole() {
     if (!session || !("serviceWorker" in navigator)) return;
     const receive = (event: MessageEvent) => {
       const type = (event.data as { type?: string } | null)?.type;
-      if (type === "mindease-open-inquiries") setActiveSection("messages");
+      if (type === "mindease-open-inquiries") { setActiveSection("messages"); setMessageFilter("active"); }
       if (type === "mindease-open-inquiries" || type === "mindease-new-request") void loadOverview();
     };
     navigator.serviceWorker.addEventListener("message", receive);
@@ -658,6 +676,10 @@ export function AdminConsole() {
 
   function openSection(id: AdminSection) {
     setActiveSection(id);
+    setError("");
+    setNotice("");
+    if (window.location.hash !== `#${id}`) window.history.pushState(null, "", `#${id}`);
+    window.scrollTo({ top: 0 });
     if (session) void loadOverview();
   }
 
@@ -673,11 +695,10 @@ export function AdminConsole() {
   useKeepSignedIn("/api/admin/session", Boolean(session));
 
   function signOut() {
-    void fetch("/api/admin/logout", { method: "POST" });
-    setSession(null);
-    setOverview(emptyOverview);
-    setError("");
-    setNotice("");
+    // Loading the page afresh also clears client details and unsaved notes from this device's memory.
+    void fetch("/api/admin/logout", { method: "POST" })
+      .then((response) => { if (!response.ok) throw new Error(); window.location.href = "/admin"; })
+      .catch(() => setError("You are still signed in, because MindEase could not be reached. Try signing out again."));
   }
 
   async function updateLead(id: string, currentStatus: string, currentNotes: string) {
@@ -687,7 +708,9 @@ export function AdminConsole() {
       const response = await fetch("/api/admin/leads", { method: "PATCH", headers: apiHeaders(session?.access_token, true), body: JSON.stringify({ id, ...draft }) });
       const body = await response.json();
       if (!response.ok) throw new Error(body?.error ?? "Could not update lead.");
-      setNotice("Lead follow-up updated."); await loadOverview();
+      setNotice("Lead follow-up updated.");
+      setLeadDrafts((current) => { const next = { ...current }; delete next[id]; return next; });
+      await loadOverview();
     } catch (err) { setError(err instanceof Error ? err.message : "Could not update lead."); }
     finally { setSaving(false); }
   }
@@ -701,6 +724,7 @@ export function AdminConsole() {
   }
 
   function updateContactSetting(field: keyof ContactSettingsForm, value: string | boolean) {
+    settingsEdited.current = true;
     setContactSettings((current) => ({ ...current, [field]: value }));
   }
 
@@ -712,15 +736,18 @@ export function AdminConsole() {
     const asked = message && isBooking(message.source) && message.status.toLowerCase() === "open" && therapistId
       ? overview.availabilitySlots?.find((slot) => slot.therapistId === therapistId && slot.approvalStatus === "approved" && slot.slotType === "available" && !slot.isBooked && slotLabel(slot.startsAt) === message.preferredTime)
       : undefined;
-    return { therapistId, note: message?.coordinatorNote ?? "", status: message?.status.toLowerCase() === "open" ? "in_progress" : message?.status ?? "in_progress", slotId: asked?.id ?? "", paymentInstructions: "" };
+    const linked = overview.appointments?.find((item) => item.id === message?.appointmentId);
+    const heldSlotId = linked && linked.status !== "cancelled" ? linked.slotId : "";
+    return { therapistId, note: message?.coordinatorNote ?? "", status: message?.status.toLowerCase() === "open" ? "in_progress" : message?.status ?? "in_progress", slotId: heldSlotId || (asked?.id ?? ""), paymentInstructions: linked?.paymentInstructions ?? "" };
   }
 
   function updateMessageDraft(id: string, field: "therapistId" | "note" | "status" | "slotId" | "paymentInstructions", value: string) {
     const base = messageDraft(id);
+    const slot = field === "slotId" && value ? overview.availabilitySlots?.find((item) => item.id === value) : undefined;
     setMessageDrafts((current) => ({
       ...current,
       // A time belongs to one therapist, so choosing another therapist clears it.
-      [id]: { ...(current[id] ?? base), ...(field === "therapistId" ? { slotId: "" } : {}), [field]: value },
+      [id]: { ...(current[id] ?? base), ...(field === "therapistId" ? { slotId: "" } : {}), ...(slot ? { therapistId: slot.therapistId } : {}), [field]: value },
     }));
   }
 
@@ -914,11 +941,34 @@ export function AdminConsole() {
     );
   }
 
+  function renderUnpublishedTherapist(therapist: AdminTherapist) {
+    const waiting = therapist.approvalStatus === "pending";
+    const hidden = therapist.approvalStatus === "approved";
+    return (
+      <div className="admin-therapist-record" key={therapist.id}>
+        <strong>{therapist.name}</strong>
+        <p>{therapist.role}</p>
+        <small>{therapist.focus}</small>
+        <em>{waiting ? "Waiting for approval" : hidden ? "Hidden" : friendlyLabel(therapist.approvalStatus)}</em>
+        <div className="admin-actions">
+          <button disabled={saving} onClick={() => startTherapistEdit(therapist)} type="button">Edit profile &amp; login</button>
+          <button className="primary-action" disabled={saving} onClick={() => confirmAction(`${hidden ? "Show" : "Approve and publish"} ${therapist.name} on the public site?`, () => void updateTherapist(therapist.id, "approve"))} type="button">{hidden ? "Show on site again" : "Approve live"}</button>
+          {waiting ? <button className="danger-link" disabled={saving} onClick={() => confirmAction(`Reject ${therapist.name}? This keeps the profile off the public site.`, () => void updateTherapist(therapist.id, "reject"))} type="button">Reject</button> : null}
+          <button className="danger-link destructive-action" disabled={saving} onClick={() => confirmAction(deleteWarning(therapist.name), () => void deleteTherapist(therapist.id))} type="button">Delete</button>
+        </div>
+        {renderTherapistEditor(therapist)}
+      </div>
+    );
+  }
+
   async function updateInquiry(id: string, statusOverride?: "open" | "in_progress" | "closed" | "spam") {
     if (!session) return;
 
     const draft = messageDraft(id);
-    const statusOnly = Boolean(statusOverride) && !messageDrafts[id];
+    // Close, Reopen and Spam change only the status and keep a typed note. Booking a time takes Save changes.
+    const statusOnly = Boolean(statusOverride);
+    const message = overview.messages?.find((item) => item.id === id);
+    const savedPayment = overview.appointments?.find((item) => item.id === message?.appointmentId)?.paymentInstructions ?? "";
     setSaving(true);
     setError("");
     setNotice("");
@@ -930,10 +980,10 @@ export function AdminConsole() {
         body: JSON.stringify({
           id,
           status: (statusOverride ?? draft.status) || "in_progress",
-          suggestedTherapistId: draft.therapistId,
+          suggestedTherapistId: statusOnly ? message?.suggestedTherapistId ?? "" : draft.therapistId,
           coordinatorNote: draft.note,
           slotId: statusOnly ? "" : draft.slotId,
-          paymentInstructions: draft.paymentInstructions,
+          paymentInstructions: !statusOnly && draft.paymentInstructions !== savedPayment ? draft.paymentInstructions : undefined,
           statusOnly,
         }),
       });
@@ -943,7 +993,7 @@ export function AdminConsole() {
         throw new Error(body?.error ?? "Could not update inquiry.");
       }
 
-      setNotice("Inquiry updated.");
+      setNotice(statusOverride === "closed" ? "Inquiry closed. Find it under Closed or spam." : statusOverride === "spam" ? "Marked as spam. Find it under Closed or spam." : "Inquiry updated. No message was sent to the client.");
       // Show the saved values again, not the old edits.
       setMessageDrafts((current) => { const next = { ...current }; delete next[id]; return next; });
       await loadOverview();
@@ -1019,9 +1069,9 @@ export function AdminConsole() {
 
     try {
       const response = await fetch("/api/admin/blog-posts", {
-        method: "POST",
+        method: editingPostId ? "PATCH" : "POST",
         headers: apiHeaders(session.access_token, true),
-        body: JSON.stringify(blogForm),
+        body: JSON.stringify(editingPostId ? { ...blogForm, id: editingPostId, action: "edit" } : blogForm),
       });
       const body = await response.json();
 
@@ -1030,6 +1080,7 @@ export function AdminConsole() {
       }
 
       setBlogForm(blankBlogForm);
+      setEditingPostId("");
       setNotice(blogForm.status === "published" ? "Blog post published." : "Blog post saved as draft.");
       await loadOverview();
     } catch (err) {
@@ -1067,38 +1118,29 @@ export function AdminConsole() {
     }
   }
 
-  async function updateAppointment(id: string, action: "mark_payment_pending" | "confirm_session" | "complete" | "cancel") {
-    if (!session) return;
-
+  const updateAppointment: AppointmentUpdate = async (id, action, extra = {}) => {
     setSaving(true);
     setError("");
     setNotice("");
-
     try {
       const response = await fetch("/api/admin/appointments", {
         method: "PATCH",
-        headers: apiHeaders(session.access_token, true),
-        body: JSON.stringify({
-          id,
-          action,
-          adminNotes: appointmentDrafts[id] ?? "",
-        }),
+        headers: apiHeaders(session?.access_token, true),
+        body: JSON.stringify({ id, action, ...extra }),
       });
       const body = await response.json();
-
-      if (!response.ok) {
-        throw new Error(body?.error ?? "Could not update appointment.");
-      }
-
-      setNotice("Appointment updated. No message was sent to the client automatically.");
+      if (!response.ok) throw new Error(body?.error ?? "Could not update appointment.");
       await loadOverview();
+      setNotice(action === "save_note" ? "Note saved." : "Appointment updated. No message was sent to the client automatically.");
       if (body?.warning) setError(body.warning);
+      return true;
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not update appointment.");
+      return false;
     } finally {
       setSaving(false);
     }
-  }
+  };
 
   async function reviewAvailability(id: string, action: "approve" | "decline", override = false) {
     if (!session) return;
@@ -1138,9 +1180,9 @@ export function AdminConsole() {
       const response = await fetch("/api/admin/availability", { method: "PATCH", headers: apiHeaders(session.access_token, true), body: JSON.stringify({ id, action: "approve" }) }).catch(() => null);
       if (!response?.ok) failed.push(((await response?.json().catch(() => null)) as { error?: string } | null)?.error ?? "Could not approve a slot.");
     }
+    await loadOverview();
     if (failed.length) setError(`${failed.length} of ${ids.length} slots were not approved. ${failed[0]}`);
     else setNotice(`${ids.length} slots approved.`);
-    await loadOverview().catch(() => undefined);
     setSaving(false);
   }
 
@@ -1165,6 +1207,7 @@ export function AdminConsole() {
       }
 
       const verifiedSettings = body.settings ?? contactSettings;
+      settingsEdited.current = false;
       setContactSettings(verifiedSettings);
       setOverview((current) => ({
         ...current,
@@ -1236,11 +1279,10 @@ export function AdminConsole() {
             </label>
             <label>
               Password
-              <input
+              <PasswordInput
                 autoComplete="current-password"
                 onChange={(event) => setPassword(event.target.value)}
                 placeholder="Your password"
-                type="password"
                 value={password}
               />
             </label>
@@ -1259,7 +1301,12 @@ export function AdminConsole() {
   const appointments = overview.appointments ?? [];
   const therapists = overview.therapists ?? [];
   const pendingTherapists = overview.pendingTherapists ?? [];
+  const waitingTherapists = pendingTherapists.filter((therapist) => therapist.approvalStatus === "pending");
+  const offlineTherapists = pendingTherapists.filter((therapist) => therapist.approvalStatus !== "pending");
   const messages = overview.messages ?? [];
+  const isDone = (message: { status: string }) => ["closed", "spam"].includes(message.status.toLowerCase());
+  const activeMessages = messages.filter((message) => !isDone(message));
+  const shownMessages = messageFilter === "active" ? activeMessages : messages.filter(isDone);
   const pendingProfileChanges = overview.pendingProfileChanges ?? [];
   const blogPosts = overview.blogPosts ?? [];
   const availabilitySlots = overview.availabilitySlots ?? [];
@@ -1273,6 +1320,7 @@ export function AdminConsole() {
     const query = leadSearch.trim().toLowerCase();
     return !query || [lead.name, lead.contactValue, lead.city, lead.inferredCity, lead.utmCampaign].some((value) => value?.toLowerCase().includes(query));
   });
+  const visibleLeads = showAllLeads ? filteredLeads : filteredLeads.slice(0, FIRST_ROWS);
   const openMessageCount = messages.filter((message) => message.status.toLowerCase() === "open").length;
   const pendingEditCount = pendingProfileChanges.filter((change) => change.status === "pending").length;
   const activeSectionLabel = adminSections.find((section) => section.id === activeSection)?.label ?? "Overview";
@@ -1286,7 +1334,7 @@ export function AdminConsole() {
           label: section.shortLabel,
           tabLabel: section.id === "appointments" ? "Bookings" : undefined,
           icon: section.icon,
-          count: section.id === "leads" ? leads.length : section.id === "messages" ? openMessageCount : section.id === "approvals" ? pendingTherapists.length : section.id === "profile-changes" ? pendingEditCount : section.id === "appointments" ? paymentsToCheck : section.id === "availability" ? pendingSlots.length : 0,
+          count: section.id === "leads" ? leads.length : section.id === "messages" ? openMessageCount : section.id === "approvals" ? waitingTherapists.length : section.id === "profile-changes" ? pendingEditCount : section.id === "appointments" ? paymentsToCheck : section.id === "availability" ? pendingSlots.length : 0,
           urgent: ["messages", "approvals", "profile-changes", "appointments", "availability"].includes(section.id),
         }))}
         label="Admin sections"
@@ -1311,9 +1359,17 @@ export function AdminConsole() {
         ) : null}
         {notice ? <p className="admin-notice inline" role="status">{notice}</p> : null}
 
+        {loadProblem ? (
+          <section className="admin-warning" role="alert">
+            <strong>{loadProblem}</strong>
+            <div className="share-row"><button className="secondary" onClick={() => void loadOverview()} type="button">Try again</button></div>
+          </section>
+        ) : null}
+        {!loaded && !loadProblem ? <p className="account-muted" role="status">Loading the clinic dashboard…</p> : null}
+
         {activeSection === "overview" || activeSection === "messages" ? <AlertsBar quietWhenOn={activeSection === "overview"} /> : null}
 
-        {activeSection === "overview" ? <section className="admin-kpis" aria-label="Clinic metrics">
+        {loaded && activeSection === "overview" ? <section className="admin-kpis" aria-label="Clinic metrics">
           <article>
             <span>Today</span>
             <strong>{stats?.appointmentsToday ?? 0}</strong>
@@ -1341,16 +1397,16 @@ export function AdminConsole() {
           </article>
         </section> : null}
 
-        {activeSection === "overview" ? (
+        {loaded && activeSection === "overview" ? (
           <section className="admin-command-grid" aria-label="Common admin tasks">
-            <button onClick={() => setActiveSection("messages")} type="button"><DashboardIcon name="chat" /><strong>Review inquiries</strong><small>{openMessageCount} currently open</small></button>
-            <button onClick={() => setActiveSection("appointments")} type="button"><DashboardIcon name="calendar" /><strong>Manage appointments</strong><small>{paymentsToCheck ? `${paymentsToCheck} ${paymentsToCheck === 1 ? "payment" : "payments"} to check` : `${appointments.length} in view`}</small></button>
-            <button onClick={() => setActiveSection(pendingTherapists.length || !pendingEditCount ? "approvals" : "profile-changes")} type="button"><DashboardIcon name="check" /><strong>Clear approval queue</strong><small>{pendingTherapists.length} new {pendingTherapists.length === 1 ? "profile" : "profiles"} · {pendingEditCount} profile {pendingEditCount === 1 ? "edit" : "edits"}</small></button>
-            <button onClick={() => setActiveSection("create-therapist")} type="button"><DashboardIcon name="personAdd" /><strong>Add a therapist</strong><small>Create secure portal access</small></button>
+            <button onClick={() => openSection("messages")} type="button"><DashboardIcon name="chat" /><strong>Review inquiries</strong><small>{openMessageCount} currently open</small></button>
+            <button onClick={() => openSection("appointments")} type="button"><DashboardIcon name="calendar" /><strong>Manage appointments</strong><small>{paymentsToCheck ? `${paymentsToCheck} ${paymentsToCheck === 1 ? "payment" : "payments"} to check` : `${appointments.length} in view`}</small></button>
+            <button onClick={() => openSection(waitingTherapists.length || !pendingEditCount ? "approvals" : "profile-changes")} type="button"><DashboardIcon name="check" /><strong>Clear approval queue</strong><small>{waitingTherapists.length} new {waitingTherapists.length === 1 ? "profile" : "profiles"} · {pendingEditCount} profile {pendingEditCount === 1 ? "edit" : "edits"}</small></button>
+            <button onClick={() => openSection("create-therapist")} type="button"><DashboardIcon name="personAdd" /><strong>Add a therapist</strong><small>Create secure portal access</small></button>
           </section>
         ) : null}
 
-        <section className="admin-grid">
+        <section className="admin-grid" hidden={!loaded}>
 
           <ReferralConsole token={session?.access_token} />
           <ClientManager leads={leads} onSaved={() => loadOverview()} onSelect={setSelectedClientId} selectedId={selectedClientId} token={session?.access_token} />
@@ -1399,7 +1455,7 @@ export function AdminConsole() {
                     </tr>
                   </thead>
                   <tbody>
-                    {filteredLeads.map((lead, i) => (
+                    {visibleLeads.map((lead, i) => (
                       <tr key={lead.id}>
                         <td data-label="Lead">
                           <strong>{lead.name || `Lead ${filteredLeads.length - i}`}</strong><small>{lead.createdAt ? new Date(lead.createdAt).toLocaleString('en-GB', {day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'}) : '—'}</small>
@@ -1408,11 +1464,17 @@ export function AdminConsole() {
                         <td data-label="Location"><strong>{[lead.city, lead.region, lead.countryCode].filter(Boolean).join(', ') || 'Unknown'}</strong><small>{lead.inferredCity && lead.inferredCity !== lead.city ? `Network suggests ${lead.inferredCity}` : lead.timezone || 'Timezone unknown'} · {lead.deviceType || 'Device unknown'}</small><small title={lead.ipHash}>{lead.ipPrefix ? `Network ${lead.ipPrefix}` : 'Network unavailable'}</small></td>
                         <td data-label="Intent and attribution"><strong>{friendlyLabel(lead.source)}</strong><small>{lead.utmCampaign ? `Campaign: ${lead.utmCampaign}` : lead.utmSource ? `Source: ${lead.utmSource}` : 'Direct / untagged'}</small><details><summary>Attribution</summary><small>{lead.landingPage || 'No landing page'}</small><small>{lead.referrer || 'No referrer'}</small></details></td>
                         <td data-label="Score"><strong>{lead.leadScore}/100</strong><small>{lead.leadScore >= 70 ? 'High intent' : lead.leadScore >= 50 ? 'Warm' : 'Early stage'}</small></td>
-                        <td data-label="Follow-up"><select aria-label="Funnel stage" value={leadDrafts[lead.id]?.leadStatus ?? lead.leadStatus} onChange={(event) => setLeadDrafts((current) => ({ ...current, [lead.id]: { leadStatus: event.target.value, notes: current[lead.id]?.notes ?? lead.notes } }))}><option value="new">New</option><option value="contacted">Contacted</option><option value="qualified">Qualified</option><option value="booked">Booked</option><option value="not_interested">Not interested</option></select><textarea aria-label="Follow-up notes" value={leadDrafts[lead.id]?.notes ?? lead.notes} onChange={(event) => setLeadDrafts((current) => ({ ...current, [lead.id]: { leadStatus: current[lead.id]?.leadStatus ?? lead.leadStatus, notes: event.target.value } }))} placeholder="Follow-up notes" /><button disabled={saving} onClick={() => void updateLead(lead.id, lead.leadStatus, lead.notes)} type="button">Save</button><button className="admin-secondary-action" onClick={() => { setSelectedClientId(lead.id); setActiveSection("clients"); window.scrollTo({ top: 0, behavior: "smooth" }); }} type="button">{lead.hasPortal ? "Edit / portal ✓" : "Edit details & portal"}</button></td>
+                        <td data-label="Follow-up"><select aria-label="Funnel stage" value={leadDrafts[lead.id]?.leadStatus ?? lead.leadStatus} onChange={(event) => setLeadDrafts((current) => ({ ...current, [lead.id]: { leadStatus: event.target.value, notes: current[lead.id]?.notes ?? lead.notes } }))}><option value="new">New</option><option value="contacted">Contacted</option><option value="qualified">Qualified</option><option value="booked">Booked</option><option value="not_interested">Not interested</option></select><textarea aria-label="Follow-up notes" value={leadDrafts[lead.id]?.notes ?? lead.notes} onChange={(event) => setLeadDrafts((current) => ({ ...current, [lead.id]: { leadStatus: current[lead.id]?.leadStatus ?? lead.leadStatus, notes: event.target.value } }))} placeholder="Follow-up notes" /><button disabled={saving} onClick={() => void updateLead(lead.id, lead.leadStatus, lead.notes)} type="button">Save</button><button className="admin-secondary-action" onClick={() => { setSelectedClientId(lead.id); openSection("clients"); }} type="button">{lead.hasPortal ? "Edit / portal ✓" : "Edit details & portal"}</button></td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
+                {filteredLeads.length > visibleLeads.length ? <div className="share-row"><button className="secondary" onClick={() => setShowAllLeads(true)} type="button">Show all {filteredLeads.length} leads</button></div> : null}
+              </div>
+            ) : leads.length > 0 ? (
+              <div className="empty-state compact">
+                <strong>No leads match your search or filters.</strong>
+                <p>Clear the search, or choose All stages.</p>
               </div>
             ) : (
               <div className="empty-state compact">
@@ -1473,16 +1535,16 @@ export function AdminConsole() {
               </label>
               <label>
                 Temporary password
-                <input
+                <PasswordInput
                   autoComplete="new-password"
                   minLength={8}
                   required
                   value={therapistForm.password}
                   onChange={(event) => updateTherapistField("password", event.target.value)}
                   placeholder="At least 8 characters"
-                  type="password"
                 />
-                <small>Share this temporary password with the therapist privately.</small>
+                <small>At least 8 characters, with a letter and a number. Copy it before you save, then share it with the therapist privately.</small>
+                <button className="admin-secondary-action" onClick={() => updateTherapistField("password", temporaryPassword())} type="button">Suggest a password</button>
               </label>
               <label>
                 Title
@@ -1596,52 +1658,18 @@ export function AdminConsole() {
               </div>
             </div>
             <div className="admin-list">
-              {pendingTherapists.map((therapist) => (
-                <div className="admin-therapist-record" key={therapist.id}>
-                  <strong>{therapist.name}</strong>
-                  <p>{therapist.role}</p>
-                  <small>{therapist.focus}</small>
-                  <em>{friendlyLabel(therapist.approvalStatus)}</em>
-                  <div className="admin-actions">
-                    <button disabled={saving} onClick={() => startTherapistEdit(therapist)} type="button">
-                      Edit profile &amp; login
-                    </button>
-                    <button
-                      className="primary-action"
-                      disabled={saving}
-                      onClick={() => confirmAction(
-                        `Approve and publish ${therapist.name} on the public site?`,
-                        () => void updateTherapist(therapist.id, "approve"),
-                      )}
-                      type="button"
-                    >
-                      Approve live
-                    </button>
-                    <button
-                      className="danger-link"
-                      disabled={saving}
-                      onClick={() => confirmAction(
-                        `Reject ${therapist.name}? This keeps the profile off the public site.`,
-                        () => void updateTherapist(therapist.id, "reject"),
-                      )}
-                      type="button"
-                    >
-                      Reject
-                    </button>
-                    <button className="danger-link destructive-action" disabled={saving} onClick={() => confirmAction(`Permanently delete ${therapist.name} and their sign-in account? This cannot be undone.`, () => void deleteTherapist(therapist.id))} type="button">
-                      Delete
-                    </button>
-                  </div>
-                  {renderTherapistEditor(therapist)}
-                </div>
-              ))}
-              {pendingTherapists.length === 0 ? (
+              {waitingTherapists.map((therapist) => renderUnpublishedTherapist(therapist))}
+              {waitingTherapists.length === 0 ? (
                 <div className="empty-state compact">
                   <strong>No therapist approvals waiting.</strong>
                   <p>Created therapist profiles will appear here before going live.</p>
                 </div>
               ) : null}
             </div>
+            {offlineTherapists.length ? <>
+              <div className="therapist-section-heading slot-list-heading"><span>Not on the website</span><h3>Hidden and rejected profiles</h3></div>
+              <div className="admin-list">{offlineTherapists.map((therapist) => renderUnpublishedTherapist(therapist))}</div>
+            </> : null}
           </article>
 
           <article className="admin-panel wide" id="profile-changes">
@@ -1698,87 +1726,14 @@ export function AdminConsole() {
             </div>
           </article>
 
-          <article className="admin-panel wide" id="appointments">
-            <div className="admin-panel-head">
-              <div>
-                <span>Scheduling</span>
-                <h2>Appointment requests</h2>
-              </div>
-            </div>
-            <div className="share-row appointments-hint">
-              <span className="account-muted">Session already took place but is not listed here? Open the client and select Record a past session.</span>
-              <button className="secondary" onClick={() => setActiveSection("clients")} type="button">Open Clients</button>
-            </div>
-            <div className="appointment-list">
-              {appointments.map((appointment) => (
-                <article className="appointment-card" key={appointment.id}>
-                  <header>
-                    <div><span>{appointment.client.slice(0, 1).toUpperCase()}</span><div><strong>{appointment.client}</strong><small>{appointment.id.slice(0, 8)}</small></div></div>
-                    <em>{friendlyLabel(appointment.status)}</em>
-                  </header>
-                  <div className="appointment-summary">
-                    <div><span>Therapist</span><strong>{appointment.therapist || "Not assigned"}</strong></div>
-                    <div><span>Schedule</span><strong>{whenLabel(appointment.time)}</strong></div>
-                    <div><span>Progress</span><strong>{friendlyLabel(appointment.lifecycleStage)} · {friendlyLabel(appointment.confirmationStatus)}</strong></div>
-                    <div><span>Amount</span><strong>{appointment.amount}{PAYMENT_NOTE[appointment.paymentStatus] ? ` · ${PAYMENT_NOTE[appointment.paymentStatus]}` : ""}{appointment.paymentStatus === "paid" ? ` ${paidOnLabel(appointment.paidAt)}` : ""}</strong></div>
-                  </div>
-                  {appointment.paymentStatus === "checking" ? <p className="payment-check">The client says they paid by JazzCash. Transaction ID: <strong>{appointment.paymentReference}</strong>. Find it in JazzCash, check the amount, then select Record payment.</p> : null}
-                  <div className="appointment-fields">
-                    <label>Admin note<input value={appointmentDrafts[appointment.id] ?? ""} onChange={(event) => setAppointmentDrafts((current) => ({ ...current, [appointment.id]: event.target.value }))} placeholder="Private internal note" /></label>
-                  </div>
-                  {payingId === appointment.id ? <RecordPayment
-                    adminNotes={appointmentDrafts[appointment.id]}
-                    onCancel={() => setPayingId("")}
-                    onSaved={async (message, warning) => { setPayingId(""); setNotice(message); await loadOverview(); setError(warning); }}
-                    session={{ ...appointment, scheduledAt: appointment.time, payment: appointment.paymentStatus }} token={session?.access_token}
-                  /> : null}
-                  <div className="appointment-actions">
-                    <button disabled={saving || appointment.paymentStatus === "paid"} onClick={() => void updateAppointment(appointment.id, "mark_payment_pending")} type="button">
-                      Payment pending
-                    </button>
-                    <button
-                      aria-expanded={payingId === appointment.id}
-                      disabled={saving}
-                      onClick={() => setPayingId((current) => current === appointment.id ? "" : appointment.id)}
-                      type="button"
-                    >
-                      {appointment.paymentStatus === "paid" ? "Correct payment" : "Record payment"}
-                    </button>
-                    <button disabled={saving} onClick={() => void updateAppointment(appointment.id, "confirm_session")} type="button">
-                      Confirm session
-                    </button>
-                    <button
-                      disabled={saving}
-                      onClick={() => confirmAction(
-                        `Mark the session with ${appointment.client} as complete?`,
-                        () => void updateAppointment(appointment.id, "complete"),
-                      )}
-                      type="button"
-                    >
-                      Complete
-                    </button>
-                    <button
-                      className="danger-link"
-                      disabled={saving}
-                      onClick={() => confirmAction(
-                        `Cancel the appointment for ${appointment.client}?`,
-                        () => void updateAppointment(appointment.id, "cancel"),
-                      )}
-                      type="button"
-                    >
-                      Cancel
-                    </button>
-                  </div>
-                </article>
-              ))}
-              {appointments.length === 0 ? (
-                <div className="empty-state compact">
-                  <strong>No appointment requests yet.</strong>
-                  <p>New booking requests will appear here.</p>
-                </div>
-              ) : null}
-            </div>
-          </article>
+          <AppointmentsPanel
+            appointments={appointments}
+            onOpenClients={() => openSection("clients")}
+            onPaymentSaved={async (message, warning) => { await loadOverview(); setNotice(message); setError(warning); }}
+            onUpdate={updateAppointment}
+            saving={saving}
+            token={session?.access_token}
+          />
 
           <TreatmentPlans active={activeSection === "treatment-plans"} />
           <ClinicEarnings active={activeSection === "earnings"} />
@@ -1812,7 +1767,7 @@ export function AdminConsole() {
                     >
                       Hide from site
                     </button>
-                    <button className="danger-link destructive-action" disabled={saving} onClick={() => confirmAction(`Permanently delete ${therapist.name} and their sign-in account? Existing appointments will remain for clinic records.`, () => void deleteTherapist(therapist.id))} type="button">
+                    <button className="danger-link destructive-action" disabled={saving} onClick={() => confirmAction(deleteWarning(therapist.name), () => void deleteTherapist(therapist.id))} type="button">
                       Delete
                     </button>
                   </div>
@@ -1834,23 +1789,23 @@ export function AdminConsole() {
                 <span>Inquiry desk</span>
                 <h2>Client inquiries</h2>
               </div>
-              <p className="admin-panel-summary">
-                {messages.filter((message) => message.status.toLowerCase() === "open").length} open
-                <span aria-hidden="true"> · </span>{messages.length} total
-              </p>
+              <div className="dash-segmented" role="group" aria-label="Inquiries shown">
+                <button aria-pressed={messageFilter === "active"} onClick={() => setMessageFilter("active")} type="button">Active ({activeMessages.length})</button>
+                <button aria-pressed={messageFilter === "done"} onClick={() => setMessageFilter("done")} type="button">Closed or spam</button>
+              </div>
             </div>
             {overview.heardFrom?.length ? <p className="inquiry-heard"><strong>How bookings heard about us (last 90 days):</strong> {overview.heardFrom.map((item) => `${item.label} ${item.count}`).join(" · ")}</p> : null}
             <div className="inquiry-list">
-              {messages.map((message) => (
+              {shownMessages.map((message) => (
                 <article className="inquiry-card" key={message.id}>
                   <header className="inquiry-card-head">
                     <div className="inquiry-person">
                       <span className="inquiry-avatar" aria-hidden="true">{message.name.trim().charAt(0).toUpperCase() || "?"}</span>
                       <div>
                         <strong>{message.name}</strong>
-                        <a href={message.contact.includes("@") ? `mailto:${message.contact}` : `tel:${message.contact.replace(/\s/g, "")}`}>
-                          {message.contact}
-                        </a>
+                        {message.phone ? <a href={`tel:${message.phone.replace(/\s/g, "")}`}>{message.phone}</a> : null}
+                        {message.email ? <a href={`mailto:${message.email}`}>{message.email}</a> : null}
+                        {!message.phone && !message.email ? <small>No contact details given</small> : null}
                       </div>
                     </div>
                     <div className="inquiry-card-meta">
@@ -1875,14 +1830,15 @@ export function AdminConsole() {
                       <select value={messageDraft(message.id).therapistId} onChange={(event) => updateMessageDraft(message.id, "therapistId", event.target.value)}>
                         <option value="">Not assigned</option>
                         {therapists.map((therapist) => <option key={therapist.id} value={therapist.id}>{therapist.name} — {therapist.status}</option>)}
+                        {pendingTherapists.filter((therapist) => therapist.id === messageDraft(message.id).therapistId).map((therapist) => <option key={therapist.id} value={therapist.id}>{therapist.name} — not on the website</option>)}
                       </select>
                     </label>
                     <label>
                       Available slot
                       <select value={messageDraft(message.id).slotId} onChange={(event) => updateMessageDraft(message.id, "slotId", event.target.value)}>
                         <option value="">Not selected</option>
-                        {availabilitySlots.filter((slot) => slot.approvalStatus === "approved" && slot.slotType === "available" && !slot.isBooked && (!messageDraft(message.id).therapistId || slot.therapistId === messageDraft(message.id).therapistId)).slice(0, 60).map((slot) => (
-                          <option key={slot.id} value={slot.id}>{slot.therapistName} — {slot.startsAt ? whenLabel(slot.startsAt) : "slot"}</option>
+                        {availabilitySlots.filter((slot) => slot.approvalStatus === "approved" && slot.slotType === "available" && (!slot.isBooked || slot.id === messageDraft(message.id).slotId) && (!messageDraft(message.id).therapistId || slot.therapistId === messageDraft(message.id).therapistId)).slice(0, 60).map((slot) => (
+                          <option key={slot.id} value={slot.id}>{slot.therapistName} — {slotTimes(slot.startsAt, slot.endsAt)}{slot.isBooked ? " (held for this client)" : ""}</option>
                         ))}
                       </select>
                     </label>
@@ -1904,21 +1860,21 @@ export function AdminConsole() {
 
                   <div className="inquiry-actions">
                     <span>Changes stay private until saved.</span>
-                    {message.status.toLowerCase() === "closed" ? (
+                    {isDone(message) ? (
                       <button className="secondary-action" disabled={saving} onClick={() => void updateInquiry(message.id, "open")} type="button">Reopen</button>
                     ) : (
                       <button className="secondary-action" disabled={saving} onClick={() => void updateInquiry(message.id, "closed")} type="button">Close</button>
                     )}
-                    <button className="secondary-action" disabled={saving} onClick={() => confirmAction(`Mark the inquiry from ${message.name} as spam?`, () => void updateInquiry(message.id, "spam"))} type="button">Spam</button>
+                    {message.status.toLowerCase() === "spam" ? null : <button className="secondary-action" disabled={saving} onClick={() => confirmAction(`Mark the inquiry from ${message.name} as spam? A session request that is not booked yet is cancelled too.`, () => void updateInquiry(message.id, "spam"))} type="button">Spam</button>}
                     <button disabled={saving} onClick={() => void updateInquiry(message.id)} type="button">Save changes</button>
                     <button className="destructive-action" disabled={saving} onClick={() => confirmAction(`Permanently delete the inquiry from ${message.name}? Linked appointments will be retained. This cannot be undone.`, () => void deleteInquiry(message.id))} type="button">Delete</button>
                   </div>
                 </article>
               ))}
-              {messages.length === 0 ? (
+              {shownMessages.length === 0 ? (
                 <div className="empty-state compact">
-                  <strong>No contact messages yet.</strong>
-                  <p>Website contact form submissions will appear here.</p>
+                  <strong>{messages.length === 0 ? "No contact messages yet." : messageFilter === "active" ? "No inquiries waiting." : "No closed inquiries."}</strong>
+                  <p>{messages.length > 0 && messageFilter === "active" ? "Everything is answered. Older inquiries are under Closed or spam." : "Booking requests and contact form messages appear here."}</p>
                 </div>
               ) : null}
             </div>
@@ -1929,17 +1885,15 @@ export function AdminConsole() {
               <div>
                 <span>Availability approval</span>
                 <h2>Therapist time slots</h2>
+                <small className="account-muted">All times are Pakistan time.</small>
               </div>
               {pendingSlots.length > 1 ? <button disabled={saving} onClick={() => confirmAction(`Approve all ${pendingSlots.length} waiting slots?`, () => void approveAllSlots(pendingSlots.map((slot) => slot.id)))} type="button">Approve all {pendingSlots.length}</button> : null}
             </div>
             <div className="admin-list">
-              {sortedSlots.map((slot) => (
+              {(showAllSlots ? sortedSlots : sortedSlots.slice(0, Math.max(FIRST_ROWS, pendingSlots.length))).map((slot) => (
                 <div key={slot.id}>
                   <strong>{slot.therapistName}</strong>
-                  <p>
-                    {slot.startsAt ? whenLabel(slot.startsAt) : "No start"} -{" "}
-                    {slot.endsAt ? whenLabel(slot.endsAt) : "No end"}
-                  </p>
+                  <p>{slotTimes(slot.startsAt, slot.endsAt)}</p>
                   <small>{slot.slotType === "blocked" ? "Blocked time" : slot.isBooked ? "Booked" : "Free for sessions"}</small>
                   <em>{friendlyLabel(slot.approvalStatus)}</em>
                   {slot.isBooked ? null : <div className="admin-actions">
@@ -1960,12 +1914,12 @@ export function AdminConsole() {
                       className="danger-link"
                       disabled={saving}
                       onClick={() => confirmAction(
-                        `Decline this availability submission from ${slot.therapistName}?`,
+                        slot.approvalStatus === "approved" ? `Close this approved time of ${slot.therapistName}? Clients can no longer book it.` : `Decline this availability submission from ${slot.therapistName}?`,
                         () => void reviewAvailability(slot.id, "decline"),
                       )}
                       type="button"
                     >
-                      Decline
+                      {slot.approvalStatus === "approved" ? "Close this time" : "Decline"}
                     </button>}
                   </div>}
                 </div>
@@ -1978,6 +1932,7 @@ export function AdminConsole() {
                 </div>
               ) : null}
             </div>
+            {!showAllSlots && sortedSlots.length > Math.max(FIRST_ROWS, pendingSlots.length) ? <div className="share-row"><button className="secondary" onClick={() => setShowAllSlots(true)} type="button">Show all {sortedSlots.length} slots</button></div> : null}
           </article>
 
           <ReviewsPanel active={activeSection === "reviews"} />
@@ -2067,7 +2022,7 @@ export function AdminConsole() {
             <div className="admin-panel-head">
               <div>
                 <span>Blog</span>
-                <h2>Create and publish blog posts</h2>
+                <h2>{editingPostId ? "Edit post" : "Create and publish blog posts"}</h2>
               </div>
             </div>
             <form className="admin-form-grid" onSubmit={saveBlogPost}>
@@ -2087,13 +2042,15 @@ export function AdminConsole() {
                   placeholder="therapy-matching"
                 />
               </label>
-              <input type="hidden" value={blogForm.imageUrl} readOnly />
               <label>
                 Featured image
+                {blogForm.imageUrl ? <Image alt="Featured image preview" height={90} src={blogForm.imageUrl} style={{ borderRadius: 10, objectFit: "cover" }} unoptimized width={160} /> : null}
                 <input
                   accept="image/jpeg,image/png,image/webp"
+                  disabled={uploading}
                   onChange={(event) => {
                     const file = event.target.files?.[0];
+                    event.target.value = "";
                     if (!file) return;
                     void uploadImage(file, "blog-image")
                       .then((url) => {
@@ -2103,7 +2060,7 @@ export function AdminConsole() {
                   }}
                   type="file"
                 />
-                <small>{blogForm.imageUrl ? "Image ready" : "Choose a JPG, PNG, or WebP image."}</small>
+                <small>{uploading ? "Uploading image…" : blogForm.imageUrl ? "Image ready. Choose another file to replace it." : "Choose a JPG, PNG, or WebP image."}</small>
               </label>
               <label>
                 Status
@@ -2132,9 +2089,12 @@ export function AdminConsole() {
                 />
                 <small>To credit a clinician who wrote or reviewed this article, start with “Written by: [Name](/therapists/profile-slug)” or “Clinically reviewed by: [Name](/therapists/profile-slug)” on its own line. Use their actual profile link.</small>
               </label>
-              <button disabled={saving || !blogForm.title} type="submit">
-                {saving ? "Saving..." : "Save blog post"}
-              </button>
+              <div className="share-row wide-field">
+                <button disabled={saving || uploading || !blogForm.title.trim() || (blogForm.status === "published" && !blogForm.body.trim())} type="submit">
+                  {saving ? "Saving..." : editingPostId ? "Save changes" : blogForm.status === "published" ? "Publish post" : "Save draft"}
+                </button>
+                {editingPostId ? <button className="secondary" disabled={saving} onClick={() => { setEditingPostId(""); setBlogForm(blankBlogForm); }} type="button">Cancel editing</button> : null}
+              </div>
             </form>
             <div className="admin-list">
               {blogPosts.map((post) => (
@@ -2145,6 +2105,18 @@ export function AdminConsole() {
                   <em>{friendlyLabel(post.status)}</em>
                   <div className="admin-actions">
                     <button
+                      disabled={saving}
+                      onClick={() => {
+                        if (blogForm.title.trim() && post.id !== editingPostId && !window.confirm("Replace the unsaved text in the form above?")) return;
+                        setEditingPostId(post.id);
+                        setBlogForm({ title: post.title, slug: post.slug, excerpt: post.excerpt, body: post.body ?? "", imageUrl: post.imageUrl, status: post.status === "published" ? "published" : "draft" });
+                        document.getElementById("blog")?.scrollIntoView({ block: "start" });
+                      }}
+                      type="button"
+                    >
+                      Edit
+                    </button>
+                    {post.status === "published" ? null : <button
                       className="primary-action"
                       disabled={saving}
                       onClick={() => confirmAction(
@@ -2154,8 +2126,8 @@ export function AdminConsole() {
                       type="button"
                     >
                       Publish
-                    </button>
-                    <button
+                    </button>}
+                    {post.status === "published" ? <button
                       disabled={saving}
                       onClick={() => confirmAction(
                         `Remove “${post.title}” from the public site and move it to drafts?`,
@@ -2164,7 +2136,7 @@ export function AdminConsole() {
                       type="button"
                     >
                       Move to draft
-                    </button>
+                    </button> : null}
                   </div>
                 </div>
               ))}

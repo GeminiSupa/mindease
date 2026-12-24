@@ -1,9 +1,9 @@
+import { feeLabel } from "../../../fee-split";
 import { heardFromLabel } from "../../../heard-from";
 import {
   getRows,
   getRowsResult,
   json,
-  money,
   requireAdmin,
   SUPABASE_SERVICE_ROLE_KEY,
   type SupabaseUser,
@@ -23,7 +23,6 @@ type AdminOverview = {
     activeTherapists: number;
     pendingTherapists: number;
     openMessages: number;
-    paidThisMonth: string;
     totalLeads: number;
   };
   leads: Array<{
@@ -134,13 +133,6 @@ type AdminOverview = {
     approvalStatus: string;
     isBooked: boolean;
   }>;
-  auditLogs: Array<{
-    id: string;
-    actorId: string;
-    action: string;
-    subject: string;
-    createdAt: string;
-  }>;
   contactSettings: {
     whatsappNumber: string;
     displayPhone: string;
@@ -154,6 +146,7 @@ type AdminOverview = {
   };
   registrationReady: boolean;
   contactSettingsError?: string;
+  loadError?: string;
   availabilityError?: string;
   setupSteps: string[];
 };
@@ -172,7 +165,6 @@ function emptyOverview(user: SupabaseUser): AdminOverview {
       activeTherapists: 0,
       pendingTherapists: 0,
       openMessages: 0,
-      paidThisMonth: "PKR 0",
       totalLeads: 0,
     },
     leads: [],
@@ -183,7 +175,6 @@ function emptyOverview(user: SupabaseUser): AdminOverview {
     pendingProfileChanges: [],
     blogPosts: [],
     availabilitySlots: [],
-    auditLogs: [],
     contactSettings: {
       whatsappNumber: "",
       displayPhone: "",
@@ -216,20 +207,32 @@ export async function GET(request: Request) {
     return json(emptyOverview(user));
   }
 
-  const [appointmentsRows, therapistRows, paymentRows, messageRows, changeRows, blogRows, slotRows, auditRows, settingsResult, leadRows, bookingRows] =
+  // A list that could not be read must not look like an empty one, so failures are collected and shown.
+  const failed: string[] = [];
+  const read = async (name: string, table: string, query: string) => {
+    const { rows, error } = await getRowsResult(table, query);
+    if (error) failed.push(name);
+    return rows;
+  };
+  // Work that is still waiting is read apart from finished work, so new activity never pushes it off the list.
+  const [scheduledRows, unscheduledRows, therapistRows, openMessageRows, closedMessageRows, changeRows, blogRows, slotRows, settingsResult, leadRows, bookingRows] =
     await Promise.all([
-      getRows("appointments", "select=*&order=scheduled_at.desc.nullsfirst&limit=200"),
-      getRows("therapists", "select=*&order=created_at.desc&limit=50"),
-      getRows("payments", "select=*&order=created_at.desc&limit=50"),
-      getRows("contact_messages", "select=*&order=created_at.desc&limit=20"),
-      getRows("therapist_profile_change_requests", "select=*&order=created_at.desc&limit=30"),
-      getRows("blog_posts", "select=*&order=created_at.desc&limit=20"),
-      getRowsResult("availability_slots", `ends_at=gte.${encodeURIComponent(new Date().toISOString())}&select=*&order=starts_at.asc&limit=500`),
-      getRows("admin_audit_logs", "select=*&order=created_at.desc&limit=30"),
+      read("appointments", "appointments", "scheduled_at=not.is.null&select=*&order=scheduled_at.desc&limit=500"),
+      read("appointment requests", "appointments", "scheduled_at=is.null&select=*&order=created_at.desc&limit=300"),
+      read("therapists", "therapists", "select=*&order=created_at.desc&limit=500"),
+      read("client inquiries", "contact_messages", "status=in.(open,in_progress)&select=*&order=created_at.desc&limit=300"),
+      read("closed inquiries", "contact_messages", "status=in.(closed,spam)&select=*&order=created_at.desc&limit=100"),
+      read("profile edits", "therapist_profile_change_requests", "status=eq.pending&select=*&order=created_at.desc&limit=200"),
+      read("journal posts", "blog_posts", "select=*&order=created_at.desc&limit=200"),
+      getRowsResult("availability_slots", `ends_at=gte.${encodeURIComponent(new Date().toISOString())}&select=*&order=starts_at.asc&limit=1000`),
       getRowsResult("site_settings", "id=eq.clinic&select=*&limit=1"),
-      getRows("leads", "select=*&order=created_at.desc&limit=500"),
+      read("leads and clients", "leads", "select=*&order=created_at.desc&limit=1000"),
       getRows("contact_messages", `source=like.booking_page*&created_at=gte.${encodeURIComponent(new Date(Date.now() - 90 * 86400000).toISOString())}&select=source&limit=1000`),
     ]);
+
+  const appointmentsRows = [...unscheduledRows, ...scheduledRows];
+  const messageRows = [...openMessageRows, ...closedMessageRows];
+  const loadError = failed.length ? `Some information could not be loaded: ${[...new Set(failed)].join(", ")}. What you see may be incomplete. Refresh the page to try again.` : undefined;
 
   const heard = new Map<string, number>();
   for (const row of bookingRows) {
@@ -240,7 +243,8 @@ export async function GET(request: Request) {
 
   const settingsRows = settingsResult.rows;
 
-  const today = new Date().toISOString().slice(0, 10);
+  const clinicDay = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Karachi" });
+  const today = clinicDay.format(new Date());
   const appointments = appointmentsRows.map((row, index) => ({
     id: value(row, ["id", "appointment_id"], `A-${index + 1}`),
     client: value(row, ["client_name", "patient_name", "name"], "Client"),
@@ -252,11 +256,18 @@ export async function GET(request: Request) {
     paymentReference: value(row, ["payment_reference"], ""),
     paymentStatus: paymentStatus(row),
     paymentInstructions: value(row, ["payment_instructions"], ""),
-    amount: money(row.amount ?? row.fee ?? row.price),
+    amount: feeLabel(Number(row.amount) || 0, value(row, ["currency"], "PKR")),
     fee: Number(row.amount) || 0,
     currency: value(row, ["currency"], "PKR"),
     paymentProvider: value(row, ["payment_provider"]),
     paidAt: value(row, ["payment_recorded_at"]),
+    durationMinutes: Number(row.duration_minutes) || 50,
+    therapistId: value(row, ["therapist_id"]),
+    slotId: value(row, ["availability_slot_id"]),
+    adminNotes: value(row, ["admin_notes"]),
+    fromReferral: Boolean(row.referral_id),
+    contact: value(row, ["client_phone", "client_email"]),
+    createdAt: value(row, ["created_at"]),
   }));
 
   const therapists = therapistRows.map((row) => ({
@@ -298,6 +309,8 @@ export async function GET(request: Request) {
     topic: value(row, ["topic", "subject", "message"], "Contact request"),
     status: value(row, ["status"], "Open"),
     contact: value(row, ["email", "phone"], ""),
+    phone: value(row, ["phone"]),
+    email: value(row, ["email"]),
     createdAt: value(row, ["created_at"], ""),
     assignedTo: value(row, ["assigned_to"], ""),
     suggestedTherapistId: value(row, ["suggested_therapist_id"], ""),
@@ -336,6 +349,7 @@ export async function GET(request: Request) {
     slug: value(row, ["slug"], ""),
     status: value(row, ["status"], "draft"),
     excerpt: value(row, ["excerpt"], ""),
+    body: value(row, ["body"], ""),
     imageUrl: value(row, ["image_url"], ""),
     publishedAt: value(row, ["published_at"], ""),
   }));
@@ -356,16 +370,6 @@ export async function GET(request: Request) {
     };
   });
 
-  const auditLogs = auditRows.map((row) => ({
-    id: value(row, ["id"], ""),
-    actorId: value(row, ["actor_id"], ""),
-    action: value(row, ["action"], ""),
-    subject:
-      value(row, ["subject_table", "entity_table"], "") +
-      (value(row, ["subject_id", "entity_id"], "") ? `:${value(row, ["subject_id", "entity_id"], "")}` : ""),
-    createdAt: value(row, ["created_at"], ""),
-  }));
-
   const settingsRow = settingsRows[0];
   const contactSettings = {
     whatsappNumber: settingsRow
@@ -383,13 +387,6 @@ export async function GET(request: Request) {
     businessAddress: settingsRow ? value(settingsRow, ["business_address"], "") : "",
     identityReady: Boolean(settingsRow && "registered_name" in settingsRow),
   };
-
-  const paidThisMonth = paymentRows
-    .filter((row) => value(row, ["status"], "paid").toLowerCase() !== "failed")
-    .reduce((sum, row) => {
-      const amount = row.amount;
-      return sum + (typeof amount === "number" ? amount : Number(amount) || 0);
-    }, 0);
 
   const leads = leadRows.map((row) => ({
     id: value(row, ["id"], ""),
@@ -412,19 +409,18 @@ export async function GET(request: Request) {
     },
     stats: {
       appointmentsToday: appointmentsRows.filter((row) =>
-        value(row, ["scheduled_at", "appointment_date"]).startsWith(today),
+        row.scheduled_at && value(row, ["status"]) !== "cancelled" && clinicDay.format(new Date(value(row, ["scheduled_at"]))) === today,
       ).length,
       pendingRequests: appointmentsRows.filter((row) =>
-        ["pending", "requested", "payment pending", "needs review"].includes(
+        ["requested", "reschedule_requested"].includes(
           value(row, ["status"], "pending").toLowerCase(),
         ),
       ).length,
       activeTherapists: activeTherapists.length,
       pendingTherapists:
-        pendingTherapists.length +
+        pendingTherapists.filter((therapist) => therapist.approvalStatus === "pending").length +
         pendingProfileChanges.filter((change) => change.status === "pending").length,
       openMessages: messages.filter((message) => message.status.toLowerCase() === "open").length,
-      paidThisMonth: money(paidThisMonth),
       totalLeads: leadRows.length,
     },
     appointments,
@@ -435,11 +431,11 @@ export async function GET(request: Request) {
     pendingProfileChanges,
     blogPosts,
     availabilitySlots,
-    auditLogs,
     leads,
     contactSettings,
     registrationReady: Boolean(therapistRows[0] && "registration_body" in therapistRows[0]),
     availabilityError,
+    loadError,
     contactSettingsError:
       settingsResult.error ??
       (settingsRow ? undefined : "No live contact settings were found. Run the site settings SQL migration."),

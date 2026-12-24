@@ -23,6 +23,9 @@ const GOOGLE_RESULTS: Record<string, [kind: "notice" | "error", message: string]
   signin: ["error", "Your admin sign-in had ended. Sign in again, then connect Google."],
 };
 
+const OFFLINE = "MindEase could not be reached. Check your internet connection and try again.";
+const NOT_REFRESHED = "Your change was saved, but the page could not refresh. Reload it to see the latest details.";
+
 function copy(value: string, onDone: (message: string) => void) {
   void navigator.clipboard.writeText(value).then(() => onDone("Copied to clipboard."), () => onDone("Copy failed. Select the text and copy it manually."));
 }
@@ -51,15 +54,17 @@ export default function ReferralConsole({ token, initialLeadId = "" }: Props) {
     const [kind, message] = GOOGLE_RESULTS[result] ?? ["error", params.get("detail") || "Google could not be connected. Try again."];
     // eslint-disable-next-line react-hooks/set-state-in-effect
     if (kind === "notice") setNotice(message); else setError(message);
-    window.history.replaceState(null, "", window.location.pathname);
+    window.history.replaceState(null, "", `${window.location.pathname}#referrals`);
   }, []);
 
   async function disconnectGoogle() {
     if (!confirm("Disconnect the clinic Google account? Sessions already booked keep their Meet links, but new and moved sessions will no longer update Google Calendar.")) return;
     setBusy(true); setError(""); setNotice("");
-    const response = await fetch("/api/admin/google", { method: "DELETE", headers }); const body = await response.json().catch(() => ({})); setBusy(false);
-    if (!response.ok) { setError(body.error ?? "Could not disconnect Google."); return; }
-    setNotice("Google account disconnected."); await load();
+    try {
+      const response = await fetch("/api/admin/google", { method: "DELETE", headers }); const body = await response.json().catch(() => ({}));
+      if (!response.ok) { setError(body.error ?? "Could not disconnect Google."); return; }
+      setNotice("Google account disconnected."); await load().catch(() => setError(NOT_REFRESHED));
+    } catch { setError(OFFLINE); } finally { setBusy(false); }
   }
 
   const approvedTherapists = data.therapists.filter((item) => item.is_active && item.approval_status === "approved");
@@ -72,9 +77,13 @@ export default function ReferralConsole({ token, initialLeadId = "" }: Props) {
 
   const call: CallFn = useCallback(async (method, payload, success) => {
     setBusy(true); setError(""); setNotice("");
-    const response = await fetch("/api/admin/referrals", { method, headers, body: JSON.stringify(payload) }); const body = await response.json(); setBusy(false);
-    if (!response.ok) { setError(body.error ?? "Could not save referral."); return false; }
-    setNotice(success); if (body.warning) setError(body.warning); await load(); return true;
+    try {
+      const response = await fetch("/api/admin/referrals", { method, headers, body: JSON.stringify(payload) }); const body = await response.json().catch(() => ({}));
+      if (!response.ok) { setError(body.error ?? "Could not save referral."); return false; }
+      setNotice(success); if (body.warning) setError(body.warning);
+      await load().catch(() => setError(NOT_REFRESHED));
+      return true;
+    } catch { setError(OFFLINE); return false; } finally { setBusy(false); }
   }, [headers, load]);
 
   function pickTherapist(id: string) {
@@ -83,16 +92,18 @@ export default function ReferralConsole({ token, initialLeadId = "" }: Props) {
 
   async function addClient(event: React.FormEvent) {
     event.preventDefault(); setBusy(true); setError(""); setNotice("");
-    const response = await fetch("/api/admin/leads", { method: "POST", headers, body: JSON.stringify(client) }); const body = await response.json(); setBusy(false);
-    if (!response.ok) {
-      setError(body.error ?? "Could not add client.");
-      if (body.leadId) setForm((current) => ({ ...current, leadId: String(body.leadId) }));
-      return;
-    }
-    await load();
-    setForm((current) => ({ ...current, leadId: String(body.lead.id), preferredFormat: "Online" }));
-    setClient(emptyClient); setClientOpen(false);
-    setNotice(`${text(body.lead.name, "Client")} added and selected. Complete the referral below.`);
+    try {
+      const response = await fetch("/api/admin/leads", { method: "POST", headers, body: JSON.stringify(client) }); const body = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        setError(body.error ?? "Could not add client.");
+        if (body.leadId) setForm((current) => ({ ...current, leadId: String(body.leadId) }));
+        return;
+      }
+      await load().catch(() => setError(NOT_REFRESHED));
+      setForm((current) => ({ ...current, leadId: String(body.lead.id), preferredFormat: "Online" }));
+      setClient(emptyClient); setClientOpen(false);
+      setNotice(`${text(body.lead.name, "Client")} added and selected. Complete the referral below.`);
+    } catch { setError(OFFLINE); } finally { setBusy(false); }
   }
 
   async function create(event: React.FormEvent) {

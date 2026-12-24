@@ -1,4 +1,4 @@
-import { getRows, json, requireTherapist, serviceFetch, value, writeAuditLog } from "../../_utils/mindease";
+import { getRows, json, readBody, requireTherapist, serviceFetch, value, writeAuditLog } from "../../_utils/mindease";
 
 export const runtime = "nodejs";
 
@@ -7,7 +7,7 @@ export async function PATCH(request: Request) {
   const session = await requireTherapist(request);
   if (!session) return json({ error: "Therapist access required." }, 403);
   const therapistId = value(session.therapist, ["id"]);
-  const body = (await request.json()) as Record<string, unknown>;
+  const body = (await readBody(request)) as Record<string, unknown>;
   const id = typeof body.id === "string" ? body.id : "";
   const outcome = body.outcome === "completed" || body.outcome === "no_show" ? body.outcome : "";
   if (!id || !outcome) return json({ error: "Choose a session and what happened." }, 400);

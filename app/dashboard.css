@@ -701,6 +701,8 @@ html:has(.dash) { scrollbar-gutter: stable; }
 /* The record is a long page, so its messages stay in view while the therapist scrolls. */
 .dash #clinical-records :is(.admin-notice, .admin-error) { position: sticky; top: 88px; z-index: 5; }
 .dash #clinical-note { scroll-margin-top: 88px; }
+/* The top bar stays on screen, so a section opened from its address starts below it. */
+.dash .admin-panel.wide[id] { scroll-margin-top: 110px; }
 .dash .client-pay.client-pay-checking { background: var(--accent-tint); color: var(--accent-deep); }
 .dash .pay-item { margin-bottom: 24px; }
 
@@ -726,6 +728,7 @@ html:has(.dash) { scrollbar-gutter: stable; }
 @media (max-width: 900px) {
   .dash #clinical-records :is(.admin-notice, .admin-error) { top: 12px; }
   .dash #clinical-note { scroll-margin-top: 12px; }
+  .dash .admin-panel.wide[id] { scroll-margin-top: 400px; }
   .dash .slot-zone { grid-template-columns: minmax(0, 1fr); }
 }
 .pay-card p.pay-local { background: #fff; border-radius: 12px; color: #33423f; padding: 10px 14px; }

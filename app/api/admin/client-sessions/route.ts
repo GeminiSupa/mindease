@@ -1,5 +1,5 @@
 import { cleanFee, paymentStatus } from "../../_utils/payments";
-import { getRows, json, requireAdmin, serviceFetch, SUPABASE_SERVICE_ROLE_KEY, value, writeAuditLog, type RecordLike } from "../../_utils/mindease";
+import { getRows, json, readBody, requireAdmin, serviceFetch, SUPABASE_SERVICE_ROLE_KEY, value, writeAuditLog, type RecordLike } from "../../_utils/mindease";
 import { cleanTransactionId } from "../../../payment-details";
 import { isValidTimezone } from "../../../session-utils";
 
@@ -48,7 +48,7 @@ export async function POST(request: Request) {
   if (!SUPABASE_SERVICE_ROLE_KEY) return json({ error: "Session records are not configured." }, 500);
   const admin = await requireAdmin(request);
   if (!admin) return json({ error: "Admin access required." }, 403);
-  const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
+  const body = (await readBody(request)) as Record<string, unknown>;
 
   const leadId = typeof body.leadId === "string" ? body.leadId : "";
   const therapistId = typeof body.therapistId === "string" ? body.therapistId : "";
@@ -65,7 +65,7 @@ export async function POST(request: Request) {
 
   const paid = body.paid === true && fee > 0;
   const method = PAYMENT_METHODS.find((item) => item === body.paymentMethod) ?? "jazzcash";
-  const reference = paid && method === "jazzcash" ? cleanTransactionId(body.paymentReference) : String(body.paymentReference ?? "").trim().slice(0, 160);
+  const reference = paid && method === "jazzcash" ? cleanTransactionId(body.paymentReference) : !paid ? "" : String(body.paymentReference ?? "").trim().slice(0, 160);
   if (paid && method === "jazzcash" && !reference) return json({ error: "Enter the JazzCash transaction ID (at least 6 letters or numbers), or choose another payment method." }, 400);
   const paidOn = paid && body.paidOn ? new Date(String(body.paidOn)) : startsAt;
   if (paid && (Number.isNaN(paidOn.getTime()) || paidOn.getTime() > Date.now() + 86400000)) return json({ error: "Check the payment date." }, 400);
@@ -118,10 +118,11 @@ export async function POST(request: Request) {
   const saved = (Array.isArray(result) ? result[0] : result) as RecordLike;
 
   if (paid) {
-    await serviceFetch("/rest/v1/payments", {
+    const ledger = await serviceFetch("/rest/v1/payments", {
       method: "POST", headers: { prefer: "return=minimal" },
       body: JSON.stringify({ appointment_id: saved.id, client_id: lead.client_user_id ?? null, provider: method === "jazzcash" ? "jazzcash" : "manual", provider_payment_id: reference || null, amount: fee, currency: appointment.currency, status: "paid", paid_at: paidOn.toISOString() }),
     });
+    if (!ledger.ok) notice = `${notice} The session shows the payment, but its entry in the payments list could not be saved. Select Correct payment and save it again.`.trim();
   }
   if (referral && value(referral, ["status"]) !== "booked") {
     await serviceFetch(`/rest/v1/client_referrals?id=eq.${encodeURIComponent(String(referral.id))}`, { method: "PATCH", headers: { prefer: "return=minimal" }, body: JSON.stringify({ status: "booked", updated_at: new Date().toISOString() }) });

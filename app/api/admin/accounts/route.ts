@@ -1,6 +1,7 @@
 import {
   getRows,
   json,
+  readBody,
   requireAdmin,
   serviceFetch,
   SUPABASE_SERVICE_ROLE_KEY,
@@ -59,7 +60,7 @@ export async function POST(request: Request) {
   if (!SUPABASE_SERVICE_ROLE_KEY) return json({ error: "Account management is not configured." }, 500);
   const admin = await requireAdmin(request);
   if (!admin) return json({ error: "Admin access required." }, 403);
-  const body = (await request.json()) as RecordLike;
+  const body = (await readBody(request)) as RecordLike;
   const owner = await findOwner("client", String(body.id ?? ""));
   if (!owner) return json({ error: "Client not found." }, 404);
   if (owner.userId) return json({ error: "This client already has a portal account." }, 409);
@@ -118,7 +119,7 @@ export async function PATCH(request: Request) {
   if (!SUPABASE_SERVICE_ROLE_KEY) return json({ error: "Account management is not configured." }, 500);
   const admin = await requireAdmin(request);
   if (!admin) return json({ error: "Admin access required." }, 403);
-  const body = (await request.json()) as RecordLike;
+  const body = (await readBody(request)) as RecordLike;
   const kind = kindOf(body.kind);
   if (!kind) return json({ error: "Account type is required." }, 400);
   const owner = await findOwner(kind, String(body.id ?? ""));
@@ -165,7 +166,7 @@ export async function DELETE(request: Request) {
   if (!SUPABASE_SERVICE_ROLE_KEY) return json({ error: "Account management is not configured." }, 500);
   const admin = await requireAdmin(request);
   if (!admin) return json({ error: "Admin access required." }, 403);
-  const body = (await request.json()) as RecordLike;
+  const body = (await readBody(request)) as RecordLike;
   if (body.confirm !== true) return json({ error: "Confirmation is required." }, 400);
   const owner = await findOwner("client", String(body.id ?? ""));
   if (!owner?.userId) return json({ error: "This client has no portal account." }, 404);

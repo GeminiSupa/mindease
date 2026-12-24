@@ -1,6 +1,7 @@
 import {
   getRows,
   json,
+  readBody,
   serviceFetch,
   SUPABASE_SERVICE_ROLE_KEY,
   value,
@@ -36,7 +37,7 @@ export async function POST(request: Request) {
     return json({ error: "Appointment confirmation is not configured." }, 500);
   }
 
-  const body = await request.json();
+  const body = await readBody(request);
   const token = typeof body.token === "string" ? body.token.trim() : "";
   const action = typeof body.action === "string" ? body.action : "";
 
@@ -67,6 +68,7 @@ export async function POST(request: Request) {
           client_confirmation_status: "declined",
           lifecycle_stage: "cancelled",
           status: "cancelled",
+          availability_slot_id: null,
           notification_status: "queued",
         };
 

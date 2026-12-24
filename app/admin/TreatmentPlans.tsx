@@ -34,10 +34,12 @@ export default function TreatmentPlans({ active }: { active: boolean }) {
     setSelectedId(id);
     setPlan(null);
     setError("");
-    const response = await fetch(`/api/admin/treatment-plans?id=${encodeURIComponent(id)}`, { cache: "no-store" });
-    const body = await response.json();
-    if (!response.ok) return setError(body.error ?? "Could not open this plan.");
-    setPlan(body.plan);
+    try {
+      const response = await fetch(`/api/admin/treatment-plans?id=${encodeURIComponent(id)}`, { cache: "no-store" });
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok) return setError(body.error ?? "Could not open this plan.");
+      setPlan(body.plan);
+    } catch { setError("MindEase could not be reached. Check your internet connection and try again."); }
   }
 
   const query = search.trim().toLowerCase();

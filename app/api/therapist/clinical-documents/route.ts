@@ -1,4 +1,4 @@
-import { getRows, json, requireTherapist, serviceFetch, serviceHeaders, SUPABASE_SERVICE_ROLE_KEY, SUPABASE_URL, value, writeAuditLog } from "../../_utils/mindease";
+import { getRows, json, readBody, requireTherapist, serviceFetch, serviceHeaders, SUPABASE_SERVICE_ROLE_KEY, SUPABASE_URL, value, writeAuditLog } from "../../_utils/mindease";
 
 const BUCKET = "mindease-clinical";
 const MAX_BYTES = 10 * 1024 * 1024;
@@ -29,7 +29,7 @@ export async function POST(request: Request) {
   if (!SUPABASE_SERVICE_ROLE_KEY) return json({ error: "Clinical documents are not configured." }, 500);
   const session = await requireTherapist(request);
   if (!session) return json({ error: "Therapist access required." }, 403);
-  const form = await request.formData();
+  const form = await request.formData().catch(() => new FormData());
   const file = form.get("file");
   const caseId = String(form.get("caseId") ?? "");
   const category = ["intake", "assessment", "referral", "medical", "consent", "homework", "other"].includes(String(form.get("category"))) ? String(form.get("category")) : "other";
@@ -42,7 +42,11 @@ export async function POST(request: Request) {
   if (!upload.ok) return json({ error: "Private document upload failed. Ensure the clinical migration has been applied." }, upload.status);
   const response = await serviceFetch("/rest/v1/clinical_documents", { method: "POST", headers: { prefer: "return=representation" }, body: JSON.stringify({ case_id: caseId, uploaded_by: session.user.id, file_name: file.name.slice(0, 255), storage_path: path, mime_type: file.type, file_size: file.size, category }) });
   const result = await response.json();
-  if (!response.ok) return json({ error: result?.message ?? "Could not save document record." }, response.status);
+  if (!response.ok) {
+    // Nothing lists this file now, so remove it instead of leaving a private document behind.
+    await fetch(`${SUPABASE_URL}/storage/v1/object/${BUCKET}/${encodeURI(path)}`, { method: "DELETE", headers: serviceHeaders() }).catch(() => undefined);
+    return json({ error: result?.message ?? "Could not save document record." }, response.status);
+  }
   const document = Array.isArray(result) ? result[0] : result;
   await writeAuditLog({ actorId: session.user.id, action: "clinical_document_uploaded", subjectTable: "clinical_documents", subjectId: document?.id, details: { caseId, category } });
   return json({ document }, 201);
@@ -53,7 +57,7 @@ export async function PATCH(request: Request) {
   if (!SUPABASE_SERVICE_ROLE_KEY) return json({ error: "Clinical documents are not configured." }, 500);
   const session = await requireTherapist(request);
   if (!session) return json({ error: "Therapist access required." }, 403);
-  const body = (await request.json()) as Record<string, unknown>;
+  const body = (await readBody(request)) as Record<string, unknown>;
   const id = typeof body.id === "string" ? body.id : "";
   const shared = body.shared === true;
   const [document] = await getRows("clinical_documents", `id=eq.${encodeURIComponent(id)}&select=id,case_id&limit=1`);

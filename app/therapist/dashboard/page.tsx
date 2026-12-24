@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { THERAPIST_COUNTRIES, countryFlag } from "../../countries";
 import AvailabilityPanel, { type SaveFn, type Slot } from "./AvailabilityPanel";
@@ -15,6 +15,7 @@ import { PasswordInput } from "../../components/PasswordInput";
 import { useKeepSignedIn } from "../../components/useKeepSignedIn";
 import { whenLabel } from "../../dashboard-format";
 import { feeLabel, splitFee, THERAPIST_SHARE_PERCENT } from "../../fee-split";
+import { useNow, useOnReturn } from "../../use-now";
 
 type TherapistSession = {
   access_token?: string;
@@ -147,6 +148,8 @@ const formFieldFor: Record<string, keyof ProfileForm> = {
   registration_number: "registrationNumber",
 };
 
+const NOT_REFRESHED = "Saved, but the page could not refresh. Reload it to see the latest details.";
+
 function formValue(value: unknown) {
   if (Array.isArray(value)) return value.join(", ");
   return value === null || value === undefined ? "" : String(value);
@@ -206,7 +209,9 @@ export default function TherapistDashboard() {
   const [emailPassword, setEmailPassword] = useState("");
   const [newEmail, setNewEmail] = useState("");
   const [account, setAccount] = useState<{ email: string; pendingEmail: string; lastSignInAt: string } | null>(null);
-  const [loadedAt, setLoadedAt] = useState(0);
+  const now = useNow();
+  // Refreshing the dashboard must not replace profile text that has not been sent yet.
+  const profileEdited = useRef(false);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [bioAiBusy, setBioAiBusy] = useState(false);
@@ -233,8 +238,7 @@ export default function TherapistDashboard() {
 
     const therapist = body.therapist;
     setDashboard(body);
-    setLoadedAt(Date.now());
-    if (therapist) {
+    if (therapist && !profileEdited.current) {
       // Show the edits still waiting for approval, so the form matches what was sent.
       const next = profileToForm(therapist, body.registration);
       const waiting = body.changeRequests?.find((request) => request.status === "pending");
@@ -318,8 +322,9 @@ export default function TherapistDashboard() {
       if (response.status === 403) throw new Error("You were signed out. Copy your text somewhere safe, refresh the page and sign in again.");
       if (!response.ok || !body.bio) throw new Error(body.error ?? "The AI could not write your bio. Please try again.");
       setBioBeforeAi(form.bio);
+      profileEdited.current = true;
       setForm((current) => ({ ...current, bio: body.bio as string }));
-      setBioAiMessage({ ok: true, text: "Done. Your bio now shows the AI suggestion. Check every detail is true, edit anything, then tap “Submit edits for approval”." });
+      setBioAiMessage({ ok: true, text: "Done. Your bio now shows the AI suggestion. Check every detail is true, edit anything, then tap the Send button at the end of this page." });
       document.getElementById("therapist-bio")?.scrollIntoView({ behavior: "smooth", block: "center" });
     } catch (reason) {
       const aborted = reason instanceof DOMException && reason.name === "AbortError";
@@ -339,6 +344,7 @@ export default function TherapistDashboard() {
   }
 
   function updateField(field: keyof ProfileForm, value: string) {
+    profileEdited.current = true;
     setForm((current) => ({ ...current, [field]: value }));
     setProfileMessage(null);
   }
@@ -364,7 +370,8 @@ export default function TherapistDashboard() {
         throw new Error(body.error ?? "Could not submit profile changes.");
       }
 
-      await loadDashboard(session.access_token);
+      profileEdited.current = false;
+      await loadDashboard(session.access_token).catch(() => setError(NOT_REFRESHED));
       setProfileMessage({ ok: true, text: body.withdrawn ? "Your waiting edits were withdrawn." : "Sent. MindEase will review it soon." });
     } catch (err) {
       setProfileMessage({ ok: false, text: err instanceof Error ? err.message : "Could not submit changes." });
@@ -381,8 +388,8 @@ export default function TherapistDashboard() {
       const response = await fetch(url, { method, headers: apiHeaders(session?.access_token, true), body: JSON.stringify(payload) });
       const body = (await response.json()) as { error?: string };
       if (!response.ok) throw new Error(body.error ?? "Could not save your change.");
-      await loadDashboard(session?.access_token);
       setNotice(success);
+      await loadDashboard(session?.access_token).catch(() => setError(NOT_REFRESHED));
       return true;
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not save your change.");
@@ -462,6 +469,7 @@ export default function TherapistDashboard() {
   }
 
   useKeepSignedIn("/api/therapist/session", Boolean(session));
+  useOnReturn(useCallback(() => { if (session) void loadDashboard(session.access_token).catch(() => undefined); }, [loadDashboard, session]));
 
   function signOut() {
     void fetch("/api/therapist/logout", { method: "POST" }).finally(() => {
@@ -528,7 +536,7 @@ export default function TherapistDashboard() {
     therapistSections.find((section) => section.id === activeSection)?.label ?? "Overview";
   const pendingReviewCount = changeRequests.filter((request) => request.status === "pending").length;
   const openSlotCount = slots.filter((slot) => !slot.isBooked && slot.slotType !== "blocked" && slot.approvalStatus === "approved").length;
-  const upcomingCount = splitSessions(appointments, loadedAt).upcoming.length;
+  const upcomingCount = splitSessions(appointments, now).upcoming.length;
   const guideStatus: GuideStatus = {
     hasPhoto: Boolean(therapist?.profile_image_url),
     hasBio: Boolean(therapist?.bio?.trim()),

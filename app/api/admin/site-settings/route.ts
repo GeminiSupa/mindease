@@ -1,5 +1,6 @@
 import {
   json,
+  readBody,
   requireAdmin,
   serviceFetch,
   SUPABASE_SERVICE_ROLE_KEY,
@@ -115,7 +116,7 @@ export async function PATCH(request: Request) {
     return json({ error: "SUPABASE_SERVICE_ROLE_KEY is required to update site settings." }, 500);
   }
 
-  const body = (await request.json()) as Record<string, unknown>;
+  const body = (await readBody(request)) as Record<string, unknown>;
   const normalized = normalizePayload(body);
   if (normalized.error || !normalized.payload) return json({ error: normalized.error }, 400);
 

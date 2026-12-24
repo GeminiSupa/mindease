@@ -1,4 +1,4 @@
-import { getRows, serviceFetch, value } from "./mindease";
+import { getRows, getRowsResult, serviceFetch, value } from "./mindease";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -14,6 +14,30 @@ export async function claimSlot(slotId: string, therapistId: string, startsAt: D
   });
   const rows = response.ok ? await response.json() : [];
   return Array.isArray(rows) && rows.length ? "" : "This time slot was just booked. Choose another one.";
+}
+
+const LONGEST_SESSION = 180;
+
+/** Returns an error message when the therapist already has a session that overlaps this time. */
+export async function sessionClash(therapistId: string, startsAt: Date, minutes: number, exceptAppointmentId = "") {
+  const start = startsAt.getTime();
+  const end = start + minutes * 60000;
+  const { rows, error } = await getRowsResult(
+    "appointments",
+    `therapist_id=eq.${encodeURIComponent(therapistId)}&status=in.(requested,payment_pending,confirmed,reschedule_requested)&scheduled_at=gt.${encodeURIComponent(new Date(start - LONGEST_SESSION * 60000).toISOString())}&scheduled_at=lt.${encodeURIComponent(new Date(end).toISOString())}&select=id,scheduled_at,duration_minutes&limit=50`,
+  );
+  if (error) return "The therapist's other sessions could not be checked. Please try again.";
+  const taken = rows.some((row) => {
+    const from = new Date(value(row, ["scheduled_at"])).getTime();
+    return row.id !== exceptAppointmentId && from < end && from + (Number(row.duration_minutes) || 50) * 60000 > start;
+  });
+  return taken ? "The therapist already has a session at that time. Choose another time." : "";
+}
+
+/** The therapist's open slot that starts at exactly this time, so a time typed by hand also takes it off the public list. */
+export async function openSlotAt(therapistId: string, startsAt: Date) {
+  const [slot] = await getRows("availability_slots", `therapist_id=eq.${encodeURIComponent(therapistId)}&starts_at=eq.${encodeURIComponent(startsAt.toISOString())}&is_booked=eq.false&slot_type=eq.available&approval_status=eq.approved&select=id&limit=1`);
+  return value(slot ?? {}, ["id"]);
 }
 
 /** Opens a slot again, unless another active session still uses it. */

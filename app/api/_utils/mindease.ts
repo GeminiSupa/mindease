@@ -27,20 +27,6 @@ export type RecordLike = Record<string, unknown>;
 const THERAPIST_SELECT =
   "id,user_id,full_name,title,qualifications,years_experience,bio,specialization,languages,therapy_methods,profile_image_url,session_fee,currency,availability_status,approval_status,is_active,country_of_origin,country_code";
 
-function cookieValue(request: Request, name: string) {
-  const cookieHeader = request.headers.get("cookie") ?? "";
-  const match = cookieHeader
-    .split(";")
-    .map((item) => item.trim())
-    .find((item) => item.startsWith(`${name}=`));
-  return match ? decodeURIComponent(match.slice(name.length + 1)) : "";
-}
-
-export function requestToken(request: Request, cookieName: string) {
-  const bearer = request.headers.get("authorization")?.replace(/^Bearer\s+/i, "").trim();
-  return bearer || cookieValue(request, cookieName);
-}
-
 export function json(body: unknown, status = 200) {
   return Response.json(body, {
     status,
@@ -48,6 +34,12 @@ export function json(body: unknown, status = 200) {
       "cache-control": "no-store",
     },
   });
+}
+
+/** The JSON body of a request, or {} when it is missing or broken, so a bad request gets a clear 400 instead of a crash. */
+export async function readBody(request: Request): ReturnType<Request["json"]> {
+  const body = await request.json().catch(() => null);
+  return body && typeof body === "object" && !Array.isArray(body) ? body : {};
 }
 
 export function serviceHeaders(extra?: Record<string, string>) {
@@ -155,9 +147,22 @@ export async function isAdminUser(user: SupabaseUser) {
   return adminUsers.length > 0;
 }
 
+/**
+ * The signed-in person for a portal. The cookie sign-in is renewed here when the hour-long
+ * access cookie has run out, so a phone that slept with a dashboard open keeps working.
+ */
+async function portalUser(request: Request, portal: "admin" | "therapist" | "client") {
+  const token = request.headers.get("authorization")?.replace(/^Bearer\s+/i, "").trim();
+  if (token) {
+    const user = await getUser(token);
+    return user ? { user, token } : null;
+  }
+  const { currentSession } = await import("./session");
+  return currentSession(portal);
+}
+
 export async function requireAdmin(request: Request) {
-  const token = requestToken(request, "mindease-admin-access");
-  const user = token ? await getUser(token) : null;
+  const user = (await portalUser(request, "admin"))?.user;
   return user && (await isAdminUser(user)) ? user : null;
 }
 
@@ -219,25 +224,12 @@ export async function getTherapistForUser(user: SupabaseUser) {
 
 export async function requireTherapist(request: Request) {
   if (!SUPABASE_SERVICE_ROLE_KEY) return null;
-  const bearer = request.headers.get("authorization")?.replace(/^Bearer\s+/i, "").trim();
-  let token = bearer ?? "";
-  let user: SupabaseUser | null = null;
-  if (bearer) {
-    user = await getUser(bearer);
-  } else {
-    // Cookie sign-in: renew it here when the hour-long access cookie has run out, so a
-    // phone that slept with the dashboard open does not get "access required" errors.
-    const { currentSession } = await import("./session");
-    const current = await currentSession("therapist");
-    if (current) ({ user, token } = current);
-  }
-  if (!user || !token) return null;
+  const current = await portalUser(request, "therapist");
+  if (!current) return null;
 
-  const therapist = await getTherapistForUser(user);
-  return therapist ? { user, therapist, token } : null;
+  const therapist = await getTherapistForUser(current.user);
+  return therapist ? { user: current.user, therapist, token: current.token } : null;
 }
-
-export const CLIENT_ACCESS_COOKIE = "mindease-client-access";
 
 export function isClientUser(user: SupabaseUser) {
   const role = user.app_metadata?.role ?? user.app_metadata?.user_role;
@@ -246,11 +238,10 @@ export function isClientUser(user: SupabaseUser) {
 
 /** A signed-in client and the coordinator record (lead) linked to their account. */
 export async function requireClient(request: Request) {
-  const token = requestToken(request, CLIENT_ACCESS_COOKIE);
-  if (!token || !SUPABASE_SERVICE_ROLE_KEY) return null;
-
-  const user = await getUser(token);
-  if (!user || !isClientUser(user)) return null;
+  if (!SUPABASE_SERVICE_ROLE_KEY) return null;
+  const current = await portalUser(request, "client");
+  if (!current || !isClientUser(current.user)) return null;
+  const { user, token } = current;
 
   const [lead] = await getRows("leads", `client_user_id=eq.${encodeURIComponent(user.id)}&select=*&limit=1`);
   return { user, lead: lead ?? null, token };
@@ -287,14 +278,6 @@ export function slugify(valueToSlug: string) {
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-|-$/g, "")
     .slice(0, 80);
-}
-
-export function money(amount: unknown) {
-  if (typeof amount === "number" && Number.isFinite(amount)) {
-    return `PKR ${amount.toLocaleString("en-PK")}`;
-  }
-  if (typeof amount === "string" && amount.trim()) return amount;
-  return "PKR 0";
 }
 
 const THERAPIST_PHOTO_PREFIX = `${SUPABASE_URL}/storage/v1/object/public/mindease-media/`;

@@ -29,7 +29,7 @@ type Props = { status: GuideStatus; onGo: (section: Section) => void };
 
 /** Where each thing a therapist may want to change lives in the dashboard. */
 const WHERE: Array<{ what: string; section: Section; label: string; icon: DashboardIconName; how: string }> = [
-  { what: "Photo, bio, title, qualifications, focus areas, languages, country, session fee", section: "profile", label: "Profile", icon: "person", how: "Edit, then press “Submit edits for approval”. Changes go live on your public profile after an admin approves them." },
+  { what: "Photo, bio, title, qualifications, focus areas, languages, country, session fee", section: "profile", label: "Profile", icon: "person", how: "Edit, then press the Send button. Changes go live on your public profile after an admin approves them." },
   { what: "Check whether your profile edits were approved", section: "reviews", label: "Review queue", icon: "check", how: "Each submission shows Pending, Approved or Declined, with any note from the admin." },
   { what: "Available / away status", section: "availability", label: "Availability", icon: "clock", how: "Changes immediately. It does not hide your approved profile." },
   { what: "Times clients can book", section: "availability", label: "Availability", icon: "clock", how: "Add a time slot. New slots are sent to MindEase for approval before they can be booked." },

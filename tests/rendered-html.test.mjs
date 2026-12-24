@@ -242,3 +242,27 @@ test("does not persist privileged access tokens in browser storage", async () =>
   assert.match(therapistLogin, /\/api\/therapist\/login/);
   assert.doesNotMatch(therapistLogin, /\/api\/admin\//);
 });
+
+test("only allows changes that make sense for a session's current state", async () => {
+  const { appointmentProblem } = await import("../app/appointment-rules.ts");
+  const now = Date.parse("2026-06-01T12:00:00Z");
+  const problem = (action, state) => appointmentProblem(action, { status: "requested", scheduledAt: "", paid: false, ...state }, now);
+  const future = "2026-06-02T12:00:00Z";
+  const past = "2026-05-31T12:00:00Z";
+
+  assert.match(problem("confirm_session"), /Set the session time first/);
+  assert.equal(problem("confirm_session", { scheduledAt: future }), "");
+  assert.notEqual(problem("complete", { status: "confirmed", scheduledAt: future }), "");
+  assert.equal(problem("complete", { status: "confirmed", scheduledAt: past }), "");
+  assert.equal(problem("complete", { status: "no_show", scheduledAt: past }), "");
+  assert.notEqual(problem("mark_payment_pending", { paid: true }), "");
+  for (const status of ["cancelled", "completed", "no_show"]) assert.notEqual(problem("cancel", { status, scheduledAt: past }), "");
+  assert.match(problem("set_time", { fromReferral: true }), /Referrals/);
+});
+
+test("never shows one client's clinical record under another client", async () => {
+  const workspace = await readFile(new URL("../app/therapist/dashboard/ClinicalWorkspace.tsx", import.meta.url), "utf8");
+  const openCase = workspace.slice(workspace.indexOf("async function openCase"), workspace.indexOf("async function refreshCase"));
+  assert.ok(openCase.indexOf("setDetail(null)") > -1 && openCase.indexOf("setDetail(null)") < openCase.indexOf("await fetchCase"));
+  assert.match(openCase, /openCaseId\.current !== id\) return/);
+});

@@ -1,5 +1,5 @@
-import { getRows, json, requireAdmin, serviceFetch, SUPABASE_SERVICE_ROLE_KEY, value, writeAuditLog } from "../../_utils/mindease";
-import { claimSlot, releaseSlot } from "../../_utils/slots";
+import { getRows, json, readBody, requireAdmin, serviceFetch, SUPABASE_SERVICE_ROLE_KEY, value, writeAuditLog } from "../../_utils/mindease";
+import { claimSlot, openSlotAt, releaseSlot, sessionClash } from "../../_utils/slots";
 import { cleanFee } from "../../_utils/payments";
 import { cleanEmail, getAuthAccount } from "../../_utils/accounts";
 import { cancelMeetEvent, cancelMeetEvents, createMeetEvent, googleStatus, updateMeetEvent, type MeetEventInput } from "../../_utils/google";
@@ -20,19 +20,19 @@ export async function GET(request: Request) {
     getRows("client_referrals", "select=*&order=updated_at.desc&limit=300"),
     getRows("therapists", "select=id,full_name,title,specialization,languages,session_fee,currency,availability_status,approval_status,is_active,country_code&order=full_name.asc"),
     getRows("leads", "select=id,name,contact_method,contact_value,client_user_id,city,country_code,timezone,lead_status,created_at&order=created_at.desc&limit=500"),
-    getRows("referral_messages", "select=*&order=created_at.asc&limit=1000"),
+    getRows("referral_messages", "select=*&order=created_at.desc&limit=1000"),
     getRows("appointments", "referral_id=not.is.null&select=id,referral_id,scheduled_at,duration_minutes,status,lifecycle_stage,meeting_url,meeting_provider,join_token,client_timezone,cancelled_reason,amount,currency,payment_recorded_at,payment_reference&order=scheduled_at.desc&limit=300"),
     getRows("availability_slots", `starts_at=gte.${encodeURIComponent(new Date().toISOString())}&is_booked=eq.false&slot_type=eq.available&approval_status=eq.approved&select=id,therapist_id,starts_at,ends_at&order=starts_at.asc&limit=1000`),
     googleStatus(),
   ]);
-  return json({ referrals, therapists, leads, messages, sessions, slots, google });
+  return json({ referrals, therapists, leads, messages: messages.reverse(), sessions, slots, google });
 }
 
 export async function POST(request: Request) {
   if (!SUPABASE_SERVICE_ROLE_KEY) return json({ error: "Referral management is not configured." }, 500);
   const admin = await requireAdmin(request);
   if (!admin) return json({ error: "Unauthorized" }, 401);
-  const body = await request.json();
+  const body = await readBody(request);
   const leadId = typeof body.leadId === "string" ? body.leadId : "";
   const therapistId = typeof body.therapistId === "string" ? body.therapistId : "";
   const summary = typeof body.limitedSummary === "string" ? body.limitedSummary.trim().slice(0, 3000) : "";
@@ -66,9 +66,11 @@ export async function POST(request: Request) {
 export async function PATCH(request: Request) {
   const admin = await requireAdmin(request);
   if (!admin) return json({ error: "Unauthorized" }, 401);
-  const body = await request.json();
+  const body = await readBody(request);
   const id = typeof body.id === "string" ? body.id : "";
   if (!id) return json({ error: "Referral is required." }, 400);
+  const [referral] = await getRows("client_referrals", `id=eq.${encodeURIComponent(id)}&select=id,therapist_id&limit=1`);
+  if (!referral) return json({ error: "Referral not found." }, 404);
   if (body.action === "message") {
     const message = String(body.message ?? "").trim().slice(0, 2000);
     if (!message) return json({ error: "Write a message first." }, 400);
@@ -79,18 +81,26 @@ export async function PATCH(request: Request) {
   }
   if (body.action === "schedule_session") return scheduleSession(id, admin.id, body);
   if (body.action === "cancel_session") return cancelSession(id, admin.id, body);
-  const status = ["ready_to_book", "booked", "closed"].includes(body.status) ? body.status : "";
+  // Other statuses follow from what the therapist, the client and the booking form do. They cannot be set by hand.
+  const status = body.status === "closed" ? "closed" : "";
   const therapistId = typeof body.therapistId === "string" ? body.therapistId : "";
   const update: Record<string, unknown> = { updated_at: new Date().toISOString() };
   let event = "referral_updated";
   if (therapistId) {
     const reason = String(body.transferReason ?? "").trim().slice(0, 1000);
     if (!reason) return json({ error: "Add a reason before reassigning." }, 400);
+    if (therapistId === referral.therapist_id) return json({ error: "Choose a different therapist." }, 400);
+    const [therapist] = await getRows("therapists", `id=eq.${encodeURIComponent(therapistId)}&select=id,is_active,approval_status&limit=1`);
+    if (!therapist || therapist.is_active !== true || therapist.approval_status !== "approved") return json({ error: "Choose an active, approved therapist." }, 400);
+    if ((await openSessions(id)).length) return json({ error: "This client still has a booked session with the current therapist. Cancel it first, then reassign." }, 409);
     update.therapist_id = therapistId; update.status = "therapist_review"; update.transfer_reason = reason;
     update.therapist_response_note = null; update.therapist_responded_at = null; update.client_consent_at = null;
     update.client_consent_token = crypto.randomUUID(); update.client_consent_expires_at = new Date(Date.now() + 7 * 86400000).toISOString();
     event = "referral_reassigned";
-  } else if (status) { update.status = status; event = `referral_${status}`; }
+  } else if (status) {
+    if ((await openSessions(id)).length) return json({ error: "This referral still has a booked session. Complete or cancel it before closing." }, 409);
+    update.status = status; event = `referral_${status}`;
+  }
   else return json({ error: "Choose a valid update." }, 400);
   const response = await serviceFetch(`/rest/v1/client_referrals?id=eq.${encodeURIComponent(id)}`, { method: "PATCH", headers: { prefer: "return=representation" }, body: JSON.stringify(update) });
   const result = await response.json();
@@ -98,6 +108,9 @@ export async function PATCH(request: Request) {
   await logReferral(id, admin.id, event, update);
   return json({ referral: Array.isArray(result) ? result[0] : result });
 }
+
+const openSessions = (referralId: string) =>
+  getRows("appointments", `referral_id=eq.${encodeURIComponent(referralId)}&status=not.in.(cancelled,completed,no_show)&select=id,availability_slot_id&limit=20`);
 
 const VIDEO_HOSTS = ["meet.google.com", "zoom.us", "teams.microsoft.com", "teams.live.com", "meet.jit.si", "whereby.com", "doxy.me"];
 
@@ -175,12 +188,17 @@ async function scheduleSession(id: string, adminId: string, body: Record<string,
   const slotId = typeof body.slotId === "string" ? body.slotId : "";
   const sameTime = Boolean(existing) && new Date(value(existing, ["scheduled_at"])).getTime() === startsAt.getTime();
   const keptSlot = !slotId && sameTime ? value(existing, ["availability_slot_id"]) : "";
-  const newSlot = slotId && slotId !== value(existing ?? {}, ["availability_slot_id"]) ? slotId : "";
+  const therapistId = value(referral, ["therapist_id"]);
+  const clash = await sessionClash(therapistId, startsAt, duration, value(existing ?? {}, ["id"]));
+  if (clash) return json({ error: clash }, 409);
+  // A time typed by hand may match a free slot. Taking that slot stops someone else from booking it.
+  const chosenSlot = slotId || (keptSlot ? "" : await openSlotAt(therapistId, startsAt));
+  const newSlot = chosenSlot && chosenSlot !== value(existing ?? {}, ["availability_slot_id"]) ? chosenSlot : "";
   if (newSlot) {
-    const slotError = await claimSlot(newSlot, value(referral, ["therapist_id"]), startsAt);
+    const slotError = await claimSlot(newSlot, therapistId, startsAt);
     if (slotError) return json({ error: slotError }, 409);
   }
-  const bookedSlot = slotId || keptSlot || null;
+  const bookedSlot = chosenSlot || keptSlot || null;
   Object.assign(appointment, { availability_slot_id: bookedSlot });
 
   // A new Google Meet session gets its calendar event (and Meet link) before it is saved.
@@ -214,7 +232,7 @@ async function scheduleSession(id: string, adminId: string, body: Record<string,
 
   await serviceFetch(`/rest/v1/client_referrals?id=eq.${encodeURIComponent(id)}`, { method: "PATCH", headers: { prefer: "return=minimal" }, body: JSON.stringify({ status: "booked", updated_at: new Date().toISOString() }) });
   if (referral.lead_id) {
-    await serviceFetch(`/rest/v1/leads?id=eq.${encodeURIComponent(String(referral.lead_id))}`, { method: "PATCH", headers: { prefer: "return=minimal" }, body: JSON.stringify({ lead_status: "booked", converted: true, converted_at: new Date().toISOString() }) });
+    await serviceFetch(`/rest/v1/leads?id=eq.${encodeURIComponent(String(referral.lead_id))}`, { method: "PATCH", headers: { prefer: "return=minimal" }, body: JSON.stringify({ lead_status: "booked", converted: true, converted_at: lead?.converted_at ?? new Date().toISOString() }) });
   }
   await logReferral(id, adminId, existing ? "session_rescheduled" : "session_scheduled", { appointmentId: session.id, scheduledAt: appointment.scheduled_at, provider });
   await writeAuditLog({ actorId: adminId, action: existing ? "session_rescheduled" : "session_scheduled", subjectTable: "appointments", subjectId: String(session.id), details: { referralId: id, provider, googleEvent: Boolean(meetInput) } });
@@ -235,13 +253,15 @@ async function sessionGuests(therapist: Record<string, unknown> | undefined, lea
 async function cancelSession(id: string, adminId: string, body: Record<string, unknown>) {
   const reason = String(body.reason ?? "").trim().slice(0, 500);
   if (!reason) return json({ error: "Add a short reason for cancelling." }, 400);
+  const open = await openSessions(id);
+  if (!open.length) return json({ error: "There is no booked session to cancel. Refresh the page." }, 409);
   const response = await serviceFetch(`/rest/v1/appointments?referral_id=eq.${encodeURIComponent(id)}&status=not.in.(cancelled,completed,no_show)`, {
     method: "PATCH", headers: { prefer: "return=representation" },
-    body: JSON.stringify({ status: "cancelled", lifecycle_stage: "cancelled", cancelled_reason: reason }),
+    body: JSON.stringify({ status: "cancelled", lifecycle_stage: "cancelled", cancelled_reason: reason, availability_slot_id: null }),
   });
   if (!response.ok) return json({ error: "Could not cancel the session." }, response.status);
   const cancelled = await response.json();
-  if (Array.isArray(cancelled)) for (const row of cancelled) await releaseSlot(row.availability_slot_id, String(row.id));
+  for (const row of open) await releaseSlot(row.availability_slot_id, String(row.id));
   const problems = await cancelMeetEvents(cancelled);
   await serviceFetch(`/rest/v1/client_referrals?id=eq.${encodeURIComponent(id)}`, { method: "PATCH", headers: { prefer: "return=minimal" }, body: JSON.stringify({ status: "ready_to_book", updated_at: new Date().toISOString() }) });
   await logReferral(id, adminId, "session_cancelled", { reason });

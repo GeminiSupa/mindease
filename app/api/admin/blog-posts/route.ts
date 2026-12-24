@@ -1,5 +1,7 @@
 import {
+  getRows,
   json,
+  readBody,
   requireAdmin,
   serviceFetch,
   slugify,
@@ -7,29 +9,32 @@ import {
   writeAuditLog,
 } from "../../_utils/mindease";
 
-function blogPayload(body: Record<string, unknown>, authorId: string) {
-  const title = typeof body.title === "string" ? body.title.trim() : "";
-  const slug =
-    typeof body.slug === "string" && body.slug.trim()
-      ? slugify(body.slug)
-      : slugify(title);
-  const status = body.status === "published" ? "published" : "draft";
-  const imageUrl =
-    typeof body.imageUrl === "string" && body.imageUrl.includes("/storage/v1/object/public/mindease-media/")
-      ? body.imageUrl.trim()
-      : "";
+const IMAGE_PATH = "/storage/v1/object/public/mindease-media/";
 
+function blogPayload(body: Record<string, unknown>) {
+  const text = (key: string) => (typeof body[key] === "string" ? String(body[key]).trim() : "");
+  const title = text("title").slice(0, 200);
   return {
     title,
-    slug: slug || crypto.randomUUID(),
-    excerpt: typeof body.excerpt === "string" ? body.excerpt.trim() : "",
-    body: typeof body.body === "string" ? body.body.trim() : "",
-    image_url: imageUrl,
-    status,
-    published_at: status === "published" ? new Date().toISOString() : null,
-    author_id: authorId,
+    slug: slugify(text("slug")) || slugify(title) || crypto.randomUUID(),
+    excerpt: text("excerpt"),
+    body: text("body"),
+    image_url: text("imageUrl").includes(IMAGE_PATH) ? text("imageUrl") : "",
+    status: body.status === "published" ? "published" : "draft",
   };
 }
+
+/** Returns an error message, or "" when the post can be saved. */
+function postProblem(post: { title?: unknown; body?: unknown; status?: unknown }) {
+  if (!String(post.title ?? "").trim()) return "Post title is required.";
+  if (post.status === "published" && !String(post.body ?? "").trim()) return "Write the article before publishing it. You can save it as a draft.";
+  return "";
+}
+
+const saveError = (result: unknown, fallback: string) => {
+  const error = result as { message?: string; code?: string } | null;
+  return error?.code === "23505" ? "Another post already uses this web address. Change the slug." : error?.message ?? fallback;
+};
 
 export async function POST(request: Request) {
   if (!SUPABASE_SERVICE_ROLE_KEY) {
@@ -41,12 +46,11 @@ export async function POST(request: Request) {
     return json({ error: "Admin access required." }, 403);
   }
 
-  const body = (await request.json()) as Record<string, unknown>;
-  const payload = blogPayload(body, admin.id);
-
-  if (!payload.title) {
-    return json({ error: "Post title is required." }, 400);
-  }
+  const body = (await readBody(request)) as Record<string, unknown>;
+  const draft = blogPayload(body);
+  const problem = postProblem(draft);
+  if (problem) return json({ error: problem }, 400);
+  const payload = { ...draft, author_id: admin.id, published_at: draft.status === "published" ? new Date().toISOString() : null };
 
   const response = await serviceFetch("/rest/v1/blog_posts", {
     method: "POST",
@@ -56,7 +60,7 @@ export async function POST(request: Request) {
   const result = await response.json();
 
   if (!response.ok) {
-    return json({ error: result?.message ?? "Could not create blog post." }, response.status);
+    return json({ error: saveError(result, "Could not create blog post.") }, response.status);
   }
 
   const post = Array.isArray(result) ? result[0] : result;
@@ -81,7 +85,7 @@ export async function PATCH(request: Request) {
     return json({ error: "Admin access required." }, 403);
   }
 
-  const body = (await request.json()) as Record<string, unknown>;
+  const body = (await readBody(request)) as Record<string, unknown>;
   const id = typeof body.id === "string" ? body.id : "";
   const action = typeof body.action === "string" ? body.action : "";
 
@@ -89,12 +93,17 @@ export async function PATCH(request: Request) {
     return json({ error: "Post id is required." }, 400);
   }
 
-  const payload =
-    action === "publish"
-      ? { status: "published", published_at: new Date().toISOString() }
-      : action === "draft"
-        ? { status: "draft", published_at: null }
-        : blogPayload(body, admin.id);
+  if (!["publish", "draft", "edit"].includes(action)) return json({ error: "Choose what to do with this post." }, 400);
+
+  const [existing] = await getRows("blog_posts", `id=eq.${encodeURIComponent(id)}&select=*&limit=1`);
+  if (!existing) return json({ error: "Post not found." }, 404);
+  const changes: Record<string, unknown> = action === "edit" ? blogPayload(body) : { status: action === "publish" ? "published" : "draft" };
+  // An image added outside this page stays unless a new one is chosen or it is removed.
+  if (action === "edit" && !changes.image_url && body.imageUrl && body.imageUrl === existing.image_url) delete changes.image_url;
+  const problem = changes.status === "published" ? postProblem({ ...existing, ...changes, body: changes.body ?? (existing.body || existing.excerpt) }) : action === "edit" ? postProblem(changes) : "";
+  if (problem) return json({ error: problem }, 400);
+  // The first publication date stays, so correcting an old article does not move it to the top.
+  const payload: Record<string, unknown> = { ...changes, ...(changes.status === "published" ? { published_at: existing.published_at ?? new Date().toISOString() } : {}) };
 
   const response = await serviceFetch(
     `/rest/v1/blog_posts?id=eq.${encodeURIComponent(id)}`,
@@ -107,7 +116,7 @@ export async function PATCH(request: Request) {
   const result = await response.json();
 
   if (!response.ok) {
-    return json({ error: result?.message ?? "Could not update blog post." }, response.status);
+    return json({ error: saveError(result, "Could not update blog post.") }, response.status);
   }
 
   await writeAuditLog({
@@ -115,7 +124,7 @@ export async function PATCH(request: Request) {
     action: action === "publish" ? "blog_post_published" : action === "draft" ? "blog_post_unpublished" : "blog_post_updated",
     subjectTable: "blog_posts",
     subjectId: id,
-    details: payload,
+    details: { title: payload.title ?? existing.title, status: payload.status },
   });
 
   return json({ post: Array.isArray(result) ? result[0] : result });
