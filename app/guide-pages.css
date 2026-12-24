@@ -79,9 +79,11 @@
 .guide-notes > div { background: #e2f1ee; border-radius: 18px; padding: 22px; }
 .guide-notes h2 { font-size: 1.2rem; margin-bottom: 6px; }
 .guide-notes p { margin: 0; }
-.guide-notes [lang="ur"] { font-family: "Noto Nastaliq Urdu", "Jameel Noori Nastaleeq", "Urdu Typesetting", "Segoe UI", Tahoma, sans-serif; }
-.guide-notes [lang="ur"] h2 { font-size: 1.4rem; line-height: 1.9; }
-.guide-notes [lang="ur"] p { font-size: 1.15rem; line-height: 2.1; }
+/* Nastaliq slopes down along each word, so it needs tall lines, and spacing between letters breaks the joins. */
+[lang="ur"],
+[lang="ur"] :is(h1, h2, h3, h4, p, li, a, span, strong) { font-family: var(--font-urdu); font-style: normal; letter-spacing: 0; text-transform: none; }
+.guide-notes [lang="ur"] h2 { font-size: 1.45rem; font-weight: 700; line-height: 2.2; margin-bottom: 4px; text-wrap: balance; }
+.guide-notes [lang="ur"] p { font-size: 1.2rem; line-height: 2.4; max-width: 46rem; text-wrap: balance; }
 
 /* ── Questions, closing band ──────────────────────────────────────────── */
 .guide-page .abroad-facts h3 { margin-bottom: 6px; }

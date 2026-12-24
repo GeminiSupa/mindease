@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Noto_Nastaliq_Urdu } from "next/font/google";
 import "./globals.css";
 import "./dashboard.css";
 import "./brand-refresh.css";
@@ -13,6 +14,16 @@ import { SITE_NAME, SITE_URL } from "./seo";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
+
+// Served from our own domain. Browsers fetch it only on pages that contain Urdu text.
+const urduFont = Noto_Nastaliq_Urdu({
+  subsets: ["arabic"],
+  variable: "--font-urdu",
+  display: "swap",
+  preload: false,
+  adjustFontFallback: false,
+  fallback: ["Jameel Noori Nastaleeq", "Urdu Typesetting", "Tahoma", "sans-serif"],
+});
 
 const metadataBase = new URL(SITE_URL);
 
@@ -101,7 +112,7 @@ export default async function RootLayout({
   };
 
   return (
-    <html lang="en">
+    <html className={urduFont.variable} lang="en">
       <body>
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData).replaceAll("<", "\\u003c") }} />
         <a className="skip-link" href="#main-content">Skip to main content</a>
