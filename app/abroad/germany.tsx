@@ -1,3 +1,4 @@
+import { guides } from "./guides";
 import { readMore, urduNote } from "./shared";
 import type { City, Country } from "./types";
 
@@ -144,6 +145,6 @@ export const germany: Country = {
     { title: "Some things need a service in Germany", text: "For medicine, a sick note (Krankschreibung), or a report for a court, employer or visa office, speak to your Hausarzt or a professional licensed in Germany." },
   ],
   urgentHelp: <>If a life is at risk, call 112. TelefonSeelsorge is free, anonymous and open day and night on 0800 1110111. Its website is in German.</>,
-  publicHelp: <>To look for a licensed psychotherapist in Germany, use the <a href="https://www.116117.de/de/psychotherapie.php">116117 patient service</a>. You do not need a doctor&rsquo;s referral for a first appointment. The page is in German.</>,
+  guide: guides.germany,
   sources: <>Population figures: <a href="https://statistikportal.frankfurt.de/statistik_aktuell/2026/FSA_2026_05.html">City of Frankfurt</a>, Amt für Statistik Berlin-Brandenburg and Statistikamt Nord.</>,
 };

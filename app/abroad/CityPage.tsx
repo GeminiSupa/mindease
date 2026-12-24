@@ -5,7 +5,7 @@ import { faqData, JsonLd, SiteFooter, SiteHeader } from "../components/SiteChrom
 import { pricingIn } from "../local-currency";
 import { SITE_URL } from "../seo";
 import { acceptsClients, getApprovedTherapists } from "../therapist-data";
-import { AbroadTherapists, BookBand, GoodToKnow, GuideHero, lowestFee, Questions, UrgentHelp } from "./Sections";
+import { AbroadTherapists, BookBand, GoodToKnow, GuideHero, lowestFee, Questions, SessionTimes, UrgentHelp } from "./Sections";
 import type { Country } from "./types";
 
 export type CityProps = { params: Promise<{ city: string }> };
@@ -63,6 +63,7 @@ export async function CityPage({ country, params }: CityProps & { country: Count
           </section>
         </div>
         <AbroadTherapists heading="Therapists you can meet online" local={local} money={country.money} therapists={therapists} />
+        <SessionTimes country={country} />
         <Questions items={city.questions} />
         <GoodToKnow country={country} />
         <BookBand />

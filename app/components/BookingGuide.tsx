@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { AbroadTherapists, BookBand, Concerns, GuideHero, LanguageNotes, lowestFee, Questions, Steps, UrgentHelp } from "../abroad/Sections";
+import { AbroadTherapists, BookBand, Concerns, GuideHero, LanguageNotes, LocalHelp, lowestFee, Questions, Steps, UrgentHelp } from "../abroad/Sections";
 import { countries } from "../abroad/countries";
 import type { Concern, LanguageNote } from "../abroad/types";
 import { acceptsClients, getApprovedTherapists } from "../therapist-data";
@@ -25,6 +25,20 @@ const cities: Array<[string, string]> = [
   ["Every other city", "Faisalabad, Multan, Peshawar, Quetta, Sialkot, Gujranwala or a small town: you see the same therapists at the same fees."],
 ];
 
+const helpInPakistan = [
+  { name: "Umang, 0311 7786264", text: "A free mental health helpline, if you need someone to talk to.", url: "https://www.umang.com.pk/" },
+  { name: "Fountain House online counselling", text: "A mental health organisation running in Lahore since 1971. Its page offers free 45-minute online sessions. Ask whether they are still available.", url: "https://fountainhouse.com.pk/online-counseling/" },
+  { name: "Your nearest teaching hospital", text: "Large public hospitals often have a psychiatry department. Go there if you may need medicine or a diagnosis and cannot afford a private doctor." },
+  { name: "Emergency, 1122", text: "Call for an ambulance if a life is at risk, or go to the nearest hospital emergency department." },
+];
+
+const ready: Array<[string, string]> = [
+  ["Find an hour alone", "If home is full, try a parked car, a quiet office, or a time when others are out. Use headphones, so only you can hear the therapist."],
+  ["Plan for load-shedding", "Charge your phone, keep mobile data ready in case the Wi-Fi goes, and agree a backup number with your therapist."],
+  ["Write down one thing", "You do not need the whole story. One sentence about what has been hardest this week is enough to begin."],
+  ["Ask your questions first", "Ask about training, the fee, how to cancel, and what stays private. A good therapist will not mind."],
+];
+
 const pages = {
   pakistan: {
     kicker: "For people in Pakistan",
@@ -38,6 +52,8 @@ const pages = {
       ["Can I choose a female psychologist?", "Yes. Choose from the profiles yourself, or tell the coordinator you would like a female or male therapist."],
       qualifications,
       ["Do I need a psychologist or a psychiatrist?", "A psychologist works with you through conversation and practical exercises. A psychiatrist is a medical doctor who can prescribe medicine. If you may need medicine, or your symptoms are severe, see a doctor. You can use both."],
+      ["How many sessions will I need?", "It depends on what you bring. Some people want a few sessions for one problem, and others stay longer. Ask your therapist after the first or second session what they suggest, and decide from there."],
+      ["Can we come as a couple or a family?", "Yes. Some therapists work with couples and families by video, even if you join from different cities. Everyone taking part should agree to it."],
       ["Will my family find out?", "We contact you only on the number or email you give us. If you share a phone, tell us the best way to reach you. Confidentiality has limits when someone is at serious risk, and your therapist will explain them."],
     ] as Array<[string, string]>,
     note: { lang: "ur", heading: "ماہرِ نفسیات سے آن لائن بات کریں", text: "گھر بیٹھے ویڈیو پر ماہرِ نفسیات سے اردو میں بات کریں۔ پروفائل پر تعلیم، تجربہ اور فیس دیکھیں، اور اپنی پسند کا وقت مانگیں۔ فیس پہلے طے ہوتی ہے، ادائیگی بعد میں۔" } as LanguageNote,
@@ -88,6 +104,13 @@ export default async function BookingGuide({ urdu = false }: { urdu?: boolean })
             <div className="abroad-facts">{cities.map(([name, text]) => <div key={name}><h3>{name}</h3><p>{text}</p></div>)}</div>
           </section>
         )}
+        {urdu ? null : <>
+          <section>
+            <h2>Getting ready for your first session</h2>
+            <div className="abroad-facts">{ready.map(([name, text]) => <div key={name}><h3>{name}</h3><p>{text}</p></div>)}</div>
+          </section>
+          <LocalHelp heading="Free and public help in Pakistan" items={helpInPakistan} />
+        </>}
         <LanguageNotes notes={[page.note]} />
         <Questions items={page.questions} />
         <BookBand />

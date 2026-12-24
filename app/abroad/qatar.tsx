@@ -1,3 +1,4 @@
+import { guides } from "./guides";
 import { readMore, urduNote } from "./shared";
 import type { Country } from "./types";
 
@@ -35,5 +36,5 @@ export const qatar: Country = {
     { title: "Some things need a service in Qatar", text: "For medicine, sick leave, or a report for a court, school or employer, see a doctor or professional licensed in Qatar." },
   ],
   urgentHelp: "If a life is at risk, call 999 or go to the nearest hospital emergency department.",
-  publicHelp: <>Qatar has a free, confidential <a href="https://hamad.qa/HMHS">National Mental Health Helpline</a>. Call 16000 and choose option 4, from 8 am to 6 pm, Saturday to Thursday. Hamad Medical Corporation has said its team includes Urdu speakers, so ask for one.</>,
+  guide: guides.qatar,
 };

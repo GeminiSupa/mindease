@@ -1,3 +1,4 @@
+import { guides } from "./guides";
 import { readMore, urduNote } from "./shared";
 import type { City, Country } from "./types";
 
@@ -78,6 +79,6 @@ export const spain: Country = {
     { title: "Some things need a service in Spain", text: "For medicine, a sick note (baja), or a report for a court, employer or immigration office, speak to your centro de salud or a professional registered in Spain." },
   ],
   urgentHelp: <>If a life is at risk, call 112. If you are thinking about suicide, or worried about someone who is, <a href="https://www.sanidad.gob.es/en/linea024/home.htm">call 024</a>. It is free and open day and night.</>,
-  publicHelp: "If you are registered with the public health system, your family doctor can refer you to a mental health service near you.",
+  guide: guides.spain,
   sources: <>Population figure: <a href="https://www.idescat.cat/poblacioestrangera/?b=0&lang=en&nac=d426">Idescat</a>, 2025.</>,
 };

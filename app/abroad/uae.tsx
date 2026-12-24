@@ -1,3 +1,4 @@
+import { guides } from "./guides";
 import { readMore, urduNote } from "./shared";
 import type { City, Country } from "./types";
 
@@ -81,5 +82,5 @@ export const uae: Country = {
     { title: "Some things need a UAE service", text: "For medicine, sick leave, or a report for a court, school, employer or visa, see a doctor or professional licensed in the UAE." },
   ],
   urgentHelp: "If a life is at risk, call 999 for police or 998 for an ambulance, or go to the nearest hospital emergency department.",
-  publicHelp: <>The UAE also has a free mental support line, <a href="https://www.emiratesfoundation.ae/EF/hope">800 HOPE (800 4673)</a>, in Arabic and English. Check its current hours before you rely on it.</>,
+  guide: guides.uae,
 };

@@ -5,7 +5,7 @@ import { pricingIn } from "../local-currency";
 import { acceptsClients, getApprovedTherapists } from "../therapist-data";
 import { cleanLanguages } from "../therapist-format";
 import { countries } from "./countries";
-import { AbroadTherapists, BookBand, Concerns, GoodToKnow, GuideHero, LanguageNotes, lowestFee, Questions, Steps, UrgentHelp } from "./Sections";
+import { AbroadTherapists, BookBand, Concerns, GoodToKnow, GuideHero, LanguageNotes, LocalHelp, lowestFee, Questions, SessionTimes, Steps, UrgentHelp } from "./Sections";
 import type { Country } from "./types";
 
 export function countryMetadata(country: Country): Metadata {
@@ -19,10 +19,12 @@ export function countryMetadata(country: Country): Metadata {
 
 export async function CountryPage({ country }: { country: Country }) {
   const [all, local] = await Promise.all([getApprovedTherapists(), pricingIn(country.currency)]);
+  const { guide } = country;
+  const questions = [...country.questions, ...guide.questions];
   const therapists = all.filter((item) => acceptsClients(item) && cleanLanguages(item.languages).includes("Urdu"));
   return (
     <div className="site-page">
-      <JsonLd data={{ "@context": "https://schema.org", ...faqData(country.questions) }} />
+      <JsonLd data={{ "@context": "https://schema.org", ...faqData(questions) }} />
       <SiteHeader />
       <main className="site-main guide-page" id="main-content">
         <GuideHero
@@ -31,7 +33,13 @@ export async function CountryPage({ country }: { country: Country }) {
         />
         <Concerns heading="What you might want to talk about" items={country.concerns} />
         <AbroadTherapists heading="Therapists who speak Urdu" local={local} money={country.money} therapists={therapists.slice(0, 6)} />
+        <section className="is-text"><h2>{guide.lifeHeading}</h2>{guide.life.map((text) => <p key={text}>{text}</p>)}</section>
+        <section>
+          <h2>Things people find hard to say out loud</h2>
+          <ul className="guide-topics">{guide.topics.map((item) => <li key={item}>{item}</li>)}</ul>
+        </section>
         <Steps heading={`How it works from ${country.name}`} money={country.money} times={country.times} />
+        <SessionTimes country={country} />
         {country.cities.length ? (
           <section>
             <h2>Find your city</h2>
@@ -42,10 +50,14 @@ export async function CountryPage({ country }: { country: Country }) {
         ) : null}
         <LanguageNotes notes={country.notes} />
         <GoodToKnow country={country} />
-        <Questions items={country.questions} />
+        <LocalHelp heading={`Free and local help in ${country.name}`} items={guide.help} />
+        <Questions items={questions} />
         <BookBand />
         <UrgentHelp country={country} />
-        <p className="page-small">{country.publicHelp}</p>
+        <section>
+          <h2>Read next</h2>
+          <div className="abroad-links">{guide.read.map(([href, label]) => <Link className="page-btn is-quiet" href={href} key={href}>{label}</Link>)}</div>
+        </section>
         <section>
           <h2>Living somewhere else?</h2>
           <div className="abroad-links">

@@ -1,3 +1,4 @@
+import { guides } from "./guides";
 import { readMore, urduNote } from "./shared";
 import type { City, Country } from "./types";
 
@@ -82,5 +83,5 @@ export const saudiArabia: Country = {
     { title: "Some things need a service in the Kingdom", text: "For medicine, sick leave, or a report for a court, employer or iqama matter, see a doctor or professional licensed in Saudi Arabia." },
   ],
   urgentHelp: "If a life is at risk, call 911. If you do not have a Saudi SIM card, call 112. You can also go to the nearest hospital emergency department.",
-  publicHelp: <>The National Center for Mental Health Promotion has a counselling line on 920033360. Its hours have changed over time, so check before you rely on it. The <a href={MOH}>Ministry of Health</a> lists other services.</>,
+  guide: guides["saudi-arabia"],
 };

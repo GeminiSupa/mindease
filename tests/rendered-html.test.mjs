@@ -60,7 +60,7 @@ test("booking guides render a canonical page, booking link and fees for each aud
 });
 
 test("country pages say what MindEase is not, and give local emergency help", async () => {
-  const emergency = { "/uae": "998", "/saudi-arabia": "911", "/qatar": "999", "/kuwait": "112", "/spain": "024", "/uk": "999", "/germany": "112", "/italy": "112", "/portugal": "112", "/uae/dubai": "998", "/saudi-arabia/riyadh": "911", "/spain/barcelona": "024" };
+  const emergency = { "/uae": "998", "/saudi-arabia": "911", "/qatar": "999", "/kuwait": "112", "/oman": "9999", "/bahrain": "999", "/spain": "024", "/uk": "999", "/germany": "112", "/italy": "112", "/portugal": "112", "/uae/dubai": "998", "/saudi-arabia/riyadh": "911", "/spain/barcelona": "024" };
   for (const [path, number] of Object.entries(emergency)) {
     const response = await render(path);
     assert.equal(response.status, 200, path);
@@ -71,6 +71,8 @@ test("country pages say what MindEase is not, and give local emergency help", as
     assert.match(html, /MindEase has no office in/, path);
     assert.match(html, /MindEase is not an emergency service/, path);
     assert.match(html, new RegExp(`call ${number}|or ${number}`), path);
+    assert.match(html, /Good times for a session/, path);
+    if (path.split("/").length === 2) assert.match(html, /Free and local help in/, path);
   }
   assert.equal((await render("/uae/not-a-city")).status, 404);
 });

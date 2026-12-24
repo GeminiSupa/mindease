@@ -1,3 +1,4 @@
+import { guides } from "./guides";
 import { readMore, urduNote } from "./shared";
 import type { City, Country } from "./types";
 
@@ -143,6 +144,6 @@ export const italy: Country = {
     { title: "Some things need a service in Italy", text: "For medicine, a sick note, or a report for a court, employer or the questura, speak to your medico di base or a professional registered in Italy." },
   ],
   urgentHelp: <>If a life is at risk, call 112. If you need someone to listen, Telefono Amico answers on 02 2327 2327. Its <a href="https://www.telefonoamico.it/">website</a> shows current hours, in Italian.</>,
-  publicHelp: "If you are registered with the Italian health service, your medico di base can tell you about public mental health services near you.",
+  guide: guides.italy,
   sources: <>Population figures: ISTAT, 1 January 2025, published by <a href="https://www.tuttitalia.it/statistiche/cittadini-stranieri/pakistan/">Tuttitalia</a>. People who hold an Italian passport are not counted.</>,
 };

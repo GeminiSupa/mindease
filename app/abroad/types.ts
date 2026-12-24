@@ -26,6 +26,19 @@ export type Concern = { title: string; text: string; href: string; link: string 
 
 export type LanguageNote = { lang: "ur" | "de" | "it" | "es" | "pt"; heading: string; text: string };
 
+/** Daily life, session times and local help. See guides.tsx. */
+export type Guide = {
+  timezone: string;
+  lifeHeading: string;
+  life: string[];
+  topics: string[];
+  timesNote: string;
+  /** Free or public help in that country, and where to check a licence. Only details an official source confirms. */
+  help: Array<{ name: string; text: string; url?: string }>;
+  questions: Array<[string, string]>;
+  read: Array<[string, string]>;
+};
+
 /**
  * Pages for Pakistanis living in one country. General information only: MindEase has no office
  * in these countries, and nothing here may suggest that its therapists are registered there.
@@ -56,8 +69,7 @@ export type Country = {
   /** What someone there should know before they choose MindEase, after "We are online only". */
   goodToKnow: Array<{ title: string; text: ReactNode }>;
   urgentHelp: ReactNode;
-  /** A free or public way to get help in that country. */
-  publicHelp: ReactNode;
+  guide: Guide;
   /** Where the population figures come from. */
   sources?: ReactNode;
 };

@@ -1,3 +1,4 @@
+import { guides } from "./guides";
 import { readMore, urduNote } from "./shared";
 import type { Country } from "./types";
 
@@ -35,5 +36,5 @@ export const kuwait: Country = {
     { title: "Some things need a service in Kuwait", text: "For medicine, sick leave, or a report for a court, school or employer, see a doctor or professional licensed in Kuwait." },
   ],
   urgentHelp: "If a life is at risk, call 112 or go to the nearest hospital emergency department.",
-  publicHelp: <>The Kuwait Center for Mental Health has a hotline on 151 for questions and psychological guidance, <a href="https://www.arabtimesonline.com/news/moh-says-ready-to-address-war-caused-anxiety-stress/">reported in March 2026</a> as open day and night.</>,
+  guide: guides.kuwait,
 };

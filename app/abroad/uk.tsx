@@ -1,3 +1,4 @@
+import { guides } from "./guides";
 import { readMore, urduNote } from "./shared";
 import type { City, Country } from "./types";
 
@@ -143,6 +144,6 @@ export const uk: Country = {
     { title: "Some things need a UK service", text: "For medicine, a sick note, or a report for a court, employer or visa, speak to your GP or a UK-registered professional." },
   ],
   urgentHelp: <>If a life is at risk, call 999 or go to A&amp;E. For urgent mental health help, call NHS 111 and choose the mental health option. You can call Samaritans free on 116 123 at any time.</>,
-  publicHelp: <>If you live in England, you can also refer yourself to <a href="https://www.nhs.uk/nhs-services/mental-health-services/find-nhs-talking-therapies-for-anxiety-and-depression/">NHS Talking Therapies</a> for anxiety or depression.</>,
+  guide: guides.uk,
   sources: "Population figures: Office for National Statistics, Census 2021.",
 };

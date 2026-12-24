@@ -2,9 +2,10 @@ import type { ReactNode } from "react";
 import Link from "next/link";
 import TherapistPhoto from "../components/TherapistPhoto";
 import { feeWithLocal, type LocalPricing } from "../local-price";
+import { zonedTimeToUtc } from "../session-utils";
 import type { TherapistProfile } from "../therapist-data";
 import { cleanLanguages, experienceLabel, focusAreas } from "../therapist-format";
-import type { Concern, Country, LanguageNote } from "./types";
+import type { Concern, Country, Guide, LanguageNote } from "./types";
 
 /** "From PKR 2,500 (≈ GBP 7)": the lowest fee among these therapists, or "" when none is set. */
 export function lowestFee(therapists: TherapistProfile[], local: LocalPricing | null) {
@@ -41,6 +42,33 @@ export function Steps({ heading, money, times }: { heading: string; money?: stri
         <li><h3>Agree the time and fee</h3><p>{times ? `The booking page shows your own local time. ${times}` : "Ask for a time that suits you. The coordinator confirms it with the therapist."} {money ? `Fees come with a rough amount in ${money}.` : "You know the fee before you pay."}</p></li>
         <li><h3>Meet by video</h3><p>You get a private link. Join from your phone or laptop, anywhere you can talk freely.</p></li>
       </ol>
+    </section>
+  );
+}
+
+/** What time it is in Pakistan at a few useful hours. Shows two columns where the clocks change. */
+export function SessionTimes({ country }: { country: Pick<Country, "name" | "guide"> }) {
+  const clock = (day: string, hour: string) => new Intl.DateTimeFormat("en-GB", { hour: "numeric", minute: "2-digit", hour12: true, timeZone: "Asia/Karachi" }).format(zonedTimeToUtc(`${day}T${hour}`, country.guide.timezone) ?? 0);
+  const rows = [["Morning", "10:00", "10:00 am"], ["Early afternoon", "14:00", "2:00 pm"], ["After work", "19:00", "7:00 pm"], ["Late evening", "21:00", "9:00 pm"]].map(([label, hour, shown]) => ({ label, shown, winter: clock("2026-01-15", hour), summer: clock("2026-07-15", hour) }));
+  const changes = rows.some((row) => row.winter !== row.summer);
+  return (
+    <section>
+      <h2>Good times for a session</h2>
+      <p>{country.guide.timesNote}</p>
+      <table className="guide-times">
+        <thead><tr><th scope="col">In {country.name}</th>{changes ? <><th scope="col">Pakistan, winter</th><th scope="col">Pakistan, summer</th></> : <th scope="col">In Pakistan</th>}</tr></thead>
+        <tbody>{rows.map((row) => <tr key={row.label}><th scope="row">{row.shown} <small>{row.label}</small></th><td>{row.winter}</td>{changes ? <td>{row.summer}</td> : null}</tr>)}</tbody>
+      </table>
+    </section>
+  );
+}
+
+export function LocalHelp({ heading, items }: { heading: string; items: Guide["help"] }) {
+  return (
+    <section>
+      <h2>{heading}</h2>
+      <p>These services are separate from MindEase. Numbers and hours can change, so check before you rely on them.</p>
+      <div className="abroad-facts">{items.map((item) => <div key={item.name}><h3>{item.url ? <a href={item.url}>{item.name}</a> : item.name}</h3><p>{item.text}</p></div>)}</div>
     </section>
   );
 }

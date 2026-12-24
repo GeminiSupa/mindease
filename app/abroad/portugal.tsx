@@ -1,3 +1,4 @@
+import { guides } from "./guides";
 import { readMore, urduNote } from "./shared";
 import type { City, Country } from "./types";
 
@@ -140,5 +141,5 @@ export const portugal: Country = {
     { title: "Some things need a service in Portugal", text: "For medicine, a sick note, or a report for a court, employer or AIMA, speak to your centro de saúde or a professional registered in Portugal." },
   ],
   urgentHelp: <>If a life is at risk, call 112. The national suicide prevention line, 1411, is free and open day and night.</>,
-  publicHelp: <>The public health line SNS 24 has psychologists on call day and night, and can help you in English. Call 808 24 24 24 and choose option 4. <a href="https://www.sns24.gov.pt/pt/servico/aconselhamento-psicologico-no-sns-24/">Read about the service</a>, in Portuguese.</>,
+  guide: guides.portugal,
 };
