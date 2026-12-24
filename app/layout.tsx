@@ -3,6 +3,8 @@ import "./globals.css";
 import "./dashboard.css";
 import "./brand-refresh.css";
 import "./trust-pages.css";
+import "./guide-pages.css";
+import { countries } from "./abroad/countries";
 import HelpChat from "./components/HelpChat";
 import ScrollAnimations from "./components/ScrollAnimations";
 import SiteAnalytics from "./components/SiteAnalytics";
@@ -80,7 +82,7 @@ export default async function RootLayout({
         url: SITE_URL,
         logo: `${SITE_URL}/brand/mindease-app-icon.png`,
         description: "Online therapy with psychologists and therapists in Pakistan and abroad.",
-        areaServed: ["Pakistan", "United Kingdom", "Germany", "Italy", "Portugal"].map((name) => ({ "@type": "Country", name })),
+        areaServed: ["Pakistan", ...countries.map((country) => country.areaName)].map((name) => ({ "@type": "Country", name })),
         // Only what an admin has filled in is published here.
         ...(contactSettings.registeredName ? { legalName: contactSettings.registeredName } : {}),
         ...(contactSettings.businessAddress ? { address: contactSettings.businessAddress } : {}),

@@ -67,8 +67,7 @@ export default async function TopicPage({ params, searchParams }: Props) {
               {matched.map((item) => (
                 <Link href={`/therapists/${item.slug}`} key={item.id}>
                   <TherapistPhoto name={item.full_name} size={64} src={item.profile_image_url} />
-                  {item.qualifications && <span>{item.qualifications}</span>}
-                  <div><h3>{item.full_name}</h3><p>{item.title}</p><small>{[experienceLabel(item.years_experience), cleanLanguages(item.languages).slice(0, 3).join(", "), Number(item.session_fee) > 0 ? feeWithLocal(Number(item.session_fee), item.currency ?? "PKR", local) : ""].filter(Boolean).join(" · ")}</small></div>
+                  <div><h3>{item.full_name}</h3><p>{item.title}</p>{item.qualifications && <p>{item.qualifications}</p>}<small>{[experienceLabel(item.years_experience), cleanLanguages(item.languages).slice(0, 3).join(", "), Number(item.session_fee) > 0 ? feeWithLocal(Number(item.session_fee), item.currency ?? "PKR", local) : ""].filter(Boolean).join(" · ")}</small></div>
                 </Link>
               ))}
             </div>

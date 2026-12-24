@@ -1,37 +1,102 @@
 import Link from "next/link";
-import { SiteFooter, SiteHeader } from "./SiteChrome";
-import { AbroadTherapists } from "../abroad/Sections";
+import { AbroadTherapists, BookBand, Concerns, GuideHero, LanguageNotes, lowestFee, Questions, Steps, UrgentHelp } from "../abroad/Sections";
+import { countries } from "../abroad/countries";
+import type { Concern, LanguageNote } from "../abroad/types";
 import { acceptsClients, getApprovedTherapists } from "../therapist-data";
 import { cleanLanguages } from "../therapist-format";
+import { faqData, JsonLd, SiteFooter, SiteHeader } from "./SiteChrome";
+
+const fee: [string, string] = ["What does a session cost?", "Each therapist sets their own fee per session, and it is shown on their profile. If you have a budget, tell the coordinator and they will suggest someone within it. You confirm the fee before paying."];
+const qualifications: [string, string] = ["How do I check a psychologist’s qualifications?", "Open the profile to see training, experience and any professional registration the therapist has given. You can ask the coordinator about a qualification before you book."];
+
+const concerns: Concern[] = [
+  { title: "Anxiety and overthinking", text: "Constant worry, panic, tension or sleepless nights.", href: "/therapy/anxiety", link: "Anxiety therapy" },
+  { title: "Depression and low mood", text: "Feeling heavy, tired or empty for more than two weeks.", href: "/therapy/depression", link: "Depression therapy" },
+  { title: "Marriage and relationships", text: "Arguments, silence, trust or pressure from in-laws.", href: "/therapy/relationships", link: "Marriage counselling" },
+  { title: "Children and family", text: "Behaviour, school, autism questions or conflict at home.", href: "/therapy/child-and-family", link: "Child and family therapy" },
+  { title: "Stress and burnout", text: "Work, study or caring for everyone except yourself.", href: "/therapy/stress-and-burnout", link: "Help with stress" },
+  { title: "Trauma and grief", text: "A loss or a frightening event that still affects you.", href: "/therapy/trauma-and-grief", link: "Trauma and grief support" },
+];
+
+const cities: Array<[string, string]> = [
+  ["Lahore", "From DHA and Johar Town to the older parts of the city, you can skip the drive. Pick a time when you have a room to yourself for the whole session."],
+  ["Karachi", "Traffic and shift work make regular clinic visits hard. Ask the coordinator for evening times, and agree a backup number in case the connection drops."],
+  ["Islamabad and Rawalpindi", "Live in one city and work in the other? Keep the same therapist online and join from whichever place is private that day."],
+  ["Every other city", "Faisalabad, Multan, Peshawar, Quetta, Sialkot, Gujranwala or a small town: you see the same therapists at the same fees."],
+];
+
+const pages = {
+  pakistan: {
+    kicker: "For people in Pakistan",
+    heading: "Online psychologists in Lahore, Karachi and Islamabad",
+    intro: "Talk to a psychologist or therapist by video from any city in Pakistan. Compare training, languages and fees, and choose a female or male therapist.",
+    where: "Online, in every city",
+    concernsHeading: "What can we help you with?",
+    listHeading: "Psychologists and therapists taking clients",
+    questions: [
+      fee,
+      ["Can I choose a female psychologist?", "Yes. Choose from the profiles yourself, or tell the coordinator you would like a female or male therapist."],
+      qualifications,
+      ["Do I need a psychologist or a psychiatrist?", "A psychologist works with you through conversation and practical exercises. A psychiatrist is a medical doctor who can prescribe medicine. If you may need medicine, or your symptoms are severe, see a doctor. You can use both."],
+      ["Will my family find out?", "We contact you only on the number or email you give us. If you share a phone, tell us the best way to reach you. Confidentiality has limits when someone is at serious risk, and your therapist will explain them."],
+    ] as Array<[string, string]>,
+    note: { lang: "ur", heading: "ماہرِ نفسیات سے آن لائن بات کریں", text: "گھر بیٹھے ویڈیو پر ماہرِ نفسیات سے اردو میں بات کریں۔ پروفائل پر تعلیم، تجربہ اور فیس دیکھیں، اور اپنی پسند کا وقت مانگیں۔ فیس پہلے طے ہوتی ہے، ادائیگی بعد میں۔" } as LanguageNote,
+  },
+  urdu: {
+    kicker: "Therapy in Urdu",
+    heading: "Find an Urdu-speaking therapist online",
+    intro: "If the words come more easily in Urdu, start there. Every therapist listed here has Urdu as a session language, and many also speak English.",
+    where: "Online, in Pakistan or abroad",
+    concernsHeading: "What would you like to talk about?",
+    listHeading: "Therapists who speak Urdu",
+    questions: [
+      fee,
+      ["Can I mix Urdu and English?", "Yes. Many people do. Tell the coordinator which language you prefer for talking and for any written exercises."],
+      ["What if my husband or wife prefers another language?", "For couples or family sessions, tell us each person’s preference when you book. The coordinator will check it with the therapist."],
+      ["Can I book from outside Pakistan?", "Yes. Sessions are by video and the booking page shows your local time. Our therapists are usually not licensed in the country where you live, so read the page for your country first."],
+      qualifications,
+    ] as Array<[string, string]>,
+    note: { lang: "ur", heading: "اردو میں تھراپی", text: "کچھ باتیں اپنی زبان میں کہنا آسان ہوتا ہے۔ یہاں آپ ایسے ماہرین میں سے انتخاب کر سکتے ہیں جو اردو میں سیشن کرتے ہیں۔ اپنی بات، اپنی رفتار سے، ویڈیو پر۔" } as LanguageNote,
+  },
+};
 
 export default async function BookingGuide({ urdu = false }: { urdu?: boolean }) {
-  const therapists = (await getApprovedTherapists()).filter(person =>
-    acceptsClients(person) && (!urdu || cleanLanguages(person.languages).some(language => language.toLowerCase() === "urdu"))
-  ).slice(0, 6);
-  return <div className="site-page">
-    <SiteHeader />
-    <main className="site-main" id="main-content">
-      <header className="page-intro">
-        <h1>{urdu ? "Find an Urdu-speaking therapist online" : "Online therapy in Lahore, Karachi and Islamabad"}</h1>
-        <p>{urdu ? "If the words come more easily in Urdu, start with a therapist who lists it as a session language. You can ask about speaking both Urdu and English when you book." : "Meet a psychologist by video from home, university or work. The same online directory serves all three cities, so you can choose by training, language and fee across Pakistan."}</p>
-        <div className="page-actions"><Link className="page-btn" href="/book">Book a session</Link><Link href="/therapists">Compare therapist profiles</Link></div>
-      </header>
-      {urdu ? <section><h2>Finding the right language fit</h2>
-        <p>When requesting a match, say which language you prefer for the conversation and for any written exercises. For couples or family sessions, mention each participant’s preference so the coordinator can check it with the therapist.</p>
-        <Link href="/blog/therapy-in-urdu-online">Read about a first session in Urdu</Link>
-      </section> : <section><h2>Planning your appointment from your city</h2>
-        <p><strong>Lahore.</strong> If you are arranging a session around school pickup or a university timetable, choose a time when you can stay in one private place for the whole conversation.</p>
-        <p><strong>Karachi.</strong> If your shifts change each week, ask the coordinator about available times before committing to a regular appointment. Agree on a backup contact method in case your connection drops.</p>
-        <p><strong>Islamabad.</strong> If you split your week between Islamabad and Rawalpindi, you can keep the same online therapist. Pick the location where you can speak privately and check the time before travelling.</p>
-        <Link href="/therapy-in-urdu">Find therapy in Urdu</Link>
-      </section>}
-      <AbroadTherapists heading={urdu ? "Therapists who list Urdu" : "Therapists taking online requests"} therapists={therapists} local={null} money="rupees" />
-      <section><h2>Before your first session</h2>
-        <h3>How do I check qualifications?</h3><p>Open a therapist’s profile to see their listed training, experience and professional registration where supplied. You can ask the coordinator about a qualification before booking. <Link href="/about">How MindEase approves profiles</Link>.</p>
-        <h3>What does a session cost?</h3><p>Each therapist sets their own fee. Check the amount and currency on the profile, or give the coordinator your budget and preferred language. You confirm the fee before paying.</p>
-        <h3>How do I join?</h3><p>Request a therapist and time. Once the coordinator confirms the appointment, you receive a private video link. <Link href="/privacy">Read about privacy and confidentiality</Link>.</p>
-      </section>
-      <section><h2>Find support by concern</h2><div className="abroad-links"><Link href="/therapy/anxiety">Anxiety therapy</Link><Link href="/therapy/relationships">Marriage counselling</Link><Link href="/therapy/child-and-family">Child and family therapy</Link></div></section>
-    </main><SiteFooter />
-  </div>;
+  const page = urdu ? pages.urdu : pages.pakistan;
+  const therapists = (await getApprovedTherapists()).filter((person) =>
+    acceptsClients(person) && (!urdu || cleanLanguages(person.languages).some((language) => language.toLowerCase() === "urdu")));
+  return (
+    <div className="site-page">
+      <JsonLd data={{ "@context": "https://schema.org", ...faqData(page.questions) }} />
+      <SiteHeader />
+      <main className="site-main guide-page" id="main-content">
+        <GuideHero
+          facts={[["Fees per session", lowestFee(therapists, null)], ["Languages", "Urdu, English and others"], ["Where", page.where], ["Joining", "A private video link"]]}
+          heading={page.heading} intro={page.intro} kicker={page.kicker} therapists={therapists}
+        />
+        <AbroadTherapists heading={page.listHeading} local={null} money="rupees" therapists={therapists.slice(0, 6)} />
+        <Concerns heading={page.concernsHeading} items={concerns} />
+        <Steps heading="How it works" />
+        {urdu ? (
+          <section>
+            <h2>Living outside Pakistan?</h2>
+            <p>See session times, fees in your currency and local support for your country.</p>
+            <div className="abroad-links">{countries.map((country) => <Link className="page-btn is-quiet" href={`/${country.slug}`} key={country.slug}>{country.areaName}</Link>)}</div>
+          </section>
+        ) : (
+          <section>
+            <h2>Sessions in your city</h2>
+            <div className="abroad-facts">{cities.map(([name, text]) => <div key={name}><h3>{name}</h3><p>{text}</p></div>)}</div>
+          </section>
+        )}
+        <LanguageNotes notes={[page.note]} />
+        <Questions items={page.questions} />
+        <BookBand />
+        <UrgentHelp country={{ urgentHelp: urdu
+          ? "If someone is in danger, call your local emergency number or go to the nearest hospital emergency department."
+          : <>If a life is at risk, call 1122 or go to the nearest hospital emergency department. For someone to talk to, <a href="https://www.umang.com.pk/">Umang</a> is a free mental health helpline on 0311 7786264.</> }} />
+        <p className="page-small">Read more: <Link href="/blog/psychologist-fee-in-pakistan">what a psychologist costs in Pakistan</Link>, <Link href="/blog/therapy-in-urdu-online">your first session in Urdu</Link>, <Link href="/about">how MindEase approves profiles</Link> and <Link href="/privacy">how we protect your privacy</Link>.</p>
+      </main>
+      <SiteFooter />
+    </div>
+  );
 }

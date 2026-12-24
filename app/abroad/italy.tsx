@@ -1,3 +1,4 @@
+import { readMore, urduNote } from "./shared";
 import type { City, Country } from "./types";
 
 // Population figures: ISTAT, Pakistani citizens on 1 January 2025, as published by Tuttitalia.
@@ -114,12 +115,28 @@ const cities: City[] = [
 export const italy: Country = {
   slug: "italy",
   name: "Italy",
-  description: "Culturally familiar online counselling in Urdu or English for Pakistanis living in Italy. Compare therapists, see fees in euros and book by video.",
-  keywords: ["online counselling Italy", "Urdu counselling Italy", "Pakistani therapist Italy"],
+  areaName: "Italy",
+  title: "Urdu and English-Speaking Therapists Online in Italy",
+  heading: "Online counselling in Urdu or English for Pakistanis in Italy",
+  description: "Online counselling in Urdu or English for Pakistanis in Milan, Brescia, Bologna, Rome and across Italy. Compare therapists and see fees in euros.",
+  keywords: ["English speaking therapist Milan", "English speaking therapist Italy", "Urdu speaking therapist Italy", "Pakistani therapist Italy", "psicologo urdu"],
   intro: "It can be hard to find someone near you who speaks Urdu and has time to listen. Online, you can meet a therapist from any town in Italy.",
+  concerns: [
+    { title: "Pressure to provide", text: "Sending money home, paying off debt, and telling everyone it is easy.", href: "/therapy/stress-and-burnout", link: readMore },
+    { title: "Loneliness and low mood", text: "Shared rooms, long shifts, and nobody to be honest with.", href: "/therapy/depression", link: readMore },
+    { title: "Families between two cultures", text: "Children who feel Italian, parents who feel far from home.", href: "/therapy/child-and-family", link: readMore },
+  ],
+  questions: [
+    ["Is there an Urdu-speaking psychologist in Italy?", "There may be, but they are hard to find. MindEase therapists meet you by video, and most work from Pakistan. For a professional registered there, search the national register linked on this page."],
+    ["Can I get free psychological help in Italy?", "If you are registered with the health service, ask your medico di base about the public services near you, such as the consultorio or mental health centre."],
+    ["What does a session cost in euros?", "Each therapist sets their own fee, usually in Pakistani rupees. The list on this page adds a rough amount in euros. The coordinator confirms the fee and how to pay before you send any money."],
+    ["Can I have sessions in English?", "Yes. Most of our Urdu-speaking therapists also list English. Check the languages on each profile."],
+  ],
+  notes: [urduNote, { lang: "it", heading: "Colloqui online in urdu", text: "MindEase offre colloqui in videochiamata in urdu e in inglese, soprattutto per persone di origine pakistana. Non abbiamo uno studio in Italia e i nostri terapeuti potrebbero non essere iscritti all’Albo italiano. Il sito e la prenotazione sono in inglese." }],
   currency: "EUR",
   money: "euros",
   times: "Pakistan is four hours ahead in winter and three in summer, so mornings and afternoons are easiest.",
+  timeShort: "Pakistan is 3 to 4 hours ahead",
   cities,
   goodToKnow: [
     { title: "Our therapists may not be registered in Italy", text: <>In Italy, psychologists must be on the professional register. Unless a profile says otherwise, assume the therapist is not on it. You can search the <a href="https://areariservata.psy.it/albonazionale">national register (Albo)</a> yourself, and you can ask us about a therapist&rsquo;s training before you book.</> },

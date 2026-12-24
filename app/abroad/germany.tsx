@@ -1,3 +1,4 @@
+import { readMore, urduNote } from "./shared";
 import type { City, Country } from "./types";
 
 // Figures count Pakistani citizens only, so people with a German passport are not included.
@@ -114,12 +115,28 @@ const cities: City[] = [
 export const germany: Country = {
   slug: "germany",
   name: "Germany",
-  description: "Culturally familiar online counselling in Urdu or English for Pakistanis living in Germany. Compare therapists, see fees in euros and book by video.",
-  keywords: ["online counselling Germany", "Urdu counselling Germany", "Pakistani therapist Germany"],
+  areaName: "Germany",
+  title: "Online Counselling in Urdu in Germany (Beratung auf Urdu)",
+  heading: "Online counselling in Urdu for Pakistanis in Germany",
+  description: "Online counselling in Urdu or English for Pakistanis in Berlin, Frankfurt, Hamburg and across Germany. Compare therapists and see fees in euros.",
+  keywords: ["Beratung auf Urdu", "Urdu speaking therapist Germany", "English speaking therapist Germany", "Pakistani therapist Germany", "online counselling Germany"],
   intro: "Explaining how you feel is hard in a second language, and harder in a third. Talk by video in Urdu or English from anywhere in Germany.",
+  concerns: [
+    { title: "Low mood and dark winters", text: "Tiredness, no interest in things, and days that all feel the same.", href: "/therapy/depression", link: readMore },
+    { title: "Study and work stress", text: "Exams, contracts, a new language, and a residence permit tied to it all.", href: "/therapy/stress-and-burnout", link: readMore },
+    { title: "Marriage and raising children", text: "Two cultures at the kitchen table, and advice from relatives by phone.", href: "/therapy/child-and-family", link: readMore },
+  ],
+  questions: [
+    ["Is there a psychologist in Germany who speaks Urdu?", "There are few, and waiting times can be long. MindEase therapists meet you by video, and most work from Pakistan. For a licensed psychotherapist there, use the 116117 patient service linked on this page."],
+    ["Does my Krankenkasse pay for this?", "Do not count on it. Plan to pay yourself, and ask your Krankenkasse before you book if cover matters to you."],
+    ["What does a session cost in euros?", "Each therapist sets their own fee, usually in Pakistani rupees. The list on this page adds a rough amount in euros. The coordinator confirms the fee and how to pay before you send any money."],
+    ["Can I ask for a Muslim or female therapist?", "We do not list therapists by religion, but you can tell the coordinator what matters to you. You can ask for a female or male therapist when you book."],
+  ],
+  notes: [urduNote, { lang: "de", heading: "Beratung auf Urdu", text: "MindEase vermittelt Beratung per Video auf Urdu und Englisch, vor allem für Menschen aus Pakistan. Wir haben keine Praxis in Deutschland und ersetzen keine Psychotherapie bei approbierten Fachkräften. Website und Buchung sind auf Englisch." }],
   currency: "EUR",
   money: "euros",
   times: "Pakistan is four hours ahead in winter and three in summer, so mornings and afternoons are easiest.",
+  timeShort: "Pakistan is 3 to 4 hours ahead",
   cities,
   goodToKnow: [
     { title: "Our therapists may not be licensed in Germany", text: <>In Germany, <a href="https://www.gesetze-im-internet.de/psychthg_2020/__1.html">the title &ldquo;Psychotherapeut&rdquo; needs a state licence</a>. Unless a profile says otherwise, assume the therapist does not hold one. You can ask us about a therapist&rsquo;s training before you book.</> },

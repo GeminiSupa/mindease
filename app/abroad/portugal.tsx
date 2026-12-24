@@ -1,3 +1,4 @@
+import { readMore, urduNote } from "./shared";
 import type { City, Country } from "./types";
 
 // No official count of Pakistanis per city was found, so these pages give none.
@@ -111,12 +112,28 @@ const cities: City[] = [
 export const portugal: Country = {
   slug: "portugal",
   name: "Portugal",
-  description: "Culturally familiar online counselling in Urdu or English for Pakistanis living in Portugal. Compare therapists, see fees in euros and book by video.",
-  keywords: ["online counselling Portugal", "Urdu counselling Portugal", "Pakistani therapist Portugal"],
+  areaName: "Portugal",
+  title: "Urdu and English-Speaking Therapists Online in Portugal",
+  heading: "Online counselling in Urdu or English for Pakistanis in Portugal",
+  description: "Online counselling in Urdu or English for Pakistanis in Lisbon, Porto, the Algarve and across Portugal. Compare therapists and see fees in euros.",
+  keywords: ["online therapy Portugal", "English speaking therapist Lisbon", "Urdu speaking therapist Portugal", "Pakistani therapist Portugal", "psicólogo para imigrantes"],
   intro: "You may have come for work, study or a fresh start. Whatever brought you, you can talk by video with a therapist in Urdu or English.",
+  concerns: [
+    { title: "Waiting and uncertainty", text: "Appointments, documents, and a future you cannot plan yet.", href: "/therapy/anxiety", link: readMore },
+    { title: "Work that wears you down", text: "Early starts, seasonal jobs, and no energy left for yourself.", href: "/therapy/stress-and-burnout", link: readMore },
+    { title: "Missing home", text: "Feeling low, cut off, or alone on the days that matter most.", href: "/therapy/depression", link: readMore },
+  ],
+  questions: [
+    ["Is there an Urdu-speaking psychologist in Lisbon or Porto?", "There may be, but they are hard to find. MindEase therapists meet you by video, and most work from Pakistan. For a professional registered there, search the Ordem dos Psicólogos linked on this page."],
+    ["What does a session cost in euros?", "Each therapist sets their own fee, usually in Pakistani rupees. The list on this page adds a rough amount in euros. The coordinator confirms the fee and how to pay before you send any money."],
+    ["Can I have sessions in English?", "Yes. Most of our Urdu-speaking therapists also list English. Check the languages on each profile."],
+    ["Do I need papers to talk to you?", "No. The booking form does not ask about your residence permit or visa."],
+  ],
+  notes: [urduNote, { lang: "pt", heading: "Sessões online em urdu", text: "A MindEase oferece sessões por vídeo em urdu e inglês, sobretudo para pessoas de origem paquistanesa. Não temos consultório em Portugal e os nossos terapeutas podem não estar inscritos na Ordem dos Psicólogos. O site e a marcação estão em inglês." }],
   currency: "EUR",
   money: "euros",
   times: "Pakistan is five hours ahead of mainland Portugal in winter and four in summer, so mornings and afternoons are easiest.",
+  timeShort: "Pakistan is 4 to 5 hours ahead",
   cities,
   goodToKnow: [
     { title: "Our therapists may not be registered in Portugal", text: <>In Portugal, psychologists must belong to the Ordem dos Psicólogos. Unless a profile says otherwise, assume the therapist does not. You can <a href="https://www.ordemdospsicologos.pt/pt/membros">search its members</a> yourself, and you can ask us about a therapist&rsquo;s training before you book.</> },

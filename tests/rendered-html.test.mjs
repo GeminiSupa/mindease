@@ -59,6 +59,22 @@ test("booking guides render a canonical page, booking link and fees for each aud
   }
 });
 
+test("country pages say what MindEase is not, and give local emergency help", async () => {
+  const emergency = { "/uae": "998", "/saudi-arabia": "911", "/qatar": "999", "/kuwait": "112", "/spain": "024", "/uk": "999", "/germany": "112", "/italy": "112", "/portugal": "112", "/uae/dubai": "998", "/saudi-arabia/riyadh": "911", "/spain/barcelona": "024" };
+  for (const [path, number] of Object.entries(emergency)) {
+    const response = await render(path);
+    assert.equal(response.status, 200, path);
+    const html = await response.text();
+    assert.equal([...html.matchAll(/<h1\b/g)].length, 1, path);
+    assert.ok(html.includes(`href="https://www.mindeasetherapy.online${path}"`), path);
+    assert.match(html, /"@type":"FAQPage"/, path);
+    assert.match(html, /MindEase has no office in/, path);
+    assert.match(html, /MindEase is not an emergency service/, path);
+    assert.match(html, new RegExp(`call ${number}|or ${number}`), path);
+  }
+  assert.equal((await render("/uae/not-a-city")).status, 404);
+});
+
 test("renders blog links and FAQ structured data", async () => {
   for (const slug of ["online-psychologist-in-pakistan", "psychologist-fee-in-pakistan", "therapy-in-urdu-online", "anxiety-symptoms-and-how-therapy-helps", "depression-therapy-in-pakistan", "how-to-stop-porn-addiction", "performance-anxiety-and-intimacy-in-marriage"]) {
     const response = await render(`/blog/${slug}`);

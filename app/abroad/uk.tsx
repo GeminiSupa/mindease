@@ -1,3 +1,4 @@
+import { readMore, urduNote } from "./shared";
 import type { City, Country } from "./types";
 
 // Population figures: ONS Census 2021, table TS021, "Asian, Asian British or Asian Welsh: Pakistani".
@@ -114,12 +115,28 @@ const cities: City[] = [
 export const uk: Country = {
   slug: "uk",
   name: "the UK",
-  description: "Culturally familiar online counselling in Urdu or English for Pakistanis living in the UK. Compare therapists, see fees in pounds and book by video.",
-  keywords: ["online counselling UK", "Urdu counselling", "Pakistani therapist UK"],
+  areaName: "United Kingdom",
+  title: "Urdu-Speaking Therapists Online in the UK",
+  heading: "Urdu-speaking therapists online for Pakistanis in the UK",
+  description: "Find an Urdu-speaking therapist or counsellor online in the UK. Pakistani therapists who understand family, faith and culture, with fees shown in pounds.",
+  keywords: ["Urdu speaking therapist", "Urdu speaking counsellor", "Pakistani therapist UK", "South Asian therapist UK", "Urdu speaking marriage counselling", "online therapy UK"],
   intro: "Talk to a therapist who speaks your language and knows where your family is coming from. Meet by video from anywhere in the UK.",
+  concerns: [
+    { title: "Marriage and in-laws", text: "Counselling in Urdu, as a couple or on your own, without anyone taking sides.", href: "/therapy/relationships", link: readMore },
+    { title: "Anxiety and overthinking", text: "Worry about family, work or what people will say, and nights without sleep.", href: "/therapy/anxiety", link: readMore },
+    { title: "Between two generations", text: "Parents and children who love each other and keep missing each other.", href: "/therapy/child-and-family", link: readMore },
+  ],
+  questions: [
+    ["Can I find an Urdu-speaking counsellor near me?", "Online, you do not need one nearby. Filter by language, choose a therapist and meet by video. To see someone in person, search a UK directory such as the BACP’s and filter by language."],
+    ["Do you offer Muslim counselling?", "We do not list therapists by religion. If faith matters to you, tell the coordinator and ask how a therapist would include it. You can also ask for a female or male therapist."],
+    ["How much does online therapy cost?", "Each therapist sets their own fee, usually in Pakistani rupees. The list on this page adds a rough amount in pounds. The coordinator confirms the fee and how to pay before you send any money."],
+    ["Is this part of the NHS?", "No. MindEase is private and separate from the NHS. You can use NHS services at the same time."],
+  ],
+  notes: [urduNote],
   currency: "GBP",
   money: "pounds",
   times: "Pakistan is five hours ahead in winter and four in summer, so mornings and afternoons are easiest.",
+  timeShort: "Pakistan is 4 to 5 hours ahead",
   cities,
   goodToKnow: [
     { title: "Our therapists may not be registered in the UK", text: <>Unless a profile names a UK register, assume the therapist is not registered there. You can search the <a href="https://www.hcpc-uk.org/check-the-register/">HCPC register</a> yourself, and you can ask us about a therapist&rsquo;s training before you book.</> },

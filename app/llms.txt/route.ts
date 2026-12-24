@@ -36,7 +36,7 @@ export async function GET() {
     ]],
     ["Important limits", [
       "- MindEase is not an emergency service. In immediate danger, people should contact local emergency services.",
-      "- MindEase has no office in the UK, Germany, Italy or Portugal. Unless a profile says otherwise, assume a therapist is not registered or licensed there.",
+      `- MindEase has no office in ${countries.map((country) => country.name).join(", ")}. Unless a profile says otherwise, assume a therapist is not registered or licensed there.`,
       "- Self-checks are for reflection. They do not give a diagnosis.",
     ]],
     ["Main pages", [
