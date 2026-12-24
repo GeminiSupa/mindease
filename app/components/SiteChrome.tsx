@@ -40,7 +40,7 @@ export function RegisteredDetails({ settings }: { settings: PublicContactSetting
   );
 }
 
-export async function SiteFooter() {
+export async function SiteFooter({ adminLink = false }: { adminLink?: boolean }) {
   const settings = await getPublicContactSettings();
   const { whatsapp, phone, email } = contactRoutes(settings);
   return (
@@ -68,6 +68,7 @@ export async function SiteFooter() {
           <Link href="/terms">Terms &amp; clinical safety</Link>
           <Link href="/therapists/join">Join as a therapist</Link>
           <Link href="/therapist/login">Therapist portal</Link>
+          {adminLink ? <Link href="/admin">Admin login</Link> : null}
         </nav>
         <nav aria-label="Living abroad">
           <strong>Living abroad</strong>

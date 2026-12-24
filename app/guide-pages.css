@@ -113,3 +113,54 @@
 @media (min-width: 900px) {
   .guide-page .abroad-facts:has(> :nth-child(3):last-child) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
+
+/* ── Homepage ─────────────────────────────────────────────────────────── */
+.home-page section[id],
+.home-page div[id] { scroll-margin-top: 20px; }
+.home-page .guide-ticks a { color: #075f59; text-decoration: underline; text-underline-offset: 3px; }
+.home-page .site-main h1 { font-size: clamp(2.2rem, 7vw, 3.5rem); line-height: 1.08; }
+.home-photo { border-radius: 24px; box-shadow: 0 28px 56px -30px rgba(7, 60, 56, 0.7); overflow: hidden; }
+.home-photo img { aspect-ratio: 4 / 3; display: block; height: auto; object-fit: cover; width: 100%; }
+.home-photo dl { background: #0f3532; display: grid; gap: 14px 24px; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); margin: 0; padding: 20px 22px; }
+.home-photo dt { color: #a9cfc9; font-size: 0.88rem; font-weight: 500; letter-spacing: 0; text-transform: none; }
+.home-photo dd { color: #fff; font-weight: 700; line-height: 1.4; margin: 2px 0 0; }
+.home-topics { display: grid; gap: 16px; }
+.home-topics a { background: #fff; border: 1px solid var(--tp-line); border-radius: 18px; overflow: hidden; transition: border-color 160ms, box-shadow 160ms; }
+.home-topics a:hover { border-color: #0f766e; box-shadow: 0 10px 28px -14px rgba(7, 95, 89, 0.4); }
+.home-topics img { aspect-ratio: 16 / 9; display: block; height: auto; object-fit: cover; width: 100%; }
+.home-topics a > div { padding: 16px 18px 18px; }
+.home-topics h3 { font-size: 1.1rem; }
+.home-topics p { margin: 0; }
+.site-main .home-more { margin: 16px 0 0; }
+.guide-page .home-rates { margin-top: 4px; }
+.home-page .page-small a { color: #075f59; font-weight: 650; text-decoration: underline; }
+.guide-page > div[id] > section { margin-top: 48px; }
+.home-page .page-band .page-kicker { margin-bottom: 4px; }
+.home-pay { align-items: center; display: grid; gap: 20px; }
+.home-pay p { margin: 0; max-width: 40rem; }
+.home-pay-logos { display: flex; flex-wrap: wrap; gap: 10px; }
+.home-pay-logos > span { align-items: center; background: #fff; border: 1px solid var(--tp-line); border-radius: 14px; display: inline-flex; gap: 12px; height: 72px; justify-content: center; padding: 8px 16px; }
+.home-pay-logos img { height: auto; max-height: 48px; object-fit: contain; }
+.home-contact { display: grid; gap: 28px; }
+.home-contact-links { display: flex; flex-wrap: wrap; gap: 10px; margin: 18px 0 24px; }
+.home-contact .book-consent a { color: #075f59; text-decoration: underline; }
+.site-main .home-sent { background: #e2f3ec; border-radius: 10px; color: #0b5a43; font-weight: 600; margin: 0; padding: 12px 14px; }
+
+/* The popup wears the same colours as the page. */
+.home-page { --me-violet: #0f766e; --me-violet-dark: #075f59; --me-violet-soft: #e2f1ee; --me-brand-grad: #0f766e; }
+.home-page .lead-pop-aside { background: #0f3532; }
+.home-page .lead-pop-aside h2 { color: #fff; font-size: 1.6rem; font-weight: 800; letter-spacing: -0.02em; line-height: 1.2; margin: 14px 0 16px; }
+.home-page .lead-pop-note { color: #cfe2df; font-size: 0.86rem; line-height: 1.5; }
+.home-page .lead-pop-submit,
+.home-page .lead-pop-tab { background: #0f766e; box-shadow: 0 10px 24px -12px rgba(7, 60, 56, 0.8); color: #fff; }
+
+@media (min-width: 600px) {
+  .home-topics { grid-template-columns: 1fr 1fr; }
+}
+@media (min-width: 900px) {
+  .home-hero { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); }
+  .home-topics { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .home-pay { grid-template-columns: minmax(0, 1fr) auto; }
+  .home-contact { align-items: start; gap: 48px; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); }
+  .guide-page > div[id] > section { margin-top: 64px; }
+}
