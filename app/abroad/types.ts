@@ -24,7 +24,7 @@ export type City = {
 /** Something people there bring to therapy, and the page that covers it. */
 export type Concern = { title: string; text: string; href: string; link: string };
 
-export type LanguageNote = { lang: "ur" | "de" | "it" | "es" | "pt"; heading: string; text: string };
+export type LanguageNote = { lang: "ur" | "de" | "it" | "es" | "pt" | "fr" | "nl" | "no" | "ja" | "zh-Hans"; heading: string; text: string };
 
 /** Daily life, session times and local help. See guides.tsx. */
 export type Guide = {

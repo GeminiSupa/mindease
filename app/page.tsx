@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { countries } from "./abroad/countries";
+import { homeLanguages } from "./language-pages";
 import { AbroadTherapists, LanguageNotes, lowestFee, Questions, Steps } from "./abroad/Sections";
 import HomeLeadPopup from "./components/HomeLeadPopup";
 import { getPublishedBlogPosts } from "./blog/posts";
@@ -22,7 +23,7 @@ const HOME_DESCRIPTION = "Talk to a psychologist or therapist online from Pakist
 export const metadata: Metadata = {
   title: { absolute: HOME_TITLE },
   description: HOME_DESCRIPTION,
-  alternates: { canonical: "/" },
+  alternates: { canonical: "/", languages: homeLanguages },
   openGraph: { title: HOME_TITLE, description: HOME_DESCRIPTION, url: "/", images: [{ url: "/og.png", width: 1200, height: 630, alt: "MindEase Online Clinic" }] },
 };
 

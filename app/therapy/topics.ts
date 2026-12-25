@@ -79,6 +79,7 @@ export const topics: Topic[] = [
     ],
     match: /relationship|marri|marital|couple/i,
     selfCheck: ["relationship-adjustment", "Try the relationship self-check"],
+    guide: ["/blog/online-marriage-counselling-in-urdu", "Online marriage counselling in Urdu: how it works for couples"],
   },
   {
     slug: "child-and-family",
@@ -115,6 +116,7 @@ export const topics: Topic[] = [
     ],
     match: /stress|burnout|anger|career|anxi/i,
     selfCheck: ["stress-load", "Try the stress self-check"],
+    guide: ["/blog/how-to-stop-overthinking", "How to stop overthinking, day and night"],
   },
   {
     slug: "trauma-and-grief",

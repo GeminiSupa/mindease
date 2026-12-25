@@ -1,7 +1,13 @@
 import { bahrain } from "./bahrain";
+import { china } from "./china";
+import { france } from "./france";
 import { germany } from "./germany";
+import { ireland } from "./ireland";
 import { italy } from "./italy";
+import { japan } from "./japan";
 import { kuwait } from "./kuwait";
+import { netherlands } from "./netherlands";
+import { norway } from "./norway";
 import { oman } from "./oman";
 import { portugal } from "./portugal";
 import { qatar } from "./qatar";
@@ -9,5 +15,6 @@ import { saudiArabia } from "./saudi-arabia";
 import { spain } from "./spain";
 import { uae } from "./uae";
 import { uk } from "./uk";
+import { usa } from "./usa";
 
-export const countries = [uae, saudiArabia, qatar, kuwait, oman, bahrain, uk, germany, italy, spain, portugal];
+export const countries = [uae, saudiArabia, qatar, kuwait, oman, bahrain, uk, usa, ireland, germany, france, netherlands, norway, italy, spain, portugal, japan, china];

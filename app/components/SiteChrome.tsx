@@ -1,12 +1,15 @@
 import Link from "next/link";
 import { countries } from "../abroad/countries";
 import { contactRoutes, getPublicContactSettings, phoneHref, type PublicContactSettings } from "../site-settings";
+import { blogLanguages } from "../blog/languages";
+import { languagePages } from "../language-pages";
 import { BrandMark, BrandName } from "./Brand";
 
 const LINKS = [
   ["/therapists", "Therapists"],
   ["/therapy", "What we help with"],
   ["/self-tests", "Self-checks"],
+  ["/blog", "Articles"],
   ["/about", "About"],
   ["/about#contact", "Contact"],
 ] as const;
@@ -60,6 +63,7 @@ export async function SiteFooter({ adminLink = false }: { adminLink?: boolean })
           <Link href="/book">Book a session</Link>
           <Link href="/self-tests">Self-checks</Link>
           <Link href="/blog">Articles</Link>
+          {Object.values(languagePages).map((page) => <Link href={page.path} hrefLang={page.lang} key={page.lang} lang={page.lang}>{blogLanguages[page.lang].name}</Link>)}
         </nav>
         <nav aria-label="Information">
           <strong>Information</strong>

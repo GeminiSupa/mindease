@@ -1,10 +1,16 @@
 import type { MetadataRoute } from "next";
 import { countries } from "./abroad/countries";
-import { getAllPublishedBlogPosts } from "./blog/posts";
+import { getAllPublishedBlogPosts, translationsOf } from "./blog/posts";
 import { assessments } from "./self-tests/assessments";
+import { homeLanguages, languagePages } from "./language-pages";
 import { SITE_URL } from "./seo";
 import { getApprovedTherapists } from "./therapist-data";
 import { topics } from "./therapy/topics";
+
+/** hreflang links with full addresses, or nothing when a page has only one language. */
+const alternates = (languages: Record<string, string>) => Object.keys(languages).length
+  ? { alternates: { languages: Object.fromEntries(Object.entries(languages).map(([lang, path]) => [lang, `${SITE_URL}${path === "/" ? "" : path}`])) } }
+  : {};
 
 // Read on each request, so new therapists and articles appear without a new deployment.
 // Only articles carry a date: search engines stop trusting a sitemap that says every page changed today.
@@ -14,7 +20,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const [posts, therapists] = await Promise.all([getAllPublishedBlogPosts(), getApprovedTherapists()]);
 
   return [
-    { url: SITE_URL, changeFrequency: "weekly", priority: 1 },
+    { url: SITE_URL, changeFrequency: "weekly", priority: 1, ...alternates(homeLanguages) },
+    ...Object.values(languagePages).map((page) => ({ url: `${SITE_URL}${page.path}`, changeFrequency: "weekly" as const, priority: 0.9, ...alternates(homeLanguages) })),
     { url: `${SITE_URL}/pakistan` },
     { url: `${SITE_URL}/therapy-in-urdu` },
     { url: `${SITE_URL}/therapists`, changeFrequency: "daily", priority: 0.9 },
@@ -39,6 +46,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       lastModified: post.published_at ? new Date(post.published_at) : undefined,
       changeFrequency: "monthly" as const,
       priority: 0.7,
+      ...alternates(translationsOf(post, posts)),
     })),
   ];
 }

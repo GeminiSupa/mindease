@@ -175,3 +175,26 @@
   .home-contact { align-items: start; gap: 48px; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); }
   .guide-page > div[id] > section { margin-top: 64px; }
 }
+
+/* ── Articles and landing pages in other languages ────────────────────── */
+[lang="ur"] .blog-article-body :is(p, li),
+[lang="ur"].site-main :is(p, li, dd) { font-size: 1.12rem; line-height: 2.3; }
+[lang="ur"] :is(.blog-ask, .blog-therapists, .blog-article-shell) p,
+[lang="ur"] :is(.blog-article-notice, .blog-hero-note) { line-height: 2.2; }
+[lang="ur"] .blog-article-shell h1,
+[lang="ur"].site-main h1 { font-size: clamp(1.7rem, 5vw, 2.4rem); line-height: 1.95; }
+[lang="ur"] :is(h2, h3),
+[lang="ur"].site-main summary { line-height: 2; }
+[lang="ur"] .blog-article-body :is(ul, ol) { padding-left: 0; padding-right: 1.4rem; }
+[lang="ur"] :is(.primary-btn, .ghost-btn, .page-btn, .nav-links a, .blog-back-link, .blog-article-date) { font-family: var(--font-urdu); letter-spacing: 0; line-height: 2; }
+[lang="ur"] .guide-ticks li { padding-left: 0; padding-right: 24px; }
+[lang="ur"] .guide-ticks li::before { left: auto; right: 5px; }
+[lang="ur"] .guide-steps li { padding-left: 0; padding-right: 56px; }
+[lang="ur"] .guide-steps li::before { left: auto; right: 0; }
+:is([lang="ja"], [lang="zh-Hans"]) :is(h1, h2, h3) { letter-spacing: 0; line-height: 1.4; line-break: strict; word-break: auto-phrase; }
+:is([lang="ja"], [lang="zh-Hans"]) { font-family: Inter, system-ui, "Hiragino Sans", "Noto Sans JP", "Yu Gothic UI", Meiryo, sans-serif; }
+[lang="zh-Hans"] { font-family: Inter, system-ui, "PingFang SC", "Microsoft YaHei", "Noto Sans SC", sans-serif; }
+[lang="zh-Hans"] :is(p, li),
+[lang="ja"] :is(p, li) { line-height: 1.85; }
+.post-langs { display: flex; flex-wrap: wrap; gap: 10px; margin: 20px 0 8px; }
+.post-section { margin-top: 44px; }

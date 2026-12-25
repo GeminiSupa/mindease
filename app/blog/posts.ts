@@ -1,3 +1,10 @@
+import { chineseArticles } from "./articles/chinese";
+import { englishArticles } from "./articles/english";
+import { japaneseArticles } from "./articles/japanese";
+import { romanUrduArticles } from "./articles/roman-urdu";
+import { urduArticles } from "./articles/urdu";
+import { blogLang, type BlogLang } from "./languages";
+
 const SUPABASE_URL =
   process.env.SUPABASE_URL ??
   process.env.NEXT_PUBLIC_SUPABASE_URL ??
@@ -17,9 +24,18 @@ export type BlogPost = {
   published_at?: string;
   /** Slug of the matching /therapy page, so the article lists therapists who work with that concern. */
   topic?: string;
+  /** Left out for English. */
+  lang?: BlogLang;
+  /** Articles that say the same thing in different languages share this name, for hreflang. */
+  translationOf?: string;
 };
 
 export const fallbackPosts: BlogPost[] = [
+  ...englishArticles,
+  ...urduArticles,
+  ...romanUrduArticles,
+  ...chineseArticles,
+  ...japaneseArticles,
   {
     id: "how-to-stop-porn-addiction",
     slug: "how-to-stop-porn-addiction",
@@ -1023,9 +1039,11 @@ async function fetchPublishedPosts(limit = "10") {
   return (await response.json()) as BlogPost[];
 }
 
+export const isAdultPost = (post: BlogPost) => ["sexual-health", "porn-addiction"].includes(post.topic ?? "");
+
 // Everyone lands on the homepage, so adult topics are left to search, the articles page and their own topic pages.
 const homepagePosts = (posts: BlogPost[]) =>
-  mergeBlogPosts(posts).map(enrichPost).filter((post) => !["sexual-health", "porn-addiction"].includes(post.topic ?? "")).slice(0, 3);
+  mergeBlogPosts(posts).map(enrichPost).filter((post) => blogLang(post) === "en" && !isAdultPost(post)).slice(0, 3);
 
 /** The latest three posts, for the homepage. */
 export async function getPublishedBlogPosts() {
@@ -1040,10 +1058,25 @@ export async function getPublishedBlogPosts() {
 /** Every published post, so the sitemap, feed and llms.txt list older articles too. */
 export async function getAllPublishedBlogPosts() {
   try {
-    return mergeBlogPosts(await fetchPublishedPosts("200"));
+    return mergeBlogPosts(await fetchPublishedPosts("200")).map(enrichPost);
   } catch {
     return mergeBlogPosts([]);
   }
+}
+
+/** The same article in other languages, itself included: { en: "/blog/a", ur: "/blog/b" }. Empty when there is only one. */
+export function translationsOf(post: BlogPost, posts: BlogPost[]): Partial<Record<BlogLang, string>> {
+  if (!post.translationOf) return {};
+  const same = posts.filter((item) => item.translationOf === post.translationOf);
+  return same.length > 1 ? Object.fromEntries(same.map((item) => [blogLang(item), `/blog/${item.slug}`])) : {};
+}
+
+/** Up to three articles in the same language, those on the same concern first. */
+export function relatedPosts(post: BlogPost, posts: BlogPost[]) {
+  return posts
+    .filter((item) => item.slug !== post.slug && blogLang(item) === blogLang(post) && (isAdultPost(post) || !isAdultPost(item)))
+    .sort((a, b) => Number(b.topic === post.topic && !!post.topic) - Number(a.topic === post.topic && !!post.topic))
+    .slice(0, 3);
 }
 
 export async function getBlogPostBySlug(slug: string) {

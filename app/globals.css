@@ -1891,6 +1891,75 @@ dd {
   margin-top: 28px;
 }
 
+.blog-ask {
+  background: #e6f3f0;
+  border-radius: 16px;
+  margin-top: 28px;
+  padding: 22px 20px;
+}
+
+.blog-ask h2,
+.blog-related h2 {
+  color: var(--ink);
+  font-size: 1.2rem;
+  line-height: 1.3;
+  margin: 0 0 8px;
+}
+
+.blog-ask p {
+  color: #3d5659;
+  line-height: 1.6;
+  margin: 0;
+}
+
+.blog-ask .blog-article-actions {
+  margin-top: 18px;
+}
+
+.blog-related {
+  margin-top: 28px;
+}
+
+.blog-related ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.blog-related li {
+  border-top: 1px solid var(--line);
+}
+
+.blog-related a {
+  align-items: center;
+  color: var(--teal-dark);
+  display: flex;
+  font-weight: 650;
+  line-height: 1.45;
+  min-height: 48px;
+  padding: 8px 0;
+}
+
+.blog-related a:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.blog-article-notice {
+  color: var(--muted);
+  font-size: 0.88rem;
+  line-height: 1.6;
+  margin: 24px 0 0;
+}
+
+.blog-hero-note a {
+  color: var(--teal-dark);
+  font-weight: 650;
+  margin-inline-end: 12px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
 @media (max-width: 620px) {
   .blog-hero {
     padding: 10px 14px 34px;
@@ -2418,7 +2487,7 @@ dd {
   padding: 16px 18px 20px;
 }
 
-.post-list h2 {
+.post-list :is(h2, h3) {
   color: var(--ink);
   font-size: 1.08rem;
   line-height: 1.35;

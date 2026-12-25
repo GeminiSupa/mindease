@@ -60,7 +60,7 @@ test("booking guides render a canonical page, booking link and fees for each aud
 });
 
 test("country pages say what MindEase is not, and give local emergency help", async () => {
-  const emergency = { "/uae": "998", "/saudi-arabia": "911", "/qatar": "999", "/kuwait": "112", "/oman": "9999", "/bahrain": "999", "/spain": "024", "/uk": "999", "/germany": "112", "/italy": "112", "/portugal": "112", "/uae/dubai": "998", "/saudi-arabia/riyadh": "911", "/spain/barcelona": "024" };
+  const emergency = { "/uae": "998", "/saudi-arabia": "911", "/qatar": "999", "/kuwait": "112", "/oman": "9999", "/bahrain": "999", "/spain": "024", "/uk": "999", "/germany": "112", "/italy": "112", "/portugal": "112", "/uae/dubai": "998", "/saudi-arabia/riyadh": "911", "/spain/barcelona": "024", "/usa": "911", "/usa/new-york": "911", "/usa/houston": "911", "/usa/chicago": "911", "/ireland": "999", "/france": "15", "/netherlands": "112", "/norway": "113", "/japan": "119", "/china": "120" };
   for (const [path, number] of Object.entries(emergency)) {
     const response = await render(path);
     assert.equal(response.status, 200, path);
@@ -89,6 +89,40 @@ test("renders blog links and FAQ structured data", async () => {
     assert.match(html, /"@type":"FAQPage"/, slug);
     assert.match(html, /emergency/i, slug);
     assert.doesNotMatch(html, /\]\(\//, `${slug} shows raw link syntax`);
+  }
+});
+
+test("articles in other languages say so, link to each other and offer a way to get in touch", async () => {
+  const site = "https://www.mindeasetherapy.online";
+  const articles = { "panic-attack-what-to-do": "en", "panic-attack-ghabrahat-ka-ilaj-urdu": "ur", "depression-ka-ilaj": "ur-Latn", "chinese-counselling-in-pakistan-zh": "zh-Hans", "international-marriage-pakistan-japan-ja": "ja" };
+  for (const [slug, lang] of Object.entries(articles)) {
+    const response = await render(`/blog/${slug}`);
+    assert.equal(response.status, 200, slug);
+    const html = await response.text();
+    assert.match(html, new RegExp(`<main[^>]*lang="${lang}"`), slug);
+    assert.match(html, /"@type":"FAQPage"/, slug);
+    assert.match(html, /"@type":"BreadcrumbList"/, slug);
+    assert.match(html, /class="blog-ask"/, slug);
+    assert.doesNotMatch(html, /\]\((\/|https)/, `${slug} shows raw link syntax`);
+  }
+  for (const slug of ["panic-attack-what-to-do", "panic-attack-ghabrahat-ka-ilaj-urdu"]) {
+    const html = await (await render(`/blog/${slug}`)).text();
+    for (const [lang, target] of [["en", "panic-attack-what-to-do"], ["ur", "panic-attack-ghabrahat-ka-ilaj-urdu"]]) {
+      assert.match(html, new RegExp(`hreflang="${lang}" href="${site}/blog/${target}"`, "i"), `${slug} -> ${lang}`);
+    }
+  }
+});
+
+test("Urdu, Chinese and Japanese landing pages render and say which languages sessions are in", async () => {
+  const pages = { "/ur": ["ur", /اردو/], "/zh": ["zh-Hans", /以乌尔都语和英语为主/], "/ja": ["ja", /日本語での対応はありません/] };
+  for (const [path, [lang, text]] of Object.entries(pages)) {
+    const response = await render(path);
+    assert.equal(response.status, 200, path);
+    const html = await response.text();
+    assert.equal([...html.matchAll(/<h1\b/g)].length, 1, path);
+    assert.match(html, new RegExp(`<main[^>]*lang="${lang}"`), path);
+    assert.match(html, text, path);
+    for (const code of ["en", "ur", "zh-Hans", "ja", "x-default"]) assert.match(html, new RegExp(`hreflang="${code}"`, "i"), `${path} ${code}`);
   }
 });
 

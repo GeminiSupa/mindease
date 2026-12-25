@@ -3,12 +3,14 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
-import { getBlogPostBySlug } from "../posts";
+import { blogLang, blogLanguages, type BlogLang } from "../languages";
+import { getAllPublishedBlogPosts, getBlogPostBySlug, relatedPosts, translationsOf } from "../posts";
 import { getLocalPricing } from "../../local-currency";
 import { feeWithLocal } from "../../local-price";
 import { SITE_NAME, SITE_URL } from "../../seo";
+import { contactRoutes, getPublicContactSettings } from "../../site-settings";
 import { BrandMark, BrandName } from "../../components/Brand";
-import { SiteFooter } from "../../components/SiteChrome";
+import { JsonLd, SiteFooter } from "../../components/SiteChrome";
 import TherapistPhoto from "../../components/TherapistPhoto";
 import { acceptsClients, getApprovedTherapists } from "../../therapist-data";
 import { cleanLanguages, experienceLabel } from "../../therapist-format";
@@ -17,46 +19,47 @@ import { topics } from "../../therapy/topics";
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
 
-/** Turns [text](/path) into a link. Only site paths are linked; anything else stays plain text. */
+/** Turns [text](/path) and [text](https://...) into links. Any other address stays plain text. */
 function Inline({ text }: { text: string }) {
-  const parts = text.split(/(\[[^\]]+\]\(\/[^)\s]*\))/g);
+  const parts = text.split(/(\[[^\]]+\]\((?:\/|https:\/\/)[^)\s]*\))/g);
 
   return (
     <>
       {parts.map((part, index) => {
-        const match = part.match(/^\[([^\]]+)\]\((\/[^)\s]*)\)$/);
-        return match ? (
-          <Link key={index} href={match[2]}>
-            {match[1]}
-          </Link>
-        ) : (
-          part
-        );
+        const match = part.match(/^\[([^\]]+)\]\(((?:\/|https:\/\/)[^)\s]*)\)$/);
+        if (!match) return part;
+        return match[2].startsWith("/")
+          ? <Link key={index} href={match[2]}>{match[1]}</Link>
+          : <a href={match[2]} key={index} rel="noreferrer" target="_blank">{match[1]}</a>;
       })}
     </>
   );
 }
 
-const plainText = (text: string) => text.replace(/\[([^\]]+)\]\(\/[^)\s]*\)/g, "$1");
+const plainText = (text: string) => text.replace(/\[([^\]]+)\]\((?:\/|https:\/\/)[^)\s]*\)/g, "$1");
 
-/** Questions under a "Frequently asked questions" heading, written as "Question? Answer." paragraphs. */
-function faqEntries(body: string) {
-  const blocks = body.trim().split(/\n\n+/).map((block) => block.trim());
-  const start = blocks.findIndex((block) => /^\*\*Frequently asked questions\*\*$/i.test(block));
+/** Splits an article into blocks. A heading may sit directly above its list, without an empty line. */
+const blocksOf = (body: string) => body.trim().replace(/\r\n/g, "\n").replace(/^(\*\*[^*\n]+\*\*)\n(?!\n)/gm, "$1\n\n").split(/\n\n+/).map((block) => block.trim());
+
+/** Questions under the language's "Frequently asked questions" heading, written as "Question? Answer." paragraphs. */
+function faqEntries(body: string, lang: BlogLang) {
+  const blocks = blocksOf(body);
+  const heading = `**${blogLanguages[lang].faq}**`.toLowerCase();
+  const start = blocks.findIndex((block) => block.toLowerCase() === heading);
   if (start === -1) return [];
 
   const entries: Array<{ question: string; answer: string }> = [];
   for (const block of blocks.slice(start + 1)) {
     if (block.startsWith("**")) break;
-    const split = block.indexOf("? ");
-    if (split === -1) continue;
-    entries.push({ question: plainText(block.slice(0, split + 1)), answer: plainText(block.slice(split + 2)) });
+    // Latin and Urdu question marks are followed by a space; the Chinese and Japanese one is not.
+    const match = /^(.+?(?:[?؟](?=\s)|？))\s*([\s\S]+)$/.exec(block);
+    if (match) entries.push({ question: plainText(match[1]), answer: plainText(match[2]) });
   }
   return entries;
 }
 
 function BlogBody({ body }: { body: string }) {
-  const blocks = body.trim().split(/\n\n+/);
+  const blocks = blocksOf(body);
 
   return (
     <div className="blog-article-body">
@@ -107,16 +110,19 @@ export async function generateMetadata({
     return { title: "Article not found", robots: { index: false } };
   }
 
+  const languages = translationsOf(post, await getAllPublishedBlogPosts());
+
   return {
     title: post.title,
     description: post.excerpt,
-    alternates: { canonical: `/blog/${post.slug}`, types: { "application/rss+xml": "/feed.xml" } },
+    alternates: { canonical: `/blog/${post.slug}`, ...(Object.keys(languages).length ? { languages: { ...languages, ...(languages.en ? { "x-default": languages.en } : {}) } } : {}), types: { "application/rss+xml": "/feed.xml" } },
     openGraph: {
       title: post.title,
       description: post.excerpt,
       type: "article",
       url: `/blog/${post.slug}`,
       publishedTime: post.published_at,
+      locale: blogLanguages[blogLang(post)].locale.replace("-", "_"),
       images: post.image_url ? [{ url: post.image_url }] : undefined,
     },
     twitter: {
@@ -140,11 +146,20 @@ export default async function BlogPostPage({
     notFound();
   }
 
+  const lang = blogLang(post);
+  const words = blogLanguages[lang];
+  const isEnglish = lang === "en";
   const topic = topics.find((item) => item.slug === post.topic);
-  const [approved, local] = await Promise.all([getApprovedTherapists(), headers().then((list) => getLocalPricing(list))]);
+  const [approved, local, posts, settings] = await Promise.all([
+    getApprovedTherapists(), headers().then((list) => getLocalPricing(list)), getAllPublishedBlogPosts(), getPublicContactSettings(),
+  ]);
   const therapists = approved
-    .filter((item) => acceptsClients(item) && (!topic || topic.match.test(item.specialization ?? "")))
+    .filter((item) => acceptsClients(item) && (!topic || topic.match.test(item.specialization ?? "")) && (!words.mustSpeak || cleanLanguages(item.languages).some((language) => words.mustSpeak!.test(language))))
     .slice(0, 4);
+  const related = relatedPosts(post, posts);
+  const translations = Object.entries(translationsOf(post, posts)).filter(([code]) => code !== lang) as Array<[BlogLang, string]>;
+  const { whatsapp, email } = contactRoutes(settings);
+  const askHref = whatsapp ? `${whatsapp}?text=${encodeURIComponent(words.message(post.title))}` : "";
 
   const articleUrl = `${SITE_URL}/blog/${post.slug}`;
   // Editors may credit a participating clinician using a first-line profile link.
@@ -161,7 +176,8 @@ export default async function BlogPostPage({
     datePublished: post.published_at,
     dateModified: post.published_at,
     mainEntityOfPage: articleUrl,
-    author: credit?.[1] === "Written by" ? clinician : { "@type": "Organization", name: SITE_NAME },
+    inLanguage: lang,
+    author: credit?.[1] === "Written by" ? clinician : { "@type": "Organization", name: SITE_NAME, url: SITE_URL },
     publisher: {
       "@type": "Organization",
       name: SITE_NAME,
@@ -169,7 +185,7 @@ export default async function BlogPostPage({
     },
   };
 
-  const faq = faqEntries(post.body ?? "");
+  const faq = faqEntries(post.body ?? "", lang);
   const faqSchema = faq.length
     ? {
         "@context": "https://schema.org",
@@ -182,9 +198,20 @@ export default async function BlogPostPage({
       }
     : null;
 
+  const breadcrumbs = {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    itemListElement: [
+      { "@type": "ListItem", position: 1, name: words.homeLabel, item: `${SITE_URL}${words.home}` },
+      { "@type": "ListItem", position: 2, name: words.allArticles, item: `${SITE_URL}/blog` },
+      { "@type": "ListItem", position: 3, name: post.title, item: articleUrl },
+    ],
+  };
+
   return (
     <>
-    <main className="blog-page" id="main-content">
+    <main className="blog-page" dir={words.dir} id="main-content" lang={lang}>
+      <JsonLd data={breadcrumbs} />
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(articleSchema).replaceAll("<", "\\u003c") }}
@@ -201,38 +228,40 @@ export default async function BlogPostPage({
             <BrandMark />
             <span>
               <strong><BrandName /></strong>
-              <small>Wellbeing journal</small>
+              <small>{words.kicker}</small>
             </span>
           </Link>
           <div className="nav-links">
-            <Link href="/">Home</Link>
-            <Link href="/therapists">Therapists</Link>
-            <Link href="/self-tests">Self-checks</Link>
-            <Link href="/#contact">Contact</Link>
+            <Link href={words.home || "/"}>{words.homeLabel}</Link>
+            <Link href="/therapists">{words.therapists}</Link>
+            {isEnglish ? <Link href="/self-tests">Self-checks</Link> : null}
+            <Link href="/#contact">{words.contact}</Link>
           </div>
         </nav>
 
         <div className="blog-article-shell">
           <Link className="blog-back-link" href="/blog">
-            All articles
+            {words.allArticles}
           </Link>
           <span className="blog-article-date">
             {post.published_at
-              ? new Date(post.published_at).toLocaleDateString("en-GB", {
+              ? new Date(post.published_at).toLocaleDateString(words.locale, {
                   day: "numeric",
                   month: "long",
                   year: "numeric",
                 })
-              : "Wellbeing journal"}
+              : words.kicker}
           </span>
           <h1>{post.title}</h1>
-          <p>{credit ? <>{credit[1]} <Link href={credit[3]}>{credit[2]}</Link></> : <>Published by <Link href="/about">{SITE_NAME}</Link></>}</p>
+          <p>{credit ? <>{credit[1]} <Link href={credit[3]}>{credit[2]}</Link></> : <>{words.publishedBy} <Link href="/about">{SITE_NAME}</Link></>}</p>
           {post.excerpt ? <p className="blog-article-excerpt">{post.excerpt}</p> : null}
           <div className="blog-hero-actions">
-            <Link className="primary-btn" href="/book">Book a session</Link>
-            <Link className="ghost-btn" href={topic ? `/therapy/${topic.slug}` : "/therapists"}>See therapists and fees</Link>
+            <Link className="primary-btn" href="/book">{words.book}</Link>
+            {askHref ? <a className="ghost-btn" href={askHref}>{words.whatsapp}</a> : null}
+            <Link className="ghost-btn" href={topic && isEnglish ? `/therapy/${topic.slug}` : "/therapists"}>{words.seeTherapists}</Link>
           </div>
-          <p className="blog-hero-note">Private video sessions. You confirm the therapist, time and fee before you pay.</p>
+          <p className="blog-hero-note">{words.heroNote}</p>
+          {translations.length ? <p className="blog-hero-note">{words.alsoIn} {translations.map(([code, href]) => <Link href={href} hrefLang={code} key={code} lang={code}>{blogLanguages[code].name}</Link>)}</p> : null}
         </div>
       </section>
 
@@ -269,16 +298,16 @@ export default async function BlogPostPage({
           ) : null}
           {therapists.length ? (
             <section className="blog-therapists" aria-labelledby="blog-therapists-title">
-              <h2 id="blog-therapists-title">{topic ? "Therapists who can help" : "Talk to a therapist online"}</h2>
-              {topic ? <p>They list {topic.name.toLowerCase()} or a related area as a focus. <Link href={`/therapy/${topic.slug}`}>See how therapy works for {topic.name.toLowerCase()}</Link>.</p> : <p>These therapists are taking online requests. <Link href="/therapists">Compare all therapists in Pakistan and abroad</Link>.</p>}
+              <h2 id="blog-therapists-title">{topic && isEnglish ? "Therapists who can help" : words.therapistsTitle}</h2>
+              {!isEnglish ? <p>{words.therapistsText}</p> : topic ? <p>They list {topic.name.toLowerCase()} or a related area as a focus. <Link href={`/therapy/${topic.slug}`}>See how therapy works for {topic.name.toLowerCase()}</Link>.</p> : <p>{words.therapistsText} <Link href="/therapists">Compare all therapists in Pakistan and abroad</Link>.</p>}
               <div>
                 {therapists.map((item) => (
                   <Link href={`/therapists/${item.slug}`} key={item.id}>
                     <TherapistPhoto name={item.full_name} size={56} src={item.profile_image_url} />
                     <span>
                       <strong>{item.full_name}</strong>
-                      <small>{item.title}</small>
-                      {Number(item.session_fee) > 0 ? <small>{feeWithLocal(Number(item.session_fee), item.currency ?? "PKR", local)} per session</small> : null}
+                      {isEnglish ? <small>{item.title}</small> : null}
+                      {Number(item.session_fee) > 0 ? <small>{feeWithLocal(Number(item.session_fee), item.currency ?? "PKR", local)} {words.perSession}</small> : null}
                       <small>{[experienceLabel(item.years_experience), cleanLanguages(item.languages).slice(0, 3).join(", ")].filter(Boolean).join(" · ")}</small>
                     </span>
                   </Link>
@@ -286,16 +315,23 @@ export default async function BlogPostPage({
               </div>
             </section>
           ) : null}
-          <div className="blog-article-actions">
-            <Link className="ghost-btn" href="/therapists">Compare therapists and fees</Link>
-            <Link className="ghost-btn" href="/therapy">Explore therapy by concern</Link>
-            <Link className="primary-btn" href="/book">
-              Book a session
-            </Link>
-            <Link className="ghost-btn" href="/self-tests">
-              Try a self-check
-            </Link>
-          </div>
+          <section className="blog-ask" aria-labelledby="blog-ask-title">
+            <h2 id="blog-ask-title">{words.askTitle}</h2>
+            <p>{words.askText}</p>
+            <div className="blog-article-actions">
+              {askHref ? <a className="primary-btn" href={askHref}>{words.whatsapp}</a> : null}
+              <Link className={askHref ? "ghost-btn" : "primary-btn"} href="/book">{words.book}</Link>
+              {email ? <a className="ghost-btn" href={`mailto:${email}`}>{words.email}</a> : null}
+              {isEnglish ? <Link className="ghost-btn" href={topic?.selfCheck ? `/self-tests/${topic.selfCheck[0]}` : "/self-tests"}>Try a self-check</Link> : null}
+            </div>
+          </section>
+          {related.length ? (
+            <nav className="blog-related" aria-labelledby="blog-related-title">
+              <h2 id="blog-related-title">{words.related}</h2>
+              <ul>{related.map((item) => <li key={item.slug}><Link href={`/blog/${item.slug}`}>{item.title}</Link></li>)}</ul>
+            </nav>
+          ) : null}
+          <p className="blog-article-notice">{words.notice}</p>
         </article>
       </section>
     </main>
