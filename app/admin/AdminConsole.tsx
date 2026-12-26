@@ -135,6 +135,7 @@ type Overview = {
     body?: string;
     imageUrl: string;
     publishedAt: string;
+    fromUx4u?: boolean;
   }>;
   availabilityError?: string;
   loadError?: string;
@@ -2103,6 +2104,7 @@ export function AdminConsole() {
                   <p>{post.excerpt}</p>
                   <small>{post.slug}</small>
                   <em>{friendlyLabel(post.status)}</em>
+                  {post.fromUx4u ? <small>Written in UX4U. Change it there: the next update from UX4U replaces changes made here.</small> : null}
                   <div className="admin-actions">
                     <button
                       disabled={saving}

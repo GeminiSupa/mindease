@@ -4,7 +4,7 @@ import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { blogLang, blogLanguages, type BlogLang } from "../languages";
-import { getAllPublishedBlogPosts, getBlogPostBySlug, relatedPosts, translationsOf } from "../posts";
+import { getAllPublishedBlogPosts, getBlogPostBySlug, lastChanged, relatedPosts, translationsOf } from "../posts";
 import { getLocalPricing } from "../../local-currency";
 import { feeWithLocal } from "../../local-price";
 import { SITE_NAME, SITE_URL } from "../../seo";
@@ -19,13 +19,15 @@ import { inSentence, topics } from "../../therapy/topics";
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
 
-/** Turns [text](/path) and [text](https://...) into links. Any other address stays plain text. */
+/** Turns [text](/path) and [text](https://...) into links, **text** into bold and *text* into italics. Any other address stays plain text. */
 function Inline({ text }: { text: string }) {
-  const parts = text.split(/(\[[^\]]+\]\((?:\/|https:\/\/)[^)\s]*\))/g);
+  const parts = text.split(/(\[[^\]]+\]\((?:\/|https:\/\/)[^)\s]*\)|\*\*[^*\n]+\*\*|\*[^*\s](?:[^*\n]*[^*\s])?\*)/g);
 
   return (
     <>
       {parts.map((part, index) => {
+        if (index % 2 && part.startsWith("**")) return <strong key={index}><Inline text={part.slice(2, -2)} /></strong>;
+        if (index % 2 && part.startsWith("*")) return <em key={index}><Inline text={part.slice(1, -1)} /></em>;
         const match = part.match(/^\[([^\]]+)\]\(((?:\/|https:\/\/)[^)\s]*)\)$/);
         if (!match) return part;
         return match[2].startsWith("/")
@@ -36,7 +38,7 @@ function Inline({ text }: { text: string }) {
   );
 }
 
-const plainText = (text: string) => text.replace(/\[([^\]]+)\]\((?:\/|https:\/\/)[^)\s]*\)/g, "$1");
+const plainText = (text: string) => text.replace(/\[([^\]]+)\]\((?:\/|https:\/\/)[^)\s]*\)/g, "$1").replace(/(\*{1,2})(\S(?:[^*]*\S)?)\1/g, "$2");
 
 /** Splits an article into blocks. A heading may sit directly above its list, without an empty line. */
 const blocksOf = (body: string) => body.trim().replace(/\r\n/g, "\n").replace(/^(\*\*[^*\n]+\*\*)\n(?!\n)/gm, "$1\n\n").split(/\n\n+/).map((block) => block.trim());
@@ -50,7 +52,7 @@ function faqEntries(body: string, lang: BlogLang) {
 
   const entries: Array<{ question: string; answer: string }> = [];
   for (const block of blocks.slice(start + 1)) {
-    if (block.startsWith("**")) break;
+    if (/^\*\*[^*]+\*\*$|^###\s/.test(block)) break;
     // Latin and Urdu question marks are followed by a space; the Chinese and Japanese one is not.
     const match = /^(.+?(?:[?؟](?=\s)|？))\s*([\s\S]+)$/.exec(block);
     if (match) entries.push({ question: plainText(match[1]), answer: plainText(match[2]) });
@@ -66,11 +68,28 @@ function BlogBody({ body }: { body: string }) {
       {blocks.map((block, index) => {
         const trimmed = block.trim();
 
-        if (trimmed.startsWith("**") && trimmed.endsWith("**")) {
+        if (/^\*\*[^*]+\*\*$/.test(trimmed)) {
           return <h2 key={index}>{trimmed.slice(2, -2)}</h2>;
         }
 
+        if (/^### [^\n]+$/.test(trimmed)) return <h3 key={index}>{trimmed.slice(4)}</h3>;
+        if (trimmed === "---") return <hr key={index} />;
+
+        const picture = /^!\[([^\]]*)\]\(((?:\/(?!\/)|https:\/\/)[^)\s]+)\)(?:\n([^\n]+))?$/.exec(trimmed);
+        if (picture) {
+          return (
+            <figure key={index}>
+              <Image alt={picture[1]} height={720} loading="lazy" src={picture[2]} unoptimized width={1200} />
+              {picture[3] ? <figcaption>{picture[3]}</figcaption> : null}
+            </figure>
+          );
+        }
+
         const lines = trimmed.split("\n");
+
+        if (lines.every((line) => line.startsWith("> "))) {
+          return <blockquote key={index}>{lines.map((line, lineIndex) => <p key={lineIndex}><Inline text={line.slice(2)} /></p>)}</blockquote>;
+        }
 
         if (lines.every((line) => line.startsWith("- "))) {
           return (
@@ -112,13 +131,16 @@ export async function generateMetadata({
 
   const languages = translationsOf(post, await getAllPublishedBlogPosts());
 
+  const title = post.seo_title ?? post.title;
+  const description = post.seo_description ?? post.excerpt;
+
   return {
-    title: post.title,
-    description: post.excerpt,
+    title,
+    description,
     alternates: { canonical: `/blog/${post.slug}`, ...(Object.keys(languages).length ? { languages: { ...languages, ...(languages.en ? { "x-default": languages.en } : {}) } } : {}), types: { "application/rss+xml": "/feed.xml" } },
     openGraph: {
-      title: post.title,
-      description: post.excerpt,
+      title,
+      description,
       type: "article",
       url: `/blog/${post.slug}`,
       publishedTime: post.published_at,
@@ -127,8 +149,8 @@ export async function generateMetadata({
     },
     twitter: {
       card: "summary_large_image",
-      title: post.title,
-      description: post.excerpt,
+      title,
+      description,
       images: post.image_url ? [post.image_url] : undefined,
     },
   };
@@ -173,7 +195,7 @@ export default async function BlogPostPage({
     description: post.excerpt,
     image: post.image_url ? new URL(post.image_url, SITE_URL).toString() : undefined,
     datePublished: post.published_at,
-    dateModified: post.published_at,
+    dateModified: lastChanged(post)?.toISOString(),
     mainEntityOfPage: articleUrl,
     inLanguage: lang,
     author: credit?.[1] === "Written by" ? clinician : { "@type": "Organization", name: SITE_NAME, url: SITE_URL },

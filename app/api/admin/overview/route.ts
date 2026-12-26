@@ -122,6 +122,7 @@ type AdminOverview = {
     excerpt: string;
     imageUrl: string;
     publishedAt: string;
+    fromUx4u?: boolean;
   }>;
   availabilitySlots: Array<{
     id: string;
@@ -352,6 +353,7 @@ export async function GET(request: Request) {
     body: value(row, ["body"], ""),
     imageUrl: value(row, ["image_url"], ""),
     publishedAt: value(row, ["published_at"], ""),
+    fromUx4u: row.source === "ux4u",
   }));
 
   // A failed read must not look like "nothing submitted".

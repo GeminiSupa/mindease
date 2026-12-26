@@ -4,7 +4,7 @@ import { pakistanArticles } from "./articles/english-pakistan";
 import { japaneseArticles } from "./articles/japanese";
 import { romanUrduArticles } from "./articles/roman-urdu";
 import { urduArticles } from "./articles/urdu";
-import { blogLang, type BlogLang } from "./languages";
+import { blogLang, blogLanguages, type BlogLang } from "./languages";
 
 const SUPABASE_URL =
   process.env.SUPABASE_URL ??
@@ -23,6 +23,10 @@ export type BlogPost = {
   body?: string;
   image_url?: string;
   published_at?: string;
+  updated_at?: string;
+  /** Title and description for search results, when they differ from the ones readers see. */
+  seo_title?: string;
+  seo_description?: string;
   /** Slug of the matching /therapy page, so the article lists therapists who work with that concern. */
   topic?: string;
   /** Left out for English. */
@@ -1019,11 +1023,39 @@ function enrichPost(post: BlogPost): BlogPost {
   };
 }
 
-async function fetchPublishedPosts(limit = "10") {
+const POST_FIELDS = ["id", "title", "slug", "excerpt", "body", "image_url", "published_at", "updated_at"] as const;
+
+/**
+ * Only what a page needs from a database row. Every column is asked for, so articles keep showing when
+ * supabase/migrations/content_from_ux4u.sql has not been run yet and its columns are missing.
+ */
+function fromRow(row: Record<string, unknown>) {
+  const post = Object.fromEntries(POST_FIELDS.map((field) => [field, row[field]])) as BlogPost;
+  // Left out when empty, so a database copy of a built-in article keeps the language and topic from the code.
+  const extra = (field: string) => (typeof row[field] === "string" && row[field].trim() ? row[field].trim() : undefined);
+  const [seoTitle, seoDescription, lang, topic] = ["seo_title", "seo_description", "lang", "topic"].map(extra);
+  if (seoTitle) post.seo_title = seoTitle;
+  if (seoDescription) post.seo_description = seoDescription;
+  if (lang && Object.hasOwn(blogLanguages, lang)) post.lang = lang as BlogLang;
+  if (topic) post.topic = topic;
+  return post;
+}
+
+/** Scheduled articles are stored as published with a date in the future. */
+const isOut = (post: BlogPost) => !post.published_at || new Date(post.published_at).getTime() <= Date.now();
+
+/** When the article last changed. A scheduled article is saved before the day it comes out. */
+export function lastChanged(post: BlogPost) {
+  const dates = [post.published_at, post.updated_at].filter((date): date is string => Boolean(date));
+  return dates.length ? new Date(Math.max(...dates.map((date) => new Date(date).getTime()))) : undefined;
+}
+
+// Scheduled articles come first in this order, so the limit leaves room for them.
+async function fetchPublishedPosts(limit = "50") {
   if (!PUBLIC_READ_KEY) return [];
 
   const query = new URLSearchParams({
-    select: "id,title,slug,excerpt,body,image_url,published_at",
+    select: "*",
     status: "eq.published",
     order: "published_at.desc",
     limit,
@@ -1038,7 +1070,7 @@ async function fetchPublishedPosts(limit = "10") {
   });
 
   if (!response.ok) return [];
-  return (await response.json()) as BlogPost[];
+  return ((await response.json()) as Record<string, unknown>[]).map(fromRow).filter(isOut);
 }
 
 export const isAdultPost = (post: BlogPost) => ["sexual-health", "porn-addiction"].includes(post.topic ?? "");
@@ -1087,7 +1119,7 @@ export async function getBlogPostBySlug(slug: string) {
   try {
     if (PUBLIC_READ_KEY) {
       const query = new URLSearchParams({
-        select: "id,title,slug,excerpt,body,image_url,published_at",
+        select: "*",
         slug: `eq.${slug}`,
         status: "eq.published",
         limit: "1",
@@ -1102,7 +1134,7 @@ export async function getBlogPostBySlug(slug: string) {
       });
 
       if (response.ok) {
-        const posts = (await response.json()) as BlogPost[];
+        const posts = ((await response.json()) as Record<string, unknown>[]).map(fromRow).filter(isOut);
         if (posts[0]) return enrichPost(posts[0]);
       }
     }

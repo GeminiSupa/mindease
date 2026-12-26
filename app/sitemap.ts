@@ -1,6 +1,6 @@
 import type { MetadataRoute } from "next";
 import { countries } from "./abroad/countries";
-import { getAllPublishedBlogPosts, translationsOf } from "./blog/posts";
+import { getAllPublishedBlogPosts, lastChanged, translationsOf } from "./blog/posts";
 import { assessments } from "./self-tests/assessments";
 import { pakistanCities } from "./pakistan/cities";
 import { homeLanguages, languagePages } from "./language-pages";
@@ -45,7 +45,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${SITE_URL}/terms`, changeFrequency: "yearly", priority: 0.3 },
     ...posts.map((post) => ({
       url: `${SITE_URL}/blog/${post.slug}`,
-      lastModified: post.published_at ? new Date(post.published_at) : undefined,
+      lastModified: lastChanged(post),
       changeFrequency: "monthly" as const,
       priority: 0.7,
       ...alternates(translationsOf(post, posts)),

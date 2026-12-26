@@ -1763,6 +1763,45 @@ dd {
   margin-top: 8px;
 }
 
+.blog-article-body h3 {
+  color: var(--ink);
+  font-size: 1.05rem;
+  line-height: 1.35;
+  margin: 22px 0 8px;
+}
+
+.blog-article-body blockquote {
+  border-inline-start: 4px solid var(--teal-dark);
+  margin: 0 0 18px;
+  padding-inline-start: 16px;
+}
+
+.blog-article-body blockquote p {
+  margin-bottom: 4px;
+}
+
+.blog-article-body figure {
+  margin: 0 0 18px;
+}
+
+.blog-article-body figure img {
+  border-radius: 12px;
+  height: auto;
+  width: 100%;
+}
+
+.blog-article-body figcaption {
+  color: var(--muted);
+  font-size: 0.9rem;
+  margin-top: 6px;
+}
+
+.blog-article-body hr {
+  border: 0;
+  border-top: 1px solid #c9e6e1;
+  margin: 24px 0;
+}
+
 .blog-article-body a {
   color: var(--teal-dark);
   font-weight: 600;
