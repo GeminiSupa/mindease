@@ -1,5 +1,6 @@
 import { chineseArticles } from "./articles/chinese";
 import { englishArticles } from "./articles/english";
+import { pakistanArticles } from "./articles/english-pakistan";
 import { japaneseArticles } from "./articles/japanese";
 import { romanUrduArticles } from "./articles/roman-urdu";
 import { urduArticles } from "./articles/urdu";
@@ -32,6 +33,7 @@ export type BlogPost = {
 
 export const fallbackPosts: BlogPost[] = [
   ...englishArticles,
+  ...pakistanArticles,
   ...urduArticles,
   ...romanUrduArticles,
   ...chineseArticles,

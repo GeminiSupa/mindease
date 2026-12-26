@@ -214,6 +214,7 @@ export const assessments: Assessment[] = [
   },
   {
     id: "anger-response",
+    topic: "anger-management",
     category: "Anger & conflict",
     title: "Anger & Reaction Check",
     concept: "Triggers, pausing, and repair",
@@ -231,7 +232,7 @@ export const assessments: Assessment[] = [
   },
   {
     id: "unwanted-thoughts",
-    topic: "anxiety",
+    topic: "ocd",
     category: "Unwanted thoughts & habits",
     title: "Unwanted Thoughts & Checking Check",
     concept: "Repeated thoughts, checking, washing, and reassurance",

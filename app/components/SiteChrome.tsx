@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { countries } from "../abroad/countries";
 import { contactRoutes, getPublicContactSettings, phoneHref, type PublicContactSettings } from "../site-settings";
+import { pakistanCities } from "../pakistan/cities";
 import { blogLanguages } from "../blog/languages";
 import { languagePages } from "../language-pages";
 import { BrandMark, BrandName } from "./Brand";
@@ -57,6 +58,7 @@ export async function SiteFooter({ adminLink = false }: { adminLink?: boolean })
         <nav aria-label="Clinic">
           <strong>Clinic</strong>
           <Link href="/pakistan">Online therapy in Pakistan</Link>
+          {pakistanCities.map((city) => <Link href={`/pakistan/${city.slug}`} key={city.slug}>{city.name}</Link>)}
           <Link href="/therapy-in-urdu">Urdu-speaking therapists</Link>
           <Link href="/therapists">Therapists</Link>
           <Link href="/therapy">What we help with</Link>

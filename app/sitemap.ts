@@ -2,6 +2,7 @@ import type { MetadataRoute } from "next";
 import { countries } from "./abroad/countries";
 import { getAllPublishedBlogPosts, translationsOf } from "./blog/posts";
 import { assessments } from "./self-tests/assessments";
+import { pakistanCities } from "./pakistan/cities";
 import { homeLanguages, languagePages } from "./language-pages";
 import { SITE_URL } from "./seo";
 import { getApprovedTherapists } from "./therapist-data";
@@ -23,6 +24,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: SITE_URL, changeFrequency: "weekly", priority: 1, ...alternates(homeLanguages) },
     ...Object.values(languagePages).map((page) => ({ url: `${SITE_URL}${page.path}`, changeFrequency: "weekly" as const, priority: 0.9, ...alternates(homeLanguages) })),
     { url: `${SITE_URL}/pakistan` },
+    ...pakistanCities.map((city) => ({ url: `${SITE_URL}/pakistan/${city.slug}`, changeFrequency: "monthly" as const, priority: 0.8 })),
     { url: `${SITE_URL}/therapy-in-urdu` },
     { url: `${SITE_URL}/therapists`, changeFrequency: "daily", priority: 0.9 },
     { url: `${SITE_URL}/book`, changeFrequency: "weekly", priority: 0.9 },

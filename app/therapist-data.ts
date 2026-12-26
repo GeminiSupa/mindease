@@ -71,6 +71,12 @@ export function acceptsClients(therapist: TherapistProfile) {
   return therapist.availability_status?.trim().toLowerCase() !== "unavailable";
 }
 
+/** Therapists who list the closest focus first; the others keep their order. */
+export function matchesFirst(therapists: TherapistProfile[], first?: RegExp) {
+  const rank = (item: TherapistProfile) => Number(first?.test(item.specialization ?? "") ?? false);
+  return first ? [...therapists].sort((a, b) => rank(b) - rank(a)) : therapists;
+}
+
 /** Approved times that are still free, from a few hours ahead so the coordinator has time to confirm. */
 export const getOpenSlots = cache(async (): Promise<OpenSlot[]> => {
   if (!READ_KEY) return [];

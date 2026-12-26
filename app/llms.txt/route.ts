@@ -2,6 +2,7 @@ import { countries } from "../abroad/countries";
 import { getAllPublishedBlogPosts } from "../blog/posts";
 import { blogLang, blogLanguages } from "../blog/languages";
 import { languagePages } from "../language-pages";
+import { pakistanCities } from "../pakistan/cities";
 import { SITE_NAME, SITE_URL } from "../seo";
 import { contactRoutes, getPublicContactSettings } from "../site-settings";
 import { acceptsClients, getApprovedTherapists } from "../therapist-data";
@@ -52,6 +53,7 @@ export async function GET() {
     ]],
     ["In other languages", Object.values(languagePages).map((page) => link(`${blogLanguages[page.lang].name}: ${page.title}`, page.path, page.description))],
     ["What people get help with", topics.map((topic) => link(topic.name, `/therapy/${topic.slug}`, topic.description))],
+    ["Cities in Pakistan (online sessions, plus local in-person help)", pakistanCities.map((city) => link(city.name, `/pakistan/${city.slug}`, city.description))],
     ["Pakistanis living abroad", countries.flatMap((country) => [
       link(`Pakistanis in ${country.name}`, `/${country.slug}`, country.description),
       ...country.cities.map((city) => link(city.name, `/${country.slug}/${city.slug}`, city.description)),

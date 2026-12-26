@@ -12,9 +12,9 @@ import { contactRoutes, getPublicContactSettings } from "../../site-settings";
 import { BrandMark, BrandName } from "../../components/Brand";
 import { JsonLd, SiteFooter } from "../../components/SiteChrome";
 import TherapistPhoto from "../../components/TherapistPhoto";
-import { acceptsClients, getApprovedTherapists } from "../../therapist-data";
+import { acceptsClients, getApprovedTherapists, matchesFirst } from "../../therapist-data";
 import { cleanLanguages, experienceLabel } from "../../therapist-format";
-import { topics } from "../../therapy/topics";
+import { inSentence, topics } from "../../therapy/topics";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -153,8 +153,7 @@ export default async function BlogPostPage({
   const [approved, local, posts, settings] = await Promise.all([
     getApprovedTherapists(), headers().then((list) => getLocalPricing(list)), getAllPublishedBlogPosts(), getPublicContactSettings(),
   ]);
-  const therapists = approved
-    .filter((item) => acceptsClients(item) && (!topic || topic.match.test(item.specialization ?? "")) && (!words.mustSpeak || cleanLanguages(item.languages).some((language) => words.mustSpeak!.test(language))))
+  const therapists = matchesFirst(approved.filter((item) => acceptsClients(item) && (!topic || topic.match.test(item.specialization ?? "")) && (!words.mustSpeak || cleanLanguages(item.languages).some((language) => words.mustSpeak!.test(language)))), topic?.first)
     .slice(0, 4);
   const related = relatedPosts(post, posts);
   const translations = Object.entries(translationsOf(post, posts)).filter(([code]) => code !== lang) as Array<[BlogLang, string]>;
@@ -299,7 +298,7 @@ export default async function BlogPostPage({
           {therapists.length ? (
             <section className="blog-therapists" aria-labelledby="blog-therapists-title">
               <h2 id="blog-therapists-title">{topic && isEnglish ? "Therapists who can help" : words.therapistsTitle}</h2>
-              {!isEnglish ? <p>{words.therapistsText}</p> : topic ? <p>They list {topic.name.toLowerCase()} or a related area as a focus. <Link href={`/therapy/${topic.slug}`}>See how therapy works for {topic.name.toLowerCase()}</Link>.</p> : <p>{words.therapistsText} <Link href="/therapists">Compare all therapists in Pakistan and abroad</Link>.</p>}
+              {!isEnglish ? <p>{words.therapistsText}</p> : topic ? <p>They list {inSentence(topic)} or a related area as a focus. <Link href={`/therapy/${topic.slug}`}>See how therapy works for {inSentence(topic)}</Link>.</p> : <p>{words.therapistsText} <Link href="/therapists">Compare all therapists in Pakistan and abroad</Link>.</p>}
               <div>
                 {therapists.map((item) => (
                   <Link href={`/therapists/${item.slug}`} key={item.id}>

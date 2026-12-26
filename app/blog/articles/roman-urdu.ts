@@ -60,7 +60,7 @@ Bohat se logon ko namaz, zikr aur dua se sukoon milta hai. Ilaj karwana tawakkul
 
 **Foran madad kab lein?**
 
-Agar aap ya koi aur khud ko nuqsan pohanchane ka soch raha hai to intezar na karein. Pakistan ke kai ilaqon mein 1122 par call karein ya qareebi hospital ki emergency mein jayein. [Umang](https://www.umang.com.pk/) ki free helpline 0311 7786264 hai. Bahar ke mulk mein hain to wahan ka emergency number milayein.
+Agar aap ya koi aur khud ko nuqsan pohanchane ka soch raha hai to intezar na karein. Pakistan ke kai ilaqon mein 1122 par call karein ya qareebi hospital ki emergency mein jayein. [Taskeen](https://taskeen.org/) ki muft helpline 0316 8275336 hai. Bahar ke mulk mein hain to wahan ka emergency number milayein.
 
 **Online psychologist se baat karein**
 
@@ -148,5 +148,214 @@ Anxiety ka gharelu ilaj kya hai? Neend, warzish, kam chai aur saans ki mashq mad
 Kya anxiety se dil ka dora parta hai? Ghabrahat ki alamat dil ke masle jaisi lagti hain. Shak ho to hamesha doctor se checkup karwayein.
 
 Anxiety ke liye kis doctor ke paas jayein? Baat cheet se ilaj ke liye psychologist, aur dawa ke liye psychiatrist. Shuru mein family doctor bhi rehnumai kar sakte hain.`,
+  },
+  {
+    id: "ocd-ka-ilaj",
+    slug: "ocd-ka-ilaj",
+    title: "OCD ka ilaj: waswasay, bar bar dhona aur check karna kaise rokein",
+    excerpt: "OCD kya hai aur is ka ilaj kaise hota hai? Waswasay aur OCD mein farq, alamat, dawa aur baghair dawa ke ilaj, aur ghar wale kaise madad karein.",
+    lang: "ur-Latn",
+    topic: "ocd",
+    translationOf: "ocd",
+    image_url: photo("1528715471579-d1bcf0ba5e83"),
+    published_at: "2026-12-26T06:15:00.000Z",
+    body: `Haath dho liye, magar dil nahi maanta. Wuzu ho gaya, phir shak hua ke shayad kuch reh gaya. Darwaza band kiya, phir uth kar dekha, phir dobara dekha. Aap jante hain ke sab theek hai, lekin dimagh chain nahi leta.
+
+Agar yeh roz ho aur din ka bara hissa le jaye to yeh OCD ho sakti hai. Yeh aik bimari hai, aap ki kamzori nahi, aur is ka ilaj mojood hai.
+
+**OCD kya hoti hai?**
+
+OCD yani obsessive compulsive disorder. Is ke do hissay hain. Pehla, aisa khayal jo aap nahi chahte magar bar bar aata hai aur dar ya shak paida karta hai. Doosra, woh kaam jo aap us bechaini ko kam karne ke liye bar bar karte hain.
+
+Kaam dohrane se thori dair sukoon milta hai, phir shak wapas aa jata hai. Ilaj isi chakkar ko torta hai.
+
+**OCD ki alamat**
+
+- Bar bar haath dhona, nahana ya safai karna
+- Taala, choolha ya switch bar bar check karna
+- Wuzu, ghusl ya namaz bar bar dohrana
+- Apnon ko nuqsan pohanchane ke daraune khayal, halan ke aap aisa nahi chahte
+- Deen ke bare mein ya jinsi qisam ke buray khayal jin se takleef ho
+- Cheezein ginna ya khaas tarteeb mein rakhna
+- Ghar walon se aik hi baat par bar bar tasalli mangna
+
+**Waswasay aur OCD mein farq**
+
+Waswasa kabhi kabhar sab ko aata hai aur guzar jata hai. Agar shak ghanton le, bohat takleef de, ya namaz, kaam, parhai aur rishton mein rukawat bane to mahir se baat karein.
+
+Yeh kamzor iman ki nishani nahi. Ibadat mein kitna kafi hai, yeh aik dafa kisi motabar alim se pooch lein. Shak ki bimari ka ilaj psychologist ke sath karein. Dono sath chal sakte hain.
+
+**OCD ka ilaj kaise hota hai?**
+
+1. Therapy: CBT ki aik qisam jise ERP kehte hain. Aap chhote qadmon mein dar ka samna karte hain aur kaam na dohrane ki mashq karte hain. Maslan darwaze ka handle chhoo kar haath dhone se pehle kuch dair rukna. Ghabrahat barhti hai, phir khud kam ho jati hai.
+2. Dawa: psychiatrist ya doctor aam tor par SSRI dawa dete hain. Asar mein 12 haftay tak lag sakte hain. Dawa khud se shuru ya band na karein.
+3. Dono sath: shadeed alamat mein aksar therapy aur dawa ikathay chalti hain.
+
+**Kin baton se OCD barhti hai?**
+
+- Kaam dohrana, kyun ke dimagh samajhta hai khatra asli tha
+- Bar bar tasalli mangna
+- Dar wali cheezon se bachna
+- Khayal ko zabardasti rokna
+- Stress aur neend ki kami
+
+**Ghar wale kya karein?**
+
+"Bas chhor do" kehne se faida nahi hota. Mazaq na urayein. Narmi se kahein: "Mujhe pata hai yeh mushkil hai, yeh OCD bol rahi hai." Agar aap un ke liye check karte ya dhote hain to therapist ke mashwaray se isay ahista ahista kam karein.
+
+**Madad kahan se lein?**
+
+Pehle muft [unwanted thoughts self-check](/self-tests/unwanted-thoughts) kar ke dekh sakte hain. Yeh diagnosis nahi hai. Phir [OCD aur anxiety par kaam karne wale therapists](/therapy/ocd) dekhein ya [session book karein](/book). Poochein ke kya unhein OCD aur ERP ka tajurba hai.
+
+Khud ko nuqsan pohanchane ke khayal aayein to foran 1122, qareebi hospital ya apne mulk ke emergency number se madad lein.
+
+**Aksar pooche jane wale sawalat**
+
+Kya OCD theek ho sakti hai? Ilaj se bohat se log kaafi behtar ho jate hain. Stress mein alamat wapas aa sakti hain, is liye therapy mein yeh bhi sikhaya jata hai ke tab kya karein.
+
+Kya OCD ka ilaj baghair dawa ke ho sakta hai? Kai log sirf therapy se behtar ho jate hain. Agar alamat shadeed hon to doctor dawa bhi tajweez kar sakte hain.
+
+Buray khayal aate hain, kya main bura insan hoon? Nahi. OCD mein khayal isi liye takleef dete hain ke aap unhein nahi chahte. Therapist ko khul kar batayein, unhon ne aisi baatein pehle bhi suni hain.
+
+OCD kitne din mein theek hoti hai? Yeh alamat aur mashq par munhasir hai. Apne therapist se shuru ke do session ke baad andaza poochein.`,
+  },
+  {
+    id: "gussa-control-karne-ka-tarika",
+    slug: "gussa-control-karne-ka-tarika",
+    title: "Gussa control karne ka tarika: foran kya karein aur mustaqil hal",
+    excerpt: "Chhoti baat par gussa aur baad mein pachtawa? Gussa foran kaise thanda karein, is ki asal wajah kya hai, bachon par gussa kaise rokein aur madad kab lein.",
+    lang: "ur-Latn",
+    topic: "anger-management",
+    translationOf: "anger",
+    image_url: photo("1505118380757-91f5f5632de0"),
+    published_at: "2026-12-26T06:10:00.000Z",
+    body: `Baat chhoti si thi. Phir awaz oonchi hui, bacha sehem gaya aur ghar mein khamoshi chha gayi. Aik ghante baad aap khud sharminda thay.
+
+Gussa aana buri baat nahi. Yeh batata hai ke kuch ghalat, na insafi ya bardasht se bahar lag raha hai. Masla agle tees second ka hai, aur woh seekhe ja sakte hain.
+
+**Pehle hifazat**
+
+Agar aap ne kisi par haath uthaya hai, dhamki di hai ya dar hai ke aisa ho jayega, to kamre se nikal jayein aur aaj hi madad lein. Agar aap kisi aur ke gusse se dartay hain to yeh aap ka qasoor nahi. Punjab mein khawateen 1043 par kisi bhi waqt call kar sakti hain, aur khatre mein 15 milayein.
+
+**Gussa foran control karne ka tarika**
+
+1. Jism ko pehchanein: garam chehra, bhinche hue daant, tez awaz.
+2. Aik jumla kahein: "Main abhi gusse mein hoon, aadhe ghante baad baat karta hoon."
+3. Kamre se hat jayein, magar bata kar.
+4. Do minute lamba saans bahar nikalein. Thanda pani piyein, wuzu karein ya baith jayein.
+5. Chalte hue larai ko dimagh mein na dohrayein.
+6. Jab kaha tha, tab wapas aayein aur dheemi awaz se shuru karein.
+
+Gusse mein message na bhejein. Notes mein likhein aur subah parhein.
+
+**Zyada gussa aane ki wajah**
+
+- Neend ki kami, bhook ya dard
+- Paisay ka dabao aur lambi duty
+- Be izzati ka ehsas, khaas kar doosron ke samne
+- Purana dukh jis par kabhi baat nahi hui
+- [Depression](/blog/depression-ka-ilaj), jo mardon mein aksar chirchirapan ban kar nazar aata hai
+- Bachpan mein ghar ka mahol, jahan cheekhna aam tha
+
+**Mustaqil hal ke liye aadatein**
+
+- Do hafte tak likhein: kya hua, aap ne kya socha, kya kiya
+- Chhoti baat jaldi aur aaram se keh dein, jama na karein
+- "Tum hamesha" ki jagah "mujhe yeh chahiye" kahein
+- Neend poori karein aur roz thora chalein
+
+**Bachon par gussa**
+
+Agar cheekh parein to wapas ja kar kahein: "Main gusse mein tha, mera cheekhna ghalat tha. Is mein tumhara qasoor nahi." Is se aap ki izzat kam nahi hoti. Bacha seekhta hai ke ghalti theek kaise ki jati hai.
+
+**Biwi ya shohar par gussa**
+
+Maafi mein "lekin" na lagayein. Batayein aap ne kya kiya, us par kya guzri hogi, aur agli dafa kya karenge. Phir waisa karein. Agar aik hi larai bar bar ho to [marriage counselling](/therapy/relationships) madad kar sakti hai.
+
+**Gusse ki dua aur therapy**
+
+Bohat se log gusse mein taawwuz parhte hain, wuzu karte hain ya khare hon to baith jate hain. Yeh waqfa bohat kaam aata hai. Therapy is ke sath chal sakti hai: aap apne triggers samajhte hain aur naya radd e amal seekhte hain.
+
+**Madad kab lein?**
+
+Jab gusse se shadi, naukri ya bachon ka bharosa khatre mein ho, aap cheezein torein, ya lage ke control nahi raha. Muft [anger check](/self-tests/anger-response) karein ya [gusse par kaam karne wale therapists](/therapy/anger-management) dekhein. Session video par, Urdu ya English mein hota hai.
+
+**Aksar pooche jane wale sawalat**
+
+Mujhe chhoti chhoti baat par gussa kyun aata hai? Aksar chhoti baat aakhri qatra hoti hai. Thakan, stress ya udaasi pehle se bhari hoti hai. Dekhein ke us din aur kya chal raha tha.
+
+Gussa control karne ki medicine hai? Sirf gusse ki koi goli nahi. Agar is ke peeche depression ya anxiety ho to doctor us ka ilaj kar sakte hain. Medical store se sukoon ki goli khud na lein.
+
+Kya gussa pee jana behtar hai? Hamesha dabane se woh baad mein phat parta hai. Behtar hai ke jaldi aur dheemay lehje mein keh diya jaye.
+
+Kya gussa kam ho sakta hai? Ji haan. Triggers pehchanne aur mashq karne se bohat se log apna radd e amal badal lete hain.`,
+  },
+  {
+    id: "neend-na-aane-ka-ilaj",
+    slug: "neend-na-aane-ka-ilaj",
+    title: "Neend na aane ki wajah aur ilaj: raat ko sukoon se kaise soyein",
+    excerpt: "Raat bhar karwatein aur subah thakan? Neend na aane ki wajah, goli ke baghair 8 tareeqay, aur doctor ya psychologist se kab milna chahiye.",
+    lang: "ur-Latn",
+    topic: "stress-and-burnout",
+    translationOf: "insomnia",
+    image_url: photo("1522771739844-6a9f6d5f14af"),
+    published_at: "2026-12-26T06:05:00.000Z",
+    body: `Sab so rahe hain aur aap chhat dekh rahe hain. Do baje, phir teen. Jitni koshish karte hain, neend utni door bhaagti hai.
+
+Neend zabardasti nahi aati, magar us ke liye mahol banaya ja sakta hai. Zyada tar logon ki neend aadatein badalne se behtar ho jati hai.
+
+**Neend na aane ki wajah**
+
+- Stress, anxiety ya depression
+- Shaam ke baad chai, coffee ya cigarette
+- Bistar par mobile
+- Din mein lambi neend
+- Sone aur uthne ka waqt roz badalna, ya night shift
+- Shor, garmi ya roshni
+- Dard, thyroid ya kuch dawaiyan
+
+**Neend ke liye 8 tareeqay**
+
+1. Roz aik hi waqt par uthein, chhutti ke din bhi. Yeh sab se ahem hai.
+2. Bistar par tab jayein jab waqai neend aa rahi ho.
+3. Sone se 6 ghante pehle chai, coffee aur cigarette band karein.
+4. Sone se aik ghanta pehle mobile door rakh dein.
+5. Kal ke kaam aur fikrein kaghaz par likh lein.
+6. Kamra andhera, khamosh aur thanda rakhein.
+7. Taqreeban 20 minute tak neend na aaye to uth jayein, madham roshni mein halka kaam karein, neend aaye to wapas aayein.
+8. Din mein warzish ya walk karein, magar sone se bilkul pehle nahi.
+
+Aik raat kharab ho to agle din dair tak na soyein. Apne waqt par uthein.
+
+**Zyada sochne se neend na aaye to**
+
+Shaam ko 15 minute fikr ka waqt rakhein. Raat ko khud se kahein: "Yeh kal dekhunga." Ghari ka rukh deewar ki taraf kar dein, warna dimagh hisaab lagata rehta hai. Dua aur zikr se sukoon milta ho to unhein sone ke mamool ka hissa banayein. Agar ghabrahat zyada ho to [anxiety ka ilaj](/blog/anxiety-kya-hai-ghabrahat-ka-ilaj) parhein.
+
+**Neend ki goli leni chahiye?**
+
+Medical store se khud neend ya sukoon ki goli na lein. Kuch goliyon ki aadat par jati hai aur unhein achanak chhorna khatarnak ho sakta hai. Agar pehle se le rahe hain to doctor ke mashwaray se kam karein.
+
+**Doctor ya psychologist se kab milein?**
+
+- Masla mahinon se ho ya aadatein badalne se farq na pare
+- Din mein kaam karna ya gaari chalana mushkil ho
+- Zor ke kharratay aayein ya neend mein saans rukay
+- Sath udaasi, ghabrahat ya na umeedi ho
+
+Agar kai din bohat kam so kar bhi ghair mamooli josh, tez bolna ya be qaboo kharcha ho to jald psychiatrist se milein.
+
+Therapy mein neend ki aadaton aur un khayalat par kaam hota hai jo jagaye rakhte hain. [Therapists aur fees dekhein](/therapists) ya [session book karein](/book).
+
+Raat ko khud ko nuqsan pohanchane ke khayal aayein to kisi ko jagayein aur 1122 milayein ya qareebi hospital jayein.
+
+**Aksar pooche jane wale sawalat**
+
+Kitne ghante sona chahiye? Baray logon ko aam tor par 7 se 9 ghante, magar har insan ki zaroorat mukhtalif hai.
+
+Neend na aana kis bimari ki alamat hai? Yeh stress, anxiety, depression, thyroid ya saans ke masle se ho sakta hai. Kai dafa wajah sirf aadatein hoti hain. Masla lamba ho to doctor se checkup karwayein.
+
+Foran neend lane ka tarika kya hai? Koi pakka foran tareeqa nahi. Lamba saans bahar nikalna, jism dheela chhorna aur mobile door rakhna madad karta hai. Roz aik waqt par uthna asal hal hai.
+
+Kya depression mein neend nahi aati? Aksar neend kam ho jati hai, aur kuch log bohat zyada sote hain. Sath udaasi ho to [depression ka ilaj](/blog/depression-ka-ilaj) parhein.`,
   },
 ];

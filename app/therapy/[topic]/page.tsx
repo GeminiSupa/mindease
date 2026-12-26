@@ -2,12 +2,14 @@ import type { Metadata } from "next";
 import { headers } from "next/headers";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { blogLang, blogLanguages } from "../../blog/languages";
+import { getAllPublishedBlogPosts } from "../../blog/posts";
 import { faqData, JsonLd, SiteFooter, SiteHeader } from "../../components/SiteChrome";
 import TherapistPhoto from "../../components/TherapistPhoto";
 import { getLocalPricing } from "../../local-currency";
 import { feeWithLocal } from "../../local-price";
 import { SITE_URL } from "../../seo";
-import { acceptsClients, getApprovedTherapists } from "../../therapist-data";
+import { acceptsClients, getApprovedTherapists, matchesFirst } from "../../therapist-data";
 import { cleanLanguages, experienceLabel } from "../../therapist-format";
 import { topics } from "../topics";
 
@@ -29,8 +31,10 @@ export default async function TopicPage({ params, searchParams }: Props) {
   const [{ topic: slug }, { country }] = await Promise.all([params, searchParams]);
   const topic = find(slug);
   if (!topic) notFound();
-  const [all, local] = await Promise.all([getApprovedTherapists(), headers().then((list) => getLocalPricing(list, country))]);
-  const matched = all.filter((item) => acceptsClients(item) && topic.match.test(item.specialization ?? "")).slice(0, 6);
+  const [all, local, posts] = await Promise.all([getApprovedTherapists(), headers().then((list) => getLocalPricing(list, country)), getAllPublishedBlogPosts()]);
+  const matched = matchesFirst(all.filter((item) => acceptsClients(item) && topic.match.test(item.specialization ?? "")), topic.first).slice(0, 6);
+  // The main guide first, then every other article on this concern, in any language.
+  const articles = posts.filter((post) => post.topic === topic.slug && `/blog/${post.slug}` !== topic.guide?.[0]);
 
   return (
     <div className="site-page">
@@ -76,7 +80,15 @@ export default async function TopicPage({ params, searchParams }: Props) {
         <section className="is-text"><h2>Your first session</h2><p>{topic.firstSession}</p></section>
         <p>Compare training, languages and session fees on each <Link href="/therapists">therapist profile</Link>. You can also <Link href="/therapy-in-urdu">choose an Urdu-speaking therapist</Link>. A coordinator confirms your fee and appointment before you pay, then you receive a private video link.</p>
         <section className="is-text"><h2>Common questions</h2>{topic.questions.map(([question, answer]) => <div className="topic-question" key={question}><h3>{question}</h3><p>{answer}</p></div>)}</section>
-        {topic.guide ? <p>Want to read more first? See our guide: <Link href={topic.guide[0]}>{topic.guide[1]}</Link>.</p> : null}
+        {topic.guide || articles.length ? (
+          <section className="is-text">
+            <h2>Read more first</h2>
+            <ul>
+              {topic.guide ? <li><Link href={topic.guide[0]}>{topic.guide[1]}</Link></li> : null}
+              {articles.map((post) => { const lang = blogLang(post); return <li key={post.slug}><Link dir="auto" href={`/blog/${post.slug}`} hrefLang={lang} lang={lang}>{post.title}</Link>{lang === "en" ? null : <> ({blogLanguages[lang].name})</>}</li>; })}
+            </ul>
+          </section>
+        ) : null}
         {topic.selfCheck ? <div className="page-band"><div><h2>Not ready to talk yet?</h2><p>A short self-check can help you put it into words. It is not a diagnosis.</p></div><Link className="page-btn is-quiet" href={`/self-tests/${topic.selfCheck[0]}`}>{topic.selfCheck[1]}</Link></div> : null}
         <p className="page-small">This page is general information, not medical advice. MindEase is not an emergency service.</p>
       </main>

@@ -14,6 +14,8 @@ export type Topic = {
   questions: Array<[string, string]>;
   /** Matched against the focus areas therapists list on their own profiles. */
   match: RegExp;
+  /** Of those, the therapists who list exactly this come first. */
+  first?: RegExp;
   /** Replaces the usual heading when the match is a related area, not this exact one. */
   listHeading?: string;
   selfCheck?: [string, string];
@@ -21,6 +23,9 @@ export type Topic = {
   /** A longer article on the same concern. */
   guide?: [string, string];
 };
+
+/** The name inside a sentence: "anxiety and panic", but "OCD and unwanted thoughts". */
+export const inSentence = (topic: Topic) => topic.name.replace(/^[A-Z](?=[a-z])/, (letter) => letter.toLowerCase());
 
 export const topics: Topic[] = [
   {
@@ -135,6 +140,71 @@ export const topics: Topic[] = [
     ],
     match: /trauma|ptsd|grief|loss|abuse/i,
     selfCheck: ["grounding-recovery", "Try the grounding self-check"],
+  },
+  {
+    slug: "ocd",
+    name: "OCD and unwanted thoughts",
+    title: "Online OCD and Waswas Therapy in Pakistan",
+    heading: "Online therapy for OCD and waswas",
+    description: "Stuck in washing, checking, repeating wudu or thoughts you hate? See how OCD therapy works online, and compare therapists by fee and language.",
+    intro: "OCD is a loop of unwanted thoughts and actions you feel you must repeat. Many people know it as waswas or wahm. It is a health condition, not weak faith, and it can be treated.",
+    signs: ["Washing, cleaning or checking again and again", "Repeating wudu, ghusl or prayers because they never feel right", "Frightening, sexual or religious thoughts that go against what you value", "Asking others many times whether something is safe or clean", "Losing an hour or more a day to it, or avoiding places and people"],
+    help: ["Understand the loop that keeps the doubt alive", "Face feared situations in small steps that you agree together", "Practise leaving out the ritual until the fear falls by itself", "Help your family support you without joining in"],
+    firstSession: "Your therapist will ask what the thoughts and rituals are, how much time they take and what you avoid. You can say as much or as little as you like at first. They have heard thoughts like these before.",
+    questions: [
+      ["Which therapy is used for OCD?", "Usually cognitive behavioural therapy with exposure and response prevention, called ERP. Not every therapist is trained in it, so ask about their experience with OCD before you book."],
+      ["Do I need medicine for OCD?", "Some people improve with therapy, some need medicine and some use both. Only a doctor can prescribe. Speak to a psychiatrist if your symptoms are severe or therapy alone is not enough."],
+      ["Is it OCD or waswas?", "Passing doubts are common and need no treatment. If they take up much of your day, cause real distress or stop you from living normally, ask a professional. You can ask a scholar you trust about the religious side."],
+      ["Will the therapist think I am a bad person?", "No. Unwanted thoughts are a known symptom of OCD, and they upset you because you do not want them."],
+    ],
+    match: /\bocd\b|obsess|anxi/i,
+    first: /\bocd\b|obsess/i,
+    listHeading: "Therapists who work with OCD or anxiety",
+    selfCheck: ["unwanted-thoughts", "Try the unwanted thoughts self-check"],
+    guide: ["/blog/ocd-waswas-treatment", "OCD and waswas: signs, treatment and how to get help"],
+  },
+  {
+    slug: "anger-management",
+    name: "Anger management",
+    title: "Online Anger Management Therapy in Pakistan",
+    heading: "Online therapy for anger",
+    description: "Anger hurting your marriage, work or children? Talk privately online to a therapist about triggers and new ways to respond. See fees and languages.",
+    intro: "Anger is a normal feeling. It becomes a problem when it comes too fast, too often, or frightens the people you love. You can learn to respond differently, and asking for help is a strong first step.",
+    signs: ["Shouting or breaking things, then regretting it", "Family members who go quiet or careful around you", "Trouble at work because of your temper", "Staying angry for hours over small things", "Feeling low, worried or exhausted underneath the anger"],
+    help: ["Spot the early signs in your body and thoughts", "Step away and come back without making it worse", "Work on the stress, hurt or low mood underneath", "Say what you need, and repair things after an argument"],
+    firstSession: "Your therapist will ask about recent times you lost your temper, what happens just before, and whether anyone has been hurt or is afraid. The aim is to understand it and keep everyone safe, not to shame you.",
+    questions: [
+      ["Can anger really change?", "Many people learn to notice it earlier and choose a different response. It takes practice between sessions, and honesty about what happens at home."],
+      ["My husband or wife has the anger problem. Can I come?", "Yes, you can come alone to talk about how it affects you and what you want to do. You are not responsible for controlling another person's anger."],
+      ["What if there is violence at home?", "Safety comes first, and couples sessions may not be safe. Ask to speak alone. In danger, call 15 or your local emergency number. In Punjab, women can also call 1043 at any hour."],
+    ],
+    match: /anger|stress|relationship|marital/i,
+    first: /anger/i,
+    listHeading: "Therapists who work with anger, stress or conflict",
+    selfCheck: ["anger-response", "Try the anger self-check"],
+    guide: ["/blog/how-to-control-anger", "How to control anger, in the moment and long term"],
+  },
+  {
+    slug: "postnatal-depression",
+    name: "Depression after having a baby",
+    title: "Postnatal Depression Therapy Online in Pakistan",
+    heading: "Online help for postnatal depression",
+    description: "Low, numb or anxious after having a baby? Talk to a therapist by video from home, with your baby beside you. See signs, treatment, fees and languages.",
+    intro: "A new baby can bring love and also a sadness you did not expect. Depression after birth is common and treatable, and it does not make you a bad mother.",
+    signs: ["Low mood or crying that lasts longer than two weeks", "Feeling guilty, hopeless or like a bad mother", "Constant worry about the baby", "Not sleeping even when the baby sleeps", "Feeling distant from your baby, your husband or yourself"],
+    help: ["Put words to what you feel without being judged", "Ease guilt, worry and harsh self-criticism", "Plan rest and practical help with your family", "Decide when to involve a doctor"],
+    firstSession: "Your therapist will ask about the birth, sleep, feeding, support at home and your mood, and whether you have had thoughts of harming yourself or the baby. These questions are routine and help to keep you both safe. You can pause to feed or settle the baby.",
+    questions: [
+      ["How is this different from the baby blues?", "The baby blues come in the first days after birth and usually pass within two weeks. If you feel low for longer, or it is getting worse, ask for help."],
+      ["I am breastfeeding. Can I still get treatment?", "Yes. Talking therapy does not affect your milk. If you need medicine, tell the doctor that you are breastfeeding so they can choose a suitable one."],
+      ["Can my husband join?", "Yes, if you would like that. Partners often want to help and do not know how. Tell the coordinator when you book."],
+      ["Can I ask for a female therapist?", "Yes. Choose from the profiles, or tell the coordinator."],
+    ],
+    match: /depress|mood|postnatal|postpartum|maternal/i,
+    first: /postnatal|postpartum|maternal/i,
+    listHeading: "Therapists who work with depression",
+    guide: ["/blog/postnatal-depression-signs-and-help", "Postnatal depression: signs, treatment and how family can help"],
+    note: "Get help straight away if you have thoughts of harming yourself or your baby, see or hear things others do not, or feel suddenly very confused or restless. Call 1122 in Pakistan or your local emergency number, or go to the nearest hospital. Someone should stay with you and the baby.",
   },
   {
     slug: "sexual-health",

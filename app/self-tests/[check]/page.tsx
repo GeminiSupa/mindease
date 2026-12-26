@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { topics } from "../../therapy/topics";
+import { inSentence, topics } from "../../therapy/topics";
 import SelfCheck from "../SelfCheck";
 import { assessments } from "../assessments";
 
@@ -29,7 +29,7 @@ export default async function CheckPage({ params }: Props) {
   return (
     <SelfCheck checkId={check.id} key={check.id}>
       <section className="section test-more">
-        <h2>{topic ? `Getting help with ${topic.name.toLowerCase()}` : "Talking to someone about it"}</h2>
+        <h2>{topic ? `Getting help with ${inSentence(topic)}` : "Talking to someone about it"}</h2>
         <p>{topic ? topic.intro : "You do not need a diagnosis or the right words to start. A therapist can help you make sense of what you noticed and decide what to do next."}</p>
         <p>
           {topic ? <>Read <Link href={`/therapy/${topic.slug}`}>how therapy can help and who works with this</Link>, or </> : <>Compare <Link href="/therapists">therapists by focus, language and fee</Link>, or </>}

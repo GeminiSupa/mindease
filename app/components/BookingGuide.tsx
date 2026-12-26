@@ -18,15 +18,15 @@ const concerns: Concern[] = [
   { title: "Trauma and grief", text: "A loss or a frightening event that still affects you.", href: "/therapy/trauma-and-grief", link: "Trauma and grief support" },
 ];
 
-const cities: Array<[string, string]> = [
-  ["Lahore", "From DHA and Johar Town to the older parts of the city, you can skip the drive. Pick a time when you have a room to yourself for the whole session."],
-  ["Karachi", "Traffic and shift work make regular clinic visits hard. Ask the coordinator for evening times, and agree a backup number in case the connection drops."],
-  ["Islamabad and Rawalpindi", "Live in one city and work in the other? Keep the same therapist online and join from whichever place is private that day."],
+const cities: Array<[string, string, string?]> = [
+  ["Lahore", "From DHA and Johar Town to the older parts of the city, you can skip the drive. Pick a time when you have a room to yourself for the whole session.", "/pakistan/lahore"],
+  ["Karachi", "Traffic and shift work make regular clinic visits hard. Ask the coordinator for evening times, and agree a backup number in case the connection drops.", "/pakistan/karachi"],
+  ["Islamabad and Rawalpindi", "Live in one city and work in the other? Keep the same therapist online and join from whichever place is private that day.", "/pakistan/islamabad"],
   ["Every other city", "Faisalabad, Multan, Peshawar, Quetta, Sialkot, Gujranwala or a small town: you see the same therapists at the same fees."],
 ];
 
 const helpInPakistan = [
-  { name: "Umang, 0311 7786264", text: "A free mental health helpline, if you need someone to talk to.", url: "https://www.umang.com.pk/" },
+  { name: "Taskeen, 0316 8275336", text: "A free mental health helpline, if you need someone to talk to. Listed hours are Monday to Saturday, 11 am to 11 pm.", url: "https://taskeen.org/" },
   { name: "Fountain House online counselling", text: "A mental health organisation running in Lahore since 1971. Its page offers free 45-minute online sessions. Ask whether they are still available.", url: "https://fountainhouse.com.pk/online-counseling/" },
   { name: "Your nearest teaching hospital", text: "Large public hospitals often have a psychiatry department. Go there if you may need medicine or a diagnosis and cannot afford a private doctor." },
   { name: "Emergency, 1122", text: "Call for an ambulance if a life is at risk, or go to the nearest hospital emergency department." },
@@ -101,7 +101,7 @@ export default async function BookingGuide({ urdu = false }: { urdu?: boolean })
         ) : (
           <section>
             <h2>Sessions in your city</h2>
-            <div className="abroad-facts">{cities.map(([name, text]) => <div key={name}><h3>{name}</h3><p>{text}</p></div>)}</div>
+            <div className="abroad-facts">{cities.map(([name, text, href]) => <div key={name}><h3>{href ? <Link href={href}>{name}</Link> : name}</h3><p>{text}</p></div>)}</div>
           </section>
         )}
         {urdu ? null : <>
@@ -116,7 +116,7 @@ export default async function BookingGuide({ urdu = false }: { urdu?: boolean })
         <BookBand />
         <UrgentHelp country={{ urgentHelp: urdu
           ? "If someone is in danger, call your local emergency number or go to the nearest hospital emergency department."
-          : <>If a life is at risk, call 1122 or go to the nearest hospital emergency department. For someone to talk to, <a href="https://www.umang.com.pk/">Umang</a> is a free mental health helpline on 0311 7786264.</> }} />
+          : <>If a life is at risk, call 1122 or go to the nearest hospital emergency department. For someone to talk to, <a href="https://taskeen.org/">Taskeen</a> is a free mental health helpline on 0316 8275336. See <Link href="/blog/mental-health-helplines-in-pakistan">more helplines and hospitals</Link>.</> }} />
         <p className="page-small">Read more: <Link href="/blog/psychologist-fee-in-pakistan">what a psychologist costs in Pakistan</Link>, <Link href="/blog/therapy-in-urdu-online">your first session in Urdu</Link>, <Link href="/about">how MindEase approves profiles</Link> and <Link href="/privacy">how we protect your privacy</Link>.</p>
       </main>
       <SiteFooter />

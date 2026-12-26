@@ -126,6 +126,54 @@ test("Urdu, Chinese and Japanese landing pages render and say which languages se
   }
 });
 
+test("Pakistan city pages have their own local help and never claim a clinic there", async () => {
+  const help = { lahore: /Fountain House/, karachi: /Karwan-e-Hayat/, islamabad: /Benazir Bhutto Hospital/ };
+  for (const [city, local] of Object.entries(help)) {
+    const response = await render(`/pakistan/${city}`);
+    assert.equal(response.status, 200, city);
+    const html = await response.text();
+    assert.equal([...html.matchAll(/<h1\b/g)].length, 1, city);
+    assert.ok(html.includes(`href="https://www.mindeasetherapy.online/pakistan/${city}"`), city);
+    assert.match(html, /"@type":"FAQPage"/, city);
+    assert.match(html, /We are online only/, city);
+    assert.match(html, /call 1122/, city);
+    assert.match(html, local, city);
+  }
+  assert.equal((await render("/pakistan/not-a-city")).status, 404);
+  const guide = await (await render("/pakistan")).text();
+  for (const city of Object.keys(help)) assert.ok(guide.includes(`href="/pakistan/${city}"`), city);
+});
+
+test("OCD, anger and postnatal pages link their articles in every language", async () => {
+  const pages = {
+    ocd: ["ocd-waswas-treatment", "waswasa-ocd-ka-ilaj-urdu", "ocd-ka-ilaj"],
+    "anger-management": ["how-to-control-anger", "gussa-control-karne-ka-tarika"],
+    "postnatal-depression": ["postnatal-depression-signs-and-help", "bachay-ke-baad-depression-urdu"],
+  };
+  for (const [topic, slugs] of Object.entries(pages)) {
+    const response = await render(`/therapy/${topic}`);
+    assert.equal(response.status, 200, topic);
+    const html = await response.text();
+    for (const slug of slugs) assert.equal(html.split(`href="/blog/${slug}"`).length, 2, `${topic} links ${slug} once`);
+  }
+});
+
+test("every built-in article is complete, unique and links only to pages that exist", async () => {
+  const sitemap = await (await render("/sitemap.xml")).text();
+  const paths = [...sitemap.matchAll(/<loc>https:\/\/www\.mindeasetherapy\.online([^<]*)<\/loc>/g)].map((match) => match[1] || "/");
+  assert.equal(new Set(paths).size, paths.length, "sitemap lists an address twice");
+  const articles = paths.filter((path) => path.startsWith("/blog/"));
+  assert.ok(articles.length >= 46, `only ${articles.length} articles`);
+  for (const path of articles) {
+    const response = await render(path);
+    assert.equal(response.status, 200, path);
+    const body = (await response.text()).split('class="blog-article-body"')[1]?.split("</article>")[0] ?? "";
+    assert.ok(body, `${path} has no body`);
+    assert.doesNotMatch(body.replace(/<[^>]*>/g, ""), /\*\*|\]\(/, `${path} shows raw markdown`);
+    for (const [, href] of body.matchAll(/href="(\/[^"#?]*)/g)) assert.ok(paths.includes(href), `${path} links to ${href}`);
+  }
+});
+
 test("keeps private addresses out of visitor analytics", async () => {
   const { analyticsUrl } = await import("../app/analytics-url.ts");
   const site = "https://example.test";
