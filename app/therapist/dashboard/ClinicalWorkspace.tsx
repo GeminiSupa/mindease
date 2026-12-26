@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { Empty, Row, Status, TaskRow } from "../../components/DashboardUI";
 import { whenLabel } from "../../dashboard-format";
 import type { Appointment } from "./SessionsPanel";
 
@@ -35,6 +36,12 @@ const emptyNote = { noteType: "progress", format: "DAP", subjective: "", objecti
 
 const noteFields: Array<[string, string]> = [["subjective", "Subjective"], ["objective", "Objective"], ["assessment", "Assessment"], ["plan", "Plan"], ["interventions", "Interventions"], ["client_response", "Client response"]];
 
+type Page = "note" | "timeline" | "plan" | "history" | "measures" | "documents" | "client";
+const pages: Array<{ id: Page; label: string }> = [
+  { id: "note", label: "Write note" }, { id: "timeline", label: "Past notes" }, { id: "plan", label: "Treatment plan" }, { id: "history", label: "Intake history" },
+  { id: "measures", label: "Questionnaires" }, { id: "documents", label: "Documents" }, { id: "client", label: "Client details" },
+];
+
 type SavedForms = { plan: { goals: string; formulation: string; treatmentPlan: string; riskLevel: string; riskPlan: string; shareGoalsWithClient: boolean }; client: typeof emptyClient; intake: typeof emptyIntake };
 
 const problemText = (reason: unknown, fallback: string) =>
@@ -64,13 +71,18 @@ export default function ClinicalWorkspace({ appointments, onNoteSigned, target }
   const [assessmentLink, setAssessmentLink] = useState("");
   /** The case on screen now. Answers that arrive for another case are ignored. */
   const openCaseId = useRef("");
+  const [page, setPage] = useState<Page>("note");
+  const [addingCase, setAddingCase] = useState(false);
   const [aiMessage, setAiMessage] = useState<{ ok: boolean; text: string } | null>(null);
 
   const currentCase = cases.find((item) => item.id === caseId);
   const caseSessions = currentCase ? appointments.filter((appointment) => sessionsOf(currentCase).includes(appointment.id)) : [];
   const sessionForNote = caseSessions.find((item) => item.id === noteSession) ?? caseSessions.find((item) => !item.noteSigned && item.status !== "cancelled") ?? caseSessions[0];
   const noteStarted = Boolean(jottings.trim()) || (["subjective", "objective", "assessment", "plan", "interventions", "clientResponse"] as const).some((key) => note[key].trim());
-  const unsaved = Boolean(detail && saved) && (noteStarted || JSON.stringify(saved) !== JSON.stringify({ plan, client, intake }));
+  const differs = (form: keyof SavedForms, value: unknown) => Boolean(detail && saved) && JSON.stringify(saved?.[form]) !== JSON.stringify(value);
+  /** Pages holding text that is not saved yet. Their tab says so, because only one page shows at a time. */
+  const unsavedPages: Partial<Record<Page, boolean>> = { note: Boolean(detail) && noteStarted, plan: differs("plan", plan), client: differs("client", client), history: differs("intake", intake) };
+  const unsaved = Object.values(unsavedPages).some(Boolean);
 
   // Closing the tab with an unsigned note asks first.
   useEffect(() => {
@@ -138,7 +150,7 @@ export default function ClinicalWorkspace({ appointments, onNoteSigned, target }
     openCaseId.current = id;
     setCaseId(id); setDetail(null); setError(""); setNotice(""); setAssessmentLink("");
     setNote(emptyNote); setNoteSession(""); setJottings(""); setNoteBeforeAi(null); setAiMessage(null);
-    setSaved(null);
+    setSaved(null); setPage("note"); setAddingCase(false);
     if (!id) return;
     try {
       const body = await fetchCase(id);
@@ -175,7 +187,7 @@ export default function ClinicalWorkspace({ appointments, onNoteSigned, target }
     const match = list.find((item) => sessionsOf(item).includes(appointmentId));
     if (!match) {
       if (!mayLeaveCase()) return;
-      await openCase(""); setNewCaseFor(appointmentId);
+      await openCase(""); setNewCaseFor(appointmentId); setAddingCase(true);
       setNotice("This client has no case yet. Confirm their consent below, then open the case to write your note.");
       return;
     }
@@ -183,7 +195,7 @@ export default function ClinicalWorkspace({ appointments, onNoteSigned, target }
       if (!mayLeaveCase()) return;
       await openCase(match.id);
     } else if (noteStarted && sessionForNote?.id !== appointmentId && !window.confirm("You have an unsaved note for another session with this client. Use that text for the session you chose?")) return;
-    setNoteSession(appointmentId);
+    setNoteSession(appointmentId); setPage("note");
     requestAnimationFrame(() => document.getElementById("clinical-note")?.scrollIntoView({ block: "start" }));
   }
   // Runs once for each session the therapist picks elsewhere in the dashboard.
@@ -238,30 +250,32 @@ export default function ClinicalWorkspace({ appointments, onNoteSigned, target }
 
   const unlinked = appointments.filter((appointment) => appointment.status !== "cancelled" && !cases.some((item) => sessionsOf(item).includes(appointment.id)));
   const sessionTimes = new Map(appointments.map((item) => [item.id, item.time]));
-  return <article className="admin-panel wide clinical-workspace" id="clinical-records"><div className="admin-panel-head"><div><span>Clinical workspace</span><h2>Case history, measures and notes</h2></div></div>
-    <p className="therapist-panel-intro">Open one case for each client. Session notes, history and risk records stay with you. The MindEase team can read only the goals and treatment plan.</p>
+  const caseForm = addingCase || !cases.length;
+  return <article className="admin-panel dash-stack" id="clinical-records">
     {error ? <p className="admin-error" role="alert">{error}</p> : null}{notice ? <p className="admin-notice inline" role="status">{notice}</p> : null}
-    <div className="clinical-case-picker">
-      <section><span className="clinical-step">Open a new case</span><label className="clinical-consent"><input checked={consentConfirmed} onChange={(event) => setConsentConfirmed(event.target.checked)} type="checkbox" /><span><strong>Client consent confirmed</strong><small>Required for clinical records, assessments and documents.</small></span></label><label>Client and session<select disabled={busy} onChange={(event) => setNewCaseFor(event.target.value)} value={newCaseFor}><option value="">Choose a session…</option>{unlinked.map((appointment) => <option key={appointment.id} value={appointment.id}>{appointment.client}, {whenLabel(appointment.time)}</option>)}</select></label><div className="share-row"><button disabled={busy || !consentConfirmed || !newCaseFor} onClick={() => void createCase()} type="button">Open case</button></div></section>
-      <section><span className="clinical-step">Continue working</span><label>Current case<select disabled={busy || aiBusy} value={caseId} onChange={(event) => { if (mayLeaveCase()) void openCase(event.target.value); }}><option value="">Choose an existing case…</option>{cases.map((item) => <option key={item.id} value={item.id}>{item.client_name} ({sentence(item.status).toLowerCase()})</option>)}</select></label><small>{cases.length ? `${cases.length} clinical ${cases.length === 1 ? "case" : "cases"} available` : "No clinical cases have been opened yet."}</small></section>
-    </div>
-    {detail ? <div className="admin-grid clinical-case-grid">
-      <section className="admin-panel wide"><h3>Client details</h3>
-        <p className="clinical-portal-status">{detail.portalLinked ? "● Client portal active: the client sees sessions, questionnaires, and only the goals and documents you share." : "○ No client portal linked. The clinic coordinator can create one from Client records."}</p>
-        <form className="admin-form-grid" onSubmit={(event) => { event.preventDefault(); void save("update_client", client, { client }); }}>
-          {clientFields.map(([key, labelText, type]) => <label key={key}>{labelText}<input required={key === "clientName"} type={type} value={client[key]} onChange={(event) => setClient((current) => ({ ...current, [key]: event.target.value }))} /></label>)}
-          <label>Case status<select value={client.status} onChange={(event) => setClient((current) => ({ ...current, status: event.target.value }))}><option value="active">Active</option><option value="paused">Paused</option><option value="discharged">Discharged</option><option value="transferred">Transferred</option></select></label>
-          <button disabled={busy} type="submit">Save client details</button>
-        </form></section>
-      <section className="admin-panel"><h3>Initial history</h3><form className="admin-form-grid single" onSubmit={(event) => { event.preventDefault(); void save("save_intake", intake, { intake }); }}>
-        {Object.entries(intake).map(([key, value]) => <label key={key}>{key.replace(/[A-Z]/g, (letter) => ` ${letter}`).replace(/^./, (letter) => letter.toUpperCase())}<textarea value={value} onChange={(event) => setIntake((current) => ({ ...current, [key]: event.target.value }))} /></label>)}
-        <button disabled={busy} type="submit">Save intake history</button></form></section>
-      <section className="admin-panel" id="clinical-note"><h3>Session note</h3><form className="admin-form-grid single" onSubmit={(event) => { event.preventDefault(); void save("add_note", { ...note, appointmentId: sessionForNote?.id, sign: true }); }}>
-        {caseSessions.length ? <label>Session<select onChange={(event) => setNoteSession(event.target.value)} value={sessionForNote?.id ?? ""}>{caseSessions.map((item) => <option key={item.id} value={item.id}>{whenLabel(item.time)}{item.noteSigned ? " (note signed)" : ""}</option>)}</select></label> : null}
-        <label>Record type<select value={note.noteType} onChange={(event) => changeNote({ noteType: event.target.value })}><option value="progress">Progress note</option><option value="psychotherapy">Private psychotherapy note</option><option value="risk">Risk review</option><option value="consultation">Consultation</option><option value="discharge">Discharge summary</option></select></label>
+    <section className="dash-card">
+      <div className="clinical-bar">
+        <label>Client<select disabled={busy || aiBusy} onChange={(event) => { if (mayLeaveCase()) void openCase(event.target.value); }} value={caseId}><option value="">{cases.length ? "Choose a client…" : "No cases opened yet"}</option>{cases.map((item) => <option key={item.id} value={item.id}>{item.client_name} ({sentence(item.status).toLowerCase()})</option>)}</select></label>
+        {cases.length ? <div className="dash-actions"><button aria-expanded={addingCase} className={addingCase ? "secondary" : undefined} onClick={() => setAddingCase(!addingCase)} type="button">{addingCase ? "Close" : "Open a new case"}</button></div> : null}
+      </div>
+      {caseForm ? <form className="admin-form-grid single client-form-head dash-foot" onSubmit={(event) => { event.preventDefault(); void createCase(); }}>
+        <h2>Open a new case</h2>
+        <label>Client and session<select disabled={busy} onChange={(event) => setNewCaseFor(event.target.value)} value={newCaseFor}><option value="">Choose a session…</option>{unlinked.map((appointment) => <option key={appointment.id} value={appointment.id}>{appointment.client}, {whenLabel(appointment.time)}</option>)}</select></label>
+        <label className="clinical-consent"><input checked={consentConfirmed} onChange={(event) => setConsentConfirmed(event.target.checked)} type="checkbox" /><span><strong>Client consent confirmed</strong><small>Required for clinical records, assessments and documents.</small></span></label>
+        <button disabled={busy || !consentConfirmed || !newCaseFor} type="submit">Open case</button>
+      </form> : null}
+    </section>
+
+    {detail ? <section className="dash-card">
+      <nav aria-label="Client record" className="clinical-tabs">{pages.map((item) => <button aria-pressed={page === item.id} key={item.id} onClick={() => setPage(item.id)} type="button">{item.label}{unsavedPages[item.id] ? <b> · unsaved</b> : null}</button>)}</nav>
+
+      <div className="clinical-page" hidden={page !== "note"} id="clinical-note"><form className="admin-form-grid two tight" onSubmit={(event) => { event.preventDefault(); void save("add_note", { ...note, appointmentId: sessionForNote?.id, sign: true }); }}>
+        {caseSessions.length ? <label className="wide-phone">Session<select onChange={(event) => setNoteSession(event.target.value)} value={sessionForNote?.id ?? ""}>{caseSessions.map((item) => <option key={item.id} value={item.id}>{whenLabel(item.time)}{item.noteSigned ? " (note signed)" : ""}</option>)}</select></label> : null}
+        <label className="wide-phone">Record type<select value={note.noteType} onChange={(event) => changeNote({ noteType: event.target.value })}><option value="progress">Progress note</option><option value="psychotherapy">Private psychotherapy note</option><option value="risk">Risk review</option><option value="consultation">Consultation</option><option value="discharge">Discharge summary</option></select></label>
         <label>Format<select value={note.format} onChange={(event) => changeNote({ format: event.target.value })}><option>DAP</option><option>SOAP</option><option>BIRP</option><option value="free">Free form</option></select></label>
-        <div className="ai-note-box">
-          <label>✨ Quick jottings for AI <small>(optional)</small><textarea aria-busy={aiBusy} placeholder="e.g. 2nd session. Reports sleeping better, still panics before work meetings. Practised box breathing, engaged well. Homework: thought record x3. No risk concerns." readOnly={aiBusy} value={jottings} onChange={(event) => { setJottings(event.target.value); setAiMessage(null); changeNote({}); }} /></label>
+        <label>Risk level<select value={note.riskLevel} onChange={(event) => changeNote({ riskLevel: event.target.value })}><option value="low">Low</option><option value="moderate">Moderate</option><option value="high">High</option><option value="imminent">Imminent</option></select></label>
+        <div className="ai-note-box wide-field">
+          <label>✨ Quick jottings for AI (optional)<textarea aria-busy={aiBusy} placeholder="e.g. 2nd session. Reports sleeping better, still panics before work meetings. Practised box breathing, engaged well. Homework: thought record x3. No risk concerns." readOnly={aiBusy} value={jottings} onChange={(event) => { setJottings(event.target.value); setAiMessage(null); changeNote({}); }} /></label>
           {jottings.trim().length > 0 && jottings.trim().length < 15 ? <span className="field-meta">Write a little more ({15 - jottings.trim().length} more characters) to use the AI.</span> : null}
           <small>The AI sorts your jottings into the {note.format === "free" ? "note" : note.format} fields below. Leave out names and contact details; emails and phone numbers are removed before sending. It adds nothing you didn&apos;t write, and nothing is saved until you sign.</small>
           <div className="share-row">
@@ -270,22 +284,70 @@ export default function ClinicalWorkspace({ appointments, onNoteSigned, target }
           </div>
           {aiMessage ? <p aria-live="polite" className={`inline-message ${aiMessage.ok ? "ok" : "bad"}`} role={aiMessage.ok ? "status" : "alert"}>{aiMessage.text}</p> : null}
         </div>
-        <span id="clinical-note-fields" />
+        <span className="wide-field" id="clinical-note-fields" />
         {(["subjective", "objective", "assessment", "plan", "interventions", "clientResponse"] as const).map((key) => <label key={key}>{noteFieldLabel(key, note.format)}<textarea aria-busy={aiBusy} readOnly={aiBusy} value={note[key]} onChange={(event) => changeNote({ [key]: event.target.value })} /></label>)}
-        <label>Risk level<select value={note.riskLevel} onChange={(event) => changeNote({ riskLevel: event.target.value })}><option value="low">Low</option><option value="moderate">Moderate</option><option value="high">High</option><option value="imminent">Imminent</option></select></label>
-        <button disabled={busy} type="submit">Sign and save note</button></form></section>
-      <section className="admin-panel"><h3>Formulation and treatment plan</h3><p>The MindEase team can read the goals and treatment plan. They cannot see the formulation, risk level or safety plan.</p><form className="admin-form-grid single" onSubmit={(event) => { event.preventDefault(); void save("update_plan", plan, { plan }); }}>
-        <label>Collaborative goals<textarea value={plan.goals} onChange={(event) => setPlan((current) => ({ ...current, goals: event.target.value }))} /></label>
-        <label>Clinical formulation<textarea value={plan.formulation} onChange={(event) => setPlan((current) => ({ ...current, formulation: event.target.value }))} /></label>
-        <label>Treatment plan<textarea value={plan.treatmentPlan} onChange={(event) => setPlan((current) => ({ ...current, treatmentPlan: event.target.value }))} /></label>
-        <label>Current risk level<select value={plan.riskLevel} onChange={(event) => setPlan((current) => ({ ...current, riskLevel: event.target.value }))}><option value="not_assessed">Not assessed</option><option value="low">Low</option><option value="moderate">Moderate</option><option value="high">High</option><option value="imminent">Imminent</option></select></label>
-        <label>Safety/risk plan<textarea value={plan.riskPlan} onChange={(event) => setPlan((current) => ({ ...current, riskPlan: event.target.value }))} /></label>
-        <label className="clinical-consent"><input checked={plan.shareGoalsWithClient} onChange={(event) => setPlan((current) => ({ ...current, shareGoalsWithClient: event.target.checked }))} type="checkbox" /><span><strong>Show collaborative goals in the client portal</strong><small>Only the goals are shown. Formulation, risk plan and notes stay private.</small></span></label>
-        <button disabled={busy} type="submit">Save treatment plan</button></form></section>
-      <section className="admin-panel"><h3>Measurement-based care</h3><p>Send validated screeners as decision-support, never as a stand-alone diagnosis.</p><div className="admin-form-grid single"><button disabled={busy} onClick={() => void save("assign_assessment", { instrument: "PHQ-9" })} type="button">Create PHQ-9 link</button><button disabled={busy} onClick={() => void save("assign_assessment", { instrument: "GAD-7" })} type="button">Create GAD-7 link</button>{assessmentLink ? <><label>Link for your client<input onFocus={(event) => event.target.select()} readOnly value={assessmentLink} /></label><button className="secondary" onClick={() => void navigator.clipboard.writeText(assessmentLink).then(() => setNotice("Link copied."), () => setError("Copy did not work. Select the link and copy it."))} type="button">Copy link</button></> : null}</div>
-        <div className="admin-list compact">{(detail.assessments ?? []).map((item) => <div key={String(item.id)}><strong>{String(item.instrument)}</strong><p>{sentence(String(item.status))} · {item.completed_at ? whenLabel(String(item.completed_at)) : "Awaiting client"}</p>{Array.isArray(item.assessment_responses) && item.assessment_responses[0] ? <small>Score {String((item.assessment_responses[0] as Record<string, unknown>).total_score)} · {String((item.assessment_responses[0] as Record<string, unknown>).severity)}{(item.assessment_responses[0] as Record<string, unknown>).risk_flag ? " · RISK FLAG—review promptly" : ""}</small> : null}</div>)}</div></section>
-      <section className="admin-panel"><h3>Private documents</h3><p>Documents are private by default. Share homework, worksheets or consent forms with the client portal when appropriate.</p><label>Category<select value={uploadCategory} onChange={(event) => setUploadCategory(event.target.value)}>{documentCategories.map((item) => <option key={item} value={item}>{item.charAt(0).toUpperCase() + item.slice(1)}</option>)}</select></label><label>Upload PDF, DOCX or image<input accept="application/pdf,.docx,image/jpeg,image/png,image/webp" disabled={busy} onChange={(event) => { const file = event.target.files?.[0]; if (file) void upload(file, uploadCategory); event.target.value = ""; }} type="file" /></label><div className="admin-list compact">{(detail.documents ?? []).map((item) => <div key={String(item.id)}><strong>{String(item.file_name)}</strong><small>{sentence(String(item.category))} · {Math.ceil(Number(item.file_size) / 1024)} KB · {item.shared_with_client ? "Shared with client" : "Private"}</small><button onClick={() => void openDocument(String(item.id))} type="button">Open securely</button><button className="secondary" disabled={busy} onClick={() => void shareDocument(String(item.id), !item.shared_with_client)} type="button">{item.shared_with_client ? "Stop sharing" : "Share with client"}</button></div>)}</div></section>
-      <section className="admin-panel wide"><h3>Case timeline</h3><div className="admin-list">{(detail.notes ?? []).map((item) => <div key={item.id}><strong>{sentence(item.note_type)} note · {item.format}</strong><small>{sessionTimes.has(item.appointment_id) ? `Session on ${whenLabel(sessionTimes.get(item.appointment_id))}. ` : ""}{item.signed_at ? `Signed ${whenLabel(item.signed_at)}` : "Draft"}</small><details><summary>Read note</summary>{noteFields.filter(([key]) => item[key]).map(([key, name]) => <p className="clinical-note-text" key={key}><b>{name}</b>{item[key]}</p>)}</details></div>)}</div></section>
-    </div> : caseId ? <p className="account-muted" role="status">Loading this client&apos;s record…</p> : <div className="empty-state compact"><strong>Select or open a case.</strong><p>Consent should be confirmed before creating the clinical record.</p></div>}
+        <div className="profile-submit-bar wide-field"><span className="profile-submit-summary">Only you can read session notes.</span><button disabled={busy} type="submit">Sign and save note</button></div></form></div>
+
+      <div className="clinical-page" hidden={page !== "timeline"}>
+        {(detail.notes ?? []).length ? <ul className="dash-rows">{(detail.notes ?? []).map((item) => <Row
+          below={<details className="dash-help"><summary>Read note</summary>{noteFields.filter(([key]) => item[key]).map(([key, name]) => <p className="clinical-note-text" key={key}><b>{name}</b>{item[key]}</p>)}</details>}
+          key={item.id}
+          status={<Status tone={item.signed_at ? "ok" : "warn"}>{item.signed_at ? "Signed" : "Draft"}</Status>}
+          title={`${sentence(item.note_type)} note · ${item.format}`}
+        ><small>{sessionTimes.has(item.appointment_id) ? `Session on ${whenLabel(sessionTimes.get(item.appointment_id))}. ` : ""}{item.signed_at ? `Signed ${whenLabel(item.signed_at)}` : ""}</small></Row>)}</ul> : <Empty title="No notes yet">Notes you sign appear here.</Empty>}
+      </div>
+
+      <div className="clinical-page" hidden={page !== "plan"}>
+        <p className="account-muted">The MindEase team can read the goals and treatment plan. They cannot see the formulation, risk level or safety plan.</p>
+        <form className="admin-form-grid two" onSubmit={(event) => { event.preventDefault(); void save("update_plan", plan, { plan }); }}>
+          <label>Collaborative goals<textarea value={plan.goals} onChange={(event) => setPlan((current) => ({ ...current, goals: event.target.value }))} /></label>
+          <label>Treatment plan<textarea value={plan.treatmentPlan} onChange={(event) => setPlan((current) => ({ ...current, treatmentPlan: event.target.value }))} /></label>
+          <label>Clinical formulation<textarea value={plan.formulation} onChange={(event) => setPlan((current) => ({ ...current, formulation: event.target.value }))} /></label>
+          <label>Safety/risk plan<textarea value={plan.riskPlan} onChange={(event) => setPlan((current) => ({ ...current, riskPlan: event.target.value }))} /></label>
+          <label>Current risk level<select value={plan.riskLevel} onChange={(event) => setPlan((current) => ({ ...current, riskLevel: event.target.value }))}><option value="not_assessed">Not assessed</option><option value="low">Low</option><option value="moderate">Moderate</option><option value="high">High</option><option value="imminent">Imminent</option></select></label>
+          <label className="clinical-consent wide-field"><input checked={plan.shareGoalsWithClient} onChange={(event) => setPlan((current) => ({ ...current, shareGoalsWithClient: event.target.checked }))} type="checkbox" /><span><strong>Show collaborative goals in the client portal</strong><small>Only the goals are shown. Formulation, risk plan and notes stay private.</small></span></label>
+          <button disabled={busy} type="submit">Save treatment plan</button></form>
+      </div>
+
+      <div className="clinical-page" hidden={page !== "history"}><form className="admin-form-grid two" onSubmit={(event) => { event.preventDefault(); void save("save_intake", intake, { intake }); }}>
+        {Object.entries(intake).map(([key, value]) => <label key={key}>{key.replace(/[A-Z]/g, (letter) => ` ${letter.toLowerCase()}`).replace(/^./, (letter) => letter.toUpperCase())}<textarea value={value} onChange={(event) => setIntake((current) => ({ ...current, [key]: event.target.value }))} /></label>)}
+        <div className="profile-submit-bar wide-field"><button disabled={busy} type="submit">Save intake history</button></div></form></div>
+
+      <div className="clinical-page" hidden={page !== "measures"}>
+        <p className="account-muted">Send validated screeners as decision-support, never as a stand-alone diagnosis.</p>
+        <div className="dash-actions"><button className="secondary" disabled={busy} onClick={() => void save("assign_assessment", { instrument: "PHQ-9" })} type="button">Create PHQ-9 link</button><button className="secondary" disabled={busy} onClick={() => void save("assign_assessment", { instrument: "GAD-7" })} type="button">Create GAD-7 link</button></div>
+        {assessmentLink ? <div className="session-box"><label>Link for your client<input onFocus={(event) => event.target.select()} readOnly value={assessmentLink} /></label><div className="dash-actions"><button onClick={() => void navigator.clipboard.writeText(assessmentLink).then(() => setNotice("Link copied."), () => setError("Copy did not work. Select the link and copy it."))} type="button">Copy link</button></div></div> : null}
+        <ul className="dash-rows">{(detail.assessments ?? []).map((item) => {
+          const result = Array.isArray(item.assessment_responses) ? (item.assessment_responses[0] as Record<string, unknown> | undefined) : undefined;
+          return <Row key={String(item.id)} status={<Status tone={result?.risk_flag ? "danger" : item.completed_at ? "ok" : "warn"}>{result?.risk_flag ? "Risk flag: review promptly" : item.completed_at ? "Completed" : "Awaiting client"}</Status>} title={String(item.instrument)}>
+            <small>{result ? `Score ${String(result.total_score)} · ${String(result.severity)} · ` : ""}{item.completed_at ? whenLabel(String(item.completed_at)) : sentence(String(item.status))}</small>
+          </Row>;
+        })}</ul>
+      </div>
+
+      <div className="clinical-page" hidden={page !== "documents"}>
+        <p className="account-muted">Documents are private by default. Share homework, worksheets or consent forms with the client portal when appropriate.</p>
+        <div className="admin-form-grid two"><label>Category<select value={uploadCategory} onChange={(event) => setUploadCategory(event.target.value)}>{documentCategories.map((item) => <option key={item} value={item}>{item.charAt(0).toUpperCase() + item.slice(1)}</option>)}</select></label><label>Upload PDF, DOCX or image<input accept="application/pdf,.docx,image/jpeg,image/png,image/webp" disabled={busy} onChange={(event) => { const file = event.target.files?.[0]; if (file) void upload(file, uploadCategory); event.target.value = ""; }} type="file" /></label></div>
+        <ul className="dash-rows">{(detail.documents ?? []).map((item) => <Row
+          actions={<><button className="secondary" onClick={() => void openDocument(String(item.id))} type="button">Open</button><button className="secondary" disabled={busy} onClick={() => void shareDocument(String(item.id), !item.shared_with_client)} type="button">{item.shared_with_client ? "Stop sharing" : "Share with client"}</button></>}
+          key={String(item.id)}
+          status={<Status tone={item.shared_with_client ? "info" : "neutral"}>{item.shared_with_client ? "Shared with client" : "Private"}</Status>}
+          title={String(item.file_name)}
+        ><small>{sentence(String(item.category))} · {Math.ceil(Number(item.file_size) / 1024)} KB</small></Row>)}</ul>
+      </div>
+
+      <div className="clinical-page" hidden={page !== "client"}>
+        <p className="account-muted">{detail.portalLinked ? "Client portal active: the client sees sessions, questionnaires, and only the goals and documents you share." : "No client portal linked. The clinic coordinator can create one."}</p>
+        <form className="admin-form-grid" onSubmit={(event) => { event.preventDefault(); void save("update_client", client, { client }); }}>
+          {clientFields.map(([key, labelText, type]) => <label key={key}>{labelText}<input required={key === "clientName"} type={type} value={client[key]} onChange={(event) => setClient((current) => ({ ...current, [key]: event.target.value }))} /></label>)}
+          <label>Case status<select value={client.status} onChange={(event) => setClient((current) => ({ ...current, status: event.target.value }))}><option value="active">Active</option><option value="paused">Paused</option><option value="discharged">Discharged</option><option value="transferred">Transferred</option></select></label>
+          <div className="profile-submit-bar wide-field"><button disabled={busy} type="submit">Save client details</button></div>
+        </form>
+      </div>
+    </section> : caseId ? <p className="account-muted" role="status">Loading this client&apos;s record…</p> : cases.length ? <section className="dash-card">
+      <div className="dash-head"><h2>Your clients</h2></div>
+      <ul className="dash-tasks">{cases.map((item) => <TaskRow detail={`${sentence(item.status)} · ${sessionsOf(item).length} ${sessionsOf(item).length === 1 ? "session" : "sessions"}`} icon="person" key={item.id} onClick={() => { if (mayLeaveCase()) void openCase(item.id); }} title={item.client_name} />)}</ul>
+    </section> : null}
+    <p className="account-muted">Open one case for each client. Session notes, history and risk records stay with you. The MindEase team can read only the goals and treatment plan.</p>
   </article>;
 }

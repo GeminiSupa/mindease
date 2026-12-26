@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { PopMenu } from "../components/DashboardUI";
 
 type Account = { id: string; email: string; pendingEmail: string; createdAt: string; lastSignInAt: string; emailConfirmed: boolean; suspended: boolean };
 type Props = { kind: "therapist" | "client"; id: string; name: string; token?: string; suggestedEmail?: string; onChanged?: () => void };
@@ -70,7 +71,7 @@ export default function AccountAccess({ kind, id, name, token, suggestedEmail = 
   const passwordField = <label>Temporary password<span className="account-password-row"><input autoComplete="new-password" minLength={8} onChange={(event) => setPassword(event.target.value)} required type="text" value={password} /><button className="secondary" onClick={() => setPassword(temporaryPassword())} type="button">Generate</button></span><small>At least 8 characters with a letter and a number. Share it privately, for example on WhatsApp or by phone, and ask them to change it.</small></label>;
 
   return <section className="account-access" aria-label={`${name} sign-in and security`}>
-    <div className="account-access-head"><span>Sign-in &amp; security</span><strong>{kind === "client" ? "Client portal account" : "Therapist portal login"}</strong></div>
+    {kind === "therapist" ? <h3>Portal sign-in</h3> : null}
     {error ? <p className="admin-error" role="alert">{error}</p> : null}
     {notice ? <p className="admin-notice inline" role="status">{notice}</p> : null}
     {!loaded ? <p className="account-muted">Loading sign-in details…</p> : account ? <>
@@ -80,15 +81,16 @@ export default function AccountAccess({ kind, id, name, token, suggestedEmail = 
         <div><dt>Last sign-in</dt><dd>{when(account.lastSignInAt)}</dd></div>
         <div><dt>Created</dt><dd>{when(account.createdAt)}</dd></div>
       </dl>
-      <div className="share-row">
-        <button className="secondary" disabled={busy} onClick={() => { setPanel(panel === "email" ? "" : "email"); setEmail(account.email); }} type="button">Change email</button>
-        <button className="secondary" disabled={busy} onClick={() => { setPanel(panel === "password" ? "" : "password"); setPassword(temporaryPassword()); }} type="button">Set temporary password</button>
-        <button className="secondary" disabled={busy} onClick={() => void send("PATCH", { action: "send_reset" })} type="button">Email reset link</button>
+      <div className="dash-actions">
+        {account.suspended ? <button disabled={busy} onClick={() => void send("PATCH", { action: "restore" })} type="button">Restore access</button> : null}
         <button className="secondary" disabled={busy} onClick={() => copy(loginUrl)} type="button">Copy sign-in link</button>
-        {account.suspended
-          ? <button className="secondary" disabled={busy} onClick={() => void send("PATCH", { action: "restore" })} type="button">Restore access</button>
-          : <button className="secondary danger-text" disabled={busy} onClick={() => { if (confirm(`Suspend sign-in for ${name}? Their records stay, but they cannot sign in until restored.`)) void send("PATCH", { action: "suspend" }); }} type="button">Suspend sign-in</button>}
-        {kind === "client" ? <button className="secondary danger-text" disabled={busy} onClick={() => { if (confirm(`Remove the portal sign-in for ${name}? Sessions, cases and records are kept. You can create a new account later.`)) void send("DELETE", { confirm: true }); }} type="button">Remove portal account</button> : null}
+        <button className="secondary" disabled={busy} onClick={() => void send("PATCH", { action: "send_reset" })} type="button">Email reset link</button>
+        <PopMenu disabled={busy} label={`More for the sign-in of ${name}`}>
+          <button onClick={() => { setPanel(panel === "email" ? "" : "email"); setEmail(account.email); }} type="button">Change email</button>
+          <button onClick={() => { setPanel(panel === "password" ? "" : "password"); setPassword(temporaryPassword()); }} type="button">Set temporary password</button>
+          {account.suspended ? null : <button className="danger" onClick={() => { if (confirm(`Suspend sign-in for ${name}? Their records stay, but they cannot sign in until restored.`)) void send("PATCH", { action: "suspend" }); }} type="button">Suspend sign-in</button>}
+          {kind === "client" ? <button className="danger" onClick={() => { if (confirm(`Remove the portal sign-in for ${name}? Sessions, cases and records are kept. You can create a new account later.`)) void send("DELETE", { confirm: true }); }} type="button">Remove portal account</button> : null}
+        </PopMenu>
       </div>
       {panel === "email" ? <form className="admin-form-grid single account-form" onSubmit={(event) => { event.preventDefault(); void send("PATCH", { action: "set_email", email }); }}>
         <label>New sign-in email<input autoComplete="off" onChange={(event) => setEmail(event.target.value)} required type="email" value={email} /><small>Changes immediately. The old email stops working for sign-in.</small></label>
@@ -105,6 +107,6 @@ export default function AccountAccess({ kind, id, name, token, suggestedEmail = 
       {passwordField}
       <button disabled={busy || !email || password.length < 8} type="submit">{busy ? "Creating…" : "Create portal account"}</button>
       {password ? <button className="secondary" onClick={() => copy(`Your MindEase client portal is ready.\nSign in: ${loginUrl}\nEmail: ${email}\nTemporary password: ${password}\nPlease change the password after signing in.`)} type="button">Copy welcome message</button> : null}
-    </form> : <p className="account-muted">No login is linked to this therapist profile. Create therapist access from Create therapist, or ask them to sign in once so the profile links automatically.</p>}
+    </form> : <p className="account-muted">No login is linked to this therapist profile. Create one under Therapists, Add therapist, or ask them to sign in once so the profile links automatically.</p>}
   </section>;
 }

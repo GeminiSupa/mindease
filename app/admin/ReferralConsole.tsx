@@ -1,11 +1,13 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { Empty, FoldRow, PopMenu, Segmented, Status, type Tone } from "../components/DashboardUI";
 import { feeLabel } from "../fee-split";
 import { JAZZCASH } from "../payment-details";
 import { formatInZone, guessFromPhone, SESSION_TIMEZONES, timezoneForCountry, utcToZonedInput, whatsappLink, zonedTimeToUtc } from "../session-utils";
 
-type Props = { token?: string; initialLeadId?: string };
+/** `onCount` receives how many referrals wait for the coordinator. */
+type Props = { token?: string; initialLeadId?: string; onCount?: (count: number) => void };
 type Row = Record<string, unknown>;
 type GoogleStatus = { configured: boolean; connected: boolean; email: string; connectedAt: string };
 type ConsoleData = { referrals: Row[]; therapists: Row[]; leads: Row[]; messages: Row[]; sessions: Row[]; slots: Row[]; google?: GoogleStatus };
@@ -30,11 +32,13 @@ function copy(value: string, onDone: (message: string) => void) {
   void navigator.clipboard.writeText(value).then(() => onDone("Copied to clipboard."), () => onDone("Copy failed. Select the text and copy it manually."));
 }
 
-export default function ReferralConsole({ token, initialLeadId = "" }: Props) {
+export default function ReferralConsole({ token, initialLeadId = "", onCount }: Props) {
   const [data, setData] = useState<ConsoleData>({ referrals: [], therapists: [], leads: [], messages: [], sessions: [], slots: [] });
   const [form, setForm] = useState({ leadId: initialLeadId, therapistId: "", presentingConcern: "", limitedSummary: "", urgency: "routine", riskLevel: "not_assessed", preferredLanguage: "Urdu / English", preferredFormat: "Online", preferredTimes: "", budgetRange: "", matchReason: "", coordinatorNote: "" });
   const [client, setClient] = useState(emptyClient);
-  const [clientOpen, setClientOpen] = useState(false);
+  const [adding, setAdding] = useState<"" | "client" | "referral">("");
+  const [openId, setOpenId] = useState("");
+  const [shown, setShown] = useState<"open" | "closed">("open");
   const [busy, setBusy] = useState(false); const [notice, setNotice] = useState(""); const [error, setError] = useState("");
   const headers = useMemo(() => ({ "content-type": "application/json", ...(token ? { authorization: `Bearer ${token}` } : {}) }), [token]);
   const [origin, setOrigin] = useState("");
@@ -96,19 +100,22 @@ export default function ReferralConsole({ token, initialLeadId = "" }: Props) {
       const response = await fetch("/api/admin/leads", { method: "POST", headers, body: JSON.stringify(client) }); const body = await response.json().catch(() => ({}));
       if (!response.ok) {
         setError(body.error ?? "Could not add client.");
-        if (body.leadId) setForm((current) => ({ ...current, leadId: String(body.leadId) }));
+        // Already on file, so carry on with that client.
+        if (body.leadId) { setForm((current) => ({ ...current, leadId: String(body.leadId) })); setAdding("referral"); }
         return;
       }
       await load().catch(() => setError(NOT_REFRESHED));
       setForm((current) => ({ ...current, leadId: String(body.lead.id), preferredFormat: "Online" }));
-      setClient(emptyClient); setClientOpen(false);
+      setClient(emptyClient); setAdding("referral");
       setNotice(`${text(body.lead.name, "Client")} added and selected. Complete the referral below.`);
     } catch { setError(OFFLINE); } finally { setBusy(false); }
   }
 
   async function create(event: React.FormEvent) {
     event.preventDefault();
-    if (await call("POST", form, "Referral sent for private therapist review.")) setForm((current) => ({ ...current, leadId: "", therapistId: "", presentingConcern: "", limitedSummary: "", matchReason: "", preferredTimes: "", budgetRange: "" }));
+    if (!(await call("POST", form, "Referral sent for private therapist review."))) return;
+    setForm((current) => ({ ...current, leadId: "", therapistId: "", presentingConcern: "", limitedSummary: "", matchReason: "", preferredTimes: "", budgetRange: "" }));
+    setAdding("");
   }
 
   function onClientPhone(value: string) {
@@ -116,17 +123,19 @@ export default function ReferralConsole({ token, initialLeadId = "" }: Props) {
     setClient((current) => ({ ...current, contactValue: value, timezone: current.timezone || guess?.timezone || "" }));
   }
 
-  return <article className="admin-panel wide referral-workspace" id="referrals">
-    <div className="admin-panel-head"><div><span>Controlled handover</span><h2>Client → therapist referrals</h2></div><b>{data.referrals.filter((item) => !["closed", "therapist_declined", "client_declined"].includes(String(item.status))).length} active</b></div>
-    <div className="referral-steps referral-steps-6"><span><b>1</b>Add client</span><span><b>2</b>Refer</span><span><b>3</b>Therapist accepts</span><span><b>4</b>Client consents</span><span><b>5</b>Schedule session</span><span><b>6</b>Share join link</span></div>
-    {error ? <p className="admin-error" role="alert">{error}</p> : null}{notice ? <p className="admin-notice inline" role="status">{notice}</p> : null}
-    <GoogleCard busy={busy} google={data.google} onDisconnect={() => void disconnectGoogle()} />
+  const sessionOf = (id: unknown) => data.sessions.find((row) => row.referral_id === id && !["cancelled", "completed", "no_show"].includes(String(row.status)));
+  const open = data.referrals.filter((item) => item.status !== "closed");
+  const closed = data.referrals.filter((item) => item.status === "closed");
+  const waiting = open.filter((item) => WAITS_FOR_US.includes(String(item.status)) || (item.status === "booked" && !sessionOf(item.id))).length;
+  useEffect(() => { onCount?.(waiting); }, [onCount, waiting]);
 
-    <section className={`client-intake ${clientOpen ? "open" : ""}`}>
-      <button className="client-intake-toggle" onClick={() => setClientOpen(!clientOpen)} type="button" aria-expanded={clientOpen}>
-        <span><strong>＋ Add a client manually</strong><small>For clients who contacted you by phone, WhatsApp, email or a personal referral.</small></span><b>{clientOpen ? "Close" : "Open"}</b>
-      </button>
-      {clientOpen ? <form className="referral-form client-intake-form" onSubmit={addClient}>
+  return <article className="admin-panel dash-stack" id="referrals">
+    {error ? <p className="admin-error" role="alert">{error}</p> : null}{notice ? <p className="admin-notice inline" role="status">{notice}</p> : null}
+
+    {/* Both forms stay in place while hidden, so typed text is kept. */}
+    <section className="dash-card" hidden={adding !== "client"}>
+      <div className="dash-head"><div><h2>Add a client</h2><p>For someone who contacted you by phone, WhatsApp, email or a personal referral.</p></div><button className="secondary" onClick={() => setAdding("")} type="button">Close</button></div>
+      <form className="referral-form" onSubmit={addClient}>
         <label>Client name or reference code<input required value={client.name} onChange={(event) => setClient({ ...client, name: event.target.value })} placeholder="e.g. AB1" autoComplete="off" /></label>
         <label>Contact by<select value={client.contactMethod} onChange={(event) => setClient({ ...client, contactMethod: event.target.value })}><option value="whatsapp">WhatsApp / phone</option><option value="email">Email</option></select></label>
         <label>{client.contactMethod === "email" ? "Email address" : "Phone (international format)"}<input required inputMode={client.contactMethod === "email" ? "email" : "tel"} value={client.contactValue} onChange={(event) => client.contactMethod === "email" ? setClient({ ...client, contactValue: event.target.value }) : onClientPhone(event.target.value)} placeholder={client.contactMethod === "email" ? "name@example.com" : "+81 90 1234 5678"} autoComplete="off" /></label>
@@ -135,11 +144,11 @@ export default function ReferralConsole({ token, initialLeadId = "" }: Props) {
         <label>Private coordinator notes<input value={client.notes} onChange={(event) => setClient({ ...client, notes: event.target.value })} placeholder="Never shown to the therapist" /></label>
         <button disabled={busy} type="submit">{busy ? "Saving…" : "Save client and continue"}</button>
         <small className="form-context">Contact details stay hidden from the therapist until the client approves the match.</small>
-      </form> : null}
+      </form>
     </section>
-
-    <form className="referral-form" onSubmit={create}>
-      <div className="referral-form-intro"><span>New controlled referral</span><h3>Share only what the therapist needs to decide.</h3><p>Self-test answers and full clinical notes are never included here.</p></div>
+    <section className="dash-card" hidden={adding !== "referral"}>
+      <div className="dash-head"><div><h2>New referral</h2><p>Share only what the therapist needs to decide. Self-test answers and full clinical notes are never included.</p></div><button className="secondary" onClick={() => setAdding("")} type="button">Close</button></div>
+      <form className="referral-form" onSubmit={create}>
       <label>Client<select required value={form.leadId} onChange={(event) => setForm({ ...form, leadId: event.target.value })}><option value="">Choose client</option>{data.leads.map((item) => <option key={String(item.id)} value={String(item.id)}>{text(item.name, text(item.contact_value))} · {label(item.lead_status)}</option>)}</select></label>
       <label>Presenting concern<input required value={form.presentingConcern} onChange={(event) => setForm({ ...form, presentingConcern: event.target.value })} placeholder="e.g. anxiety, grief, relationship support" /></label>
       <label>Urgency<select value={form.urgency} onChange={(event) => setForm({ ...form, urgency: event.target.value })}><option value="routine">Routine</option><option value="priority">Priority</option><option value="urgent">Urgent</option></select></label>
@@ -153,72 +162,118 @@ export default function ReferralConsole({ token, initialLeadId = "" }: Props) {
       <button disabled={busy || !form.therapistId || ["high", "imminent"].includes(form.riskLevel)} type="submit">{busy ? "Sending…" : chosenTherapist ? `Send limited referral to ${text(chosenTherapist.full_name)}` : "Send limited referral"}</button>
       {chosenLead ? <small className="form-context">Selected: {text(chosenLead.name, text(chosenLead.contact_value))}. Contact details remain hidden from the therapist until consent.</small> : null}
     </form>
+    </section>
 
-    <section className="referral-card-list" aria-label="Referral pipeline">{data.referrals.map((item) => {
+    <section className="dash-card" aria-label="Referral pipeline">
+      <div className="dash-head">
+        <Segmented label="Referrals shown" onChange={setShown} options={[{ value: "open", label: `Open ${open.length}` }, { value: "closed", label: `Closed ${closed.length}` }]} value={shown} />
+        <div className="dash-tools">
+          <button className="secondary" onClick={() => setAdding(adding === "client" ? "" : "client")} type="button">Add client</button>
+          <button onClick={() => setAdding(adding === "referral" ? "" : "referral")} type="button">New referral</button>
+        </div>
+      </div>
+      {(shown === "open" ? open : closed).length ? <ul className="dash-rows">{(shown === "open" ? open : closed).map((item) => {
       const therapist = data.therapists.find((row) => row.id === item.therapist_id); const lead = data.leads.find((row) => row.id === item.lead_id); const thread = data.messages.filter((row) => row.referral_id === item.id);
-      const session = data.sessions.find((row) => row.referral_id === item.id && !["cancelled", "completed", "no_show"].includes(String(row.status)));
+      const session = sessionOf(item.id);
       const lastSession = data.sessions.find((row) => row.referral_id === item.id);
       const clientName = text(item.client_display_name, text(lead?.name, "Client"));
       const consentUrl = `${origin}/referral/consent/${text(item.client_consent_token)}`;
       const phone = lead && lead.contact_method !== "email" ? text(lead.contact_value) : "";
       const consentMessage = `Hello ${clientName}, this is the MindEase care coordinator. We have matched you with ${text(therapist?.full_name, "a MindEase therapist")}. Please review the match and give your consent on this private page (valid for 7 days):\n${consentUrl}\n\nNothing is shared with the therapist until you approve.`;
-      return <article className="referral-card" key={String(item.id)}><div className="referral-card-top"><div><span>{label(item.status)}</span><h3>{clientName}</h3><p>{text(item.presenting_concern)}</p></div><div className={`risk-chip risk-${text(item.risk_level)}`}>{label(item.risk_level)}</div></div>
-        <dl><div><dt>Therapist</dt><dd>{text(therapist?.full_name, "Not assigned")}</dd></div><div><dt>Urgency</dt><dd>{label(item.urgency)}</dd></div><div><dt>Language / format</dt><dd>{text(item.preferred_language, "—")} · {text(item.preferred_format, "—")}</dd></div></dl>
-        {lead ? <p className="admin-contact-line">Client contact (coordinator only): <strong>{text(lead.contact_value)}</strong>{lead.timezone ? ` · ${text(lead.timezone)}` : ""}</p> : null}
-        <NextStep status={String(item.status)} hasSession={Boolean(session)} lastStatus={text(lastSession?.status)} therapistName={text(therapist?.full_name, "The therapist")} />
-        <details><summary>Referral details and secure thread</summary><p>{text(item.limited_summary)}</p><p><strong>Match:</strong> {text(item.match_reason, "—")}</p>{item.therapist_response_note ? <p><strong>Therapist note:</strong> {text(item.therapist_response_note)}</p> : null}{thread.map((message) => <blockquote key={String(message.id)}><b>{label(message.sender_role)}</b> {text(message.message)}</blockquote>)}</details>
-        {item.status === "awaiting_client_consent" ? <div className="consent-link"><span>Client consent link</span><code>{consentUrl}</code><div className="share-row">
-          <button onClick={() => copy(consentUrl, setNotice)} type="button">Copy link</button>
-          {phone ? <a className="whatsapp-share" href={whatsappLink(phone, consentMessage)} rel="noopener noreferrer" target="_blank">Send on WhatsApp</a> : null}
-          {lead?.contact_method === "email" ? <a className="whatsapp-share email" href={`mailto:${text(lead.contact_value)}?subject=${encodeURIComponent("Your MindEase therapist match")}&body=${encodeURIComponent(consentMessage)}`}>Send by email</a> : null}
-          <button className="secondary" onClick={() => copy(consentMessage, setNotice)} type="button">Copy message</button>
-        </div></div> : null}
-        {["client_consented", "ready_to_book", "booked"].includes(String(item.status)) ? <SessionPanel busy={busy} call={call} clientName={clientName} googleConnected={Boolean(data.google?.connected)} lead={lead} origin={origin} referralId={String(item.id)} session={session} setNotice={setNotice} slots={data.slots.filter((row) => row.therapist_id === item.therapist_id)} therapist={therapist} /> : null}
-        <div className="referral-actions"><button disabled={busy} onClick={() => { const message = prompt("Secure message to therapist"); if (message) void call("PATCH", { id: item.id, action: "message", message }, "Message sent."); }} type="button">Message therapist</button>
-          {!["booked", "closed"].includes(String(item.status)) ? <ReassignButton busy={busy} call={call} currentId={text(item.therapist_id)} referralId={String(item.id)} therapists={approvedTherapists} /> : null}
-          {item.status !== "closed" ? <button className="secondary" disabled={busy} onClick={() => { if (confirm(`Close the referral for ${clientName}? Any scheduled session stays in Appointments.`)) void call("PATCH", { id: item.id, status: "closed" }, "Referral closed."); }} type="button">Close</button> : null}
-        </div>
-      </article>;
-    })}{data.referrals.length === 0 ? <div className="empty-state compact"><strong>No referrals yet.</strong><p>Add or qualify a client, complete safety triage, then create the first controlled handover.</p></div> : null}</section>
+      const id = String(item.id);
+      const status = String(item.status);
+      const [state, tone] = status === "booked" && !session ? ["Book next session", "warn" as Tone] : STATES[status] ?? [label(status), "neutral" as Tone];
+      return <FoldRow
+        cols={[nextStep(status, Boolean(session), text(lastSession?.status), text(therapist?.full_name, "The therapist"))]}
+        key={id}
+        onToggle={() => setOpenId(openId === id ? "" : id)}
+        open={openId === id}
+        status={<><Status tone={tone}>{state}</Status>{["high", "imminent"].includes(text(item.risk_level)) ? <Status tone="danger">{label(item.risk_level)} risk</Status> : item.urgency !== "routine" ? <small>{label(item.urgency)}</small> : null}</>}
+        title={clientName}
+        below={<>
+          {status === "awaiting_client_consent" ? <div className="consent-link"><span>Client consent link</span><code>{consentUrl}</code><div className="share-row">
+            {phone ? <a className="whatsapp-share" href={whatsappLink(phone, consentMessage)} rel="noopener noreferrer" target="_blank">Send on WhatsApp</a> : null}
+            {lead?.contact_method === "email" ? <a className="whatsapp-share email" href={`mailto:${text(lead.contact_value)}?subject=${encodeURIComponent("Your MindEase therapist match")}&body=${encodeURIComponent(consentMessage)}`}>Send by email</a> : null}
+            <button className="secondary" onClick={() => copy(consentUrl, setNotice)} type="button">Copy link</button>
+            <button className="secondary" onClick={() => copy(consentMessage, setNotice)} type="button">Copy message</button>
+          </div></div> : null}
+          {["client_consented", "ready_to_book", "booked"].includes(status) ? <SessionPanel busy={busy} call={call} clientName={clientName} googleConnected={Boolean(data.google?.connected)} lead={lead} origin={origin} referralId={id} session={session} setNotice={setNotice} slots={data.slots.filter((row) => row.therapist_id === item.therapist_id)} therapist={therapist} /> : null}
+          <dl className="account-facts">
+            <div><dt>Therapist</dt><dd>{text(therapist?.full_name, "Not assigned")}</dd></div>
+            <div><dt>Safety triage</dt><dd>{label(item.risk_level)}</dd></div>
+            <div><dt>Urgency</dt><dd>{label(item.urgency)}</dd></div>
+            <div><dt>Language and format</dt><dd>{text(item.preferred_language, "—")} · {text(item.preferred_format, "—")}</dd></div>
+            {lead ? <div><dt>Client contact (hidden from therapist)</dt><dd>{text(lead.contact_value)}{lead.timezone ? ` · ${text(lead.timezone)}` : ""}</dd></div> : null}
+            <div><dt>Why this match</dt><dd>{text(item.match_reason, "—")}</dd></div>
+          </dl>
+          <p className="plan-text">{text(item.limited_summary)}</p>
+          {item.therapist_response_note ? <p className="plan-text"><strong>Therapist note:</strong> {text(item.therapist_response_note)}</p> : null}
+          {thread.length ? <div>{thread.map((message) => <blockquote key={String(message.id)}><b>{label(message.sender_role)}</b> {text(message.message)}</blockquote>)}</div> : null}
+          <ReferralActions busy={busy} call={call} clientName={clientName} currentId={text(item.therapist_id)} referralId={id} status={status} therapists={approvedTherapists} />
+        </>}
+      ><small className="clip">{text(item.presenting_concern)}</small><small>{text(therapist?.full_name, "No therapist yet")}</small></FoldRow>;
+      })}</ul> : <Empty title={shown === "open" ? "No open referrals" : "No closed referrals"}>{shown === "open" ? "Add a client or choose one you have, then select New referral." : undefined}</Empty>}
+    </section>
+
+    <section className="dash-card">
+      <GoogleCard busy={busy} google={data.google} onDisconnect={() => void disconnectGoogle()} />
+      <details className="dash-help"><summary>How a referral works</summary><ol className="referral-steps"><li>Add client</li><li>Refer</li><li>Therapist accepts</li><li>Client consents</li><li>Schedule session</li><li>Share join link</li></ol></details>
+    </section>
   </article>;
 }
 
-function NextStep({ status, hasSession, lastStatus, therapistName }: { status: string; hasSession: boolean; lastStatus: string; therapistName: string }) {
+/** States where the next step is the coordinator's. */
+const WAITS_FOR_US = ["therapist_accepted", "client_consented", "ready_to_book", "therapist_declined", "client_declined"];
+const STATES: Record<string, [label: string, tone: Tone]> = {
+  therapist_review: ["With therapist", "info"], therapist_accepted: ["Therapist accepted", "warn"], awaiting_client_consent: ["Waiting for consent", "info"], client_consented: ["Ready to book", "warn"], ready_to_book: ["Ready to book", "warn"],
+  booked: ["Booked", "ok"], therapist_declined: ["Therapist declined", "danger"], client_declined: ["Client declined", "danger"], closed: ["Closed", "neutral"],
+};
+
+/** What happens next, in one sentence. Empty when the referral is closed. */
+function nextStep(status: string, hasSession: boolean, lastStatus: string, therapistName: string) {
   const steps: Record<string, string> = {
-    therapist_review: `Waiting for ${therapistName} to accept in their Referral inbox.`,
+    therapist_review: `Waiting for ${therapistName} to accept it.`,
     therapist_accepted: "Therapist accepted. Send the consent link to the client.",
-    awaiting_client_consent: "Send the consent link below to the client on WhatsApp or email.",
-    client_consented: "Client approved. Schedule the online session below.",
-    ready_to_book: "Ready to book. Schedule the online session below.",
-    booked: hasSession ? "Session booked. Share the join link with the client. The therapist sees it in their inbox." : lastStatus === "completed" ? "Session completed. Book the next session below." : lastStatus === "no_show" ? "The client did not attend. Contact them, then book a new time below." : "Add the session time below.",
+    awaiting_client_consent: "Send the consent link to the client on WhatsApp or email.",
+    client_consented: "Client approved. Schedule the online session.",
+    ready_to_book: "Ready to book. Schedule the online session.",
+    booked: hasSession ? "Session booked. Share the join link with the client. The therapist sees it in their inbox." : lastStatus === "completed" ? "Session completed. Book the next session." : lastStatus === "no_show" ? "The client did not attend. Contact them, then book a new time." : "Add the session time.",
     therapist_declined: "Therapist declined. Reassign to another therapist.",
     client_declined: "Client declined this match. Offer another therapist.",
   };
-  return steps[status] ? <p className="referral-next-step"><b>Next:</b> {steps[status]}</p> : null;
+  return steps[status] ?? "";
 }
 
-function ReassignButton({ busy, call, currentId, referralId, therapists }: { busy: boolean; call: CallFn; currentId: string; referralId: string; therapists: Row[] }) {
-  const [open, setOpen] = useState(false); const [therapistId, setTherapistId] = useState(""); const [reason, setReason] = useState("");
-  if (!open) return <button className="secondary" disabled={busy} onClick={() => setOpen(true)} type="button">Reassign</button>;
-  return <div className="reassign-box">
-    <select value={therapistId} onChange={(event) => setTherapistId(event.target.value)}><option value="">New therapist</option>{therapists.filter((row) => row.id !== currentId).map((row) => <option key={String(row.id)} value={String(row.id)}>{text(row.full_name)}</option>)}</select>
-    <input value={reason} onChange={(event) => setReason(event.target.value)} placeholder="Reason for reassignment" />
-    <button disabled={busy || !therapistId || !reason.trim()} onClick={() => void call("PATCH", { id: referralId, therapistId, transferReason: reason }, "Reassigned. Previous access removed and client consent reset.").then((ok) => ok && setOpen(false))} type="button">Confirm</button>
-    <button className="secondary" onClick={() => setOpen(false)} type="button">Cancel</button>
+function ReferralActions({ busy, call, clientName, currentId, referralId, status, therapists }: { busy: boolean; call: CallFn; clientName: string; currentId: string; referralId: string; status: string; therapists: Row[] }) {
+  const [panel, setPanel] = useState<"" | "message" | "reassign">("");
+  const [message, setMessage] = useState("");
+  const [therapistId, setTherapistId] = useState("");
+  const [reason, setReason] = useState("");
+  const canReassign = !["booked", "closed"].includes(status);
+
+  if (panel === "message") return <form className="reassign-box" onSubmit={(event) => { event.preventDefault(); void call("PATCH", { id: referralId, action: "message", message }, "Message sent.").then((ok) => { if (ok) { setMessage(""); setPanel(""); } }); }}>
+    <input aria-label="Secure message to therapist" autoFocus onChange={(event) => setMessage(event.target.value)} placeholder="Secure message to therapist" value={message} />
+    <button disabled={busy || !message.trim()} type="submit">Send</button>
+    <button className="secondary" onClick={() => setPanel("")} type="button">Cancel</button>
+  </form>;
+  if (panel === "reassign") return <div className="reassign-box">
+    <select aria-label="New therapist" value={therapistId} onChange={(event) => setTherapistId(event.target.value)}><option value="">New therapist</option>{therapists.filter((row) => row.id !== currentId).map((row) => <option key={String(row.id)} value={String(row.id)}>{text(row.full_name)}</option>)}</select>
+    <input aria-label="Reason for reassignment" value={reason} onChange={(event) => setReason(event.target.value)} placeholder="Reason for reassignment" />
+    <button disabled={busy || !therapistId || !reason.trim()} onClick={() => void call("PATCH", { id: referralId, therapistId, transferReason: reason }, "Reassigned. Previous access removed and client consent reset.").then((ok) => ok && setPanel(""))} type="button">Reassign</button>
+    <button className="secondary" onClick={() => setPanel("")} type="button">Cancel</button>
+  </div>;
+  return <div className="referral-actions">
+    {canReassign ? <button className={status.endsWith("_declined") ? undefined : "secondary"} disabled={busy} onClick={() => setPanel("reassign")} type="button">Reassign</button> : null}
+    <button className="secondary" disabled={busy} onClick={() => setPanel("message")} type="button">Message therapist</button>
+    {status === "closed" ? null : <button className="secondary" disabled={busy} onClick={() => { if (confirm(`Close the referral for ${clientName}? Any scheduled session stays in Appointments.`)) void call("PATCH", { id: referralId, status: "closed" }, "Referral closed."); }} type="button">Close referral</button>}
   </div>;
 }
 
 function GoogleCard({ busy, google, onDisconnect }: { busy: boolean; google?: GoogleStatus; onDisconnect: () => void }) {
   if (!google) return null;
-  if (!google.configured) return <p className="form-context google-calendar-card">Google Calendar + Meet: not set up. Add <code>GOOGLE_CLIENT_ID</code> and <code>GOOGLE_CLIENT_SECRET</code> to the server to book sessions with automatic Google Meet links.</p>;
-  if (!google.connected) return <div className="session-box google-calendar-card">
-    <div className="session-box-head"><span>Google Calendar + Meet</span><small>Connect the clinic Google account once. Booked sessions then appear in its calendar with a Google Meet link, and the therapist gets a calendar invitation.</small></div>
-    <div className="share-row"><a className="whatsapp-share video" href="/api/admin/google/connect">Connect Google account</a></div>
-  </div>;
-  return <div className="session-box booked google-calendar-card">
-    <div className="session-box-head"><span>Google Calendar + Meet connected</span><strong>{google.email}</strong><small>Choose “Google Meet (automatic)” as the video room when booking. Moving or cancelling the session updates the calendar event.</small></div>
-    <div className="share-row"><button className="secondary danger-text" disabled={busy} onClick={onDisconnect} type="button">Disconnect</button></div>
-  </div>;
+  if (!google.configured) return <p className="account-muted">Google Calendar and Meet are not set up. Add <code>GOOGLE_CLIENT_ID</code> and <code>GOOGLE_CLIENT_SECRET</code> to the server to book sessions with automatic Google Meet links.</p>;
+  if (!google.connected) return <div className="dash-head"><div><h2>Google Calendar and Meet</h2><p>Connect the clinic account once. Booked sessions then get a Meet link and a calendar invitation for the therapist.</p></div><div className="dash-actions"><a className="secondary" href="/api/admin/google/connect">Connect Google account</a></div></div>;
+  return <div className="dash-head"><div><h2>Google Calendar and Meet</h2><p>Connected as {google.email}. Choose “Google Meet (automatic)” as the video room when you book.</p></div><div className="dash-actions"><button className="danger-text" disabled={busy} onClick={onDisconnect} type="button">Disconnect</button></div></div>;
 }
 
 function SessionPanel({ busy, call, clientName, googleConnected, lead, origin, referralId, session, setNotice, slots, therapist }: { busy: boolean; call: CallFn; clientName: string; googleConnected: boolean; lead?: Row; origin: string; referralId: string; session?: Row; setNotice: (message: string) => void; slots: Row[]; therapist?: Row }) {
@@ -271,20 +326,20 @@ function SessionPanel({ busy, call, clientName, googleConnected, lead, origin, r
     const payText = fee > 0 && !session.payment_recorded_at && !session.payment_reference
       ? `\n\n💳 Session fee: ${feeLabel(fee, currency)}${currency === "PKR" ? "" : " (we will tell you the amount in rupees)"}\nPay by JazzCash to ${JAZZCASH.internationalNumber}, ${JAZZCASH.accountName}. Then enter the transaction ID on your private link.` : "";
     const invite = `Hello ${clientName}, your online session with ${text(therapist?.full_name, "your MindEase therapist")} is confirmed.\n\n🗓 ${clientTime}\n⏱ ${text(session.duration_minutes, "50")} minutes\n\nJoin from your private link (the room opens 15 minutes before the start):\n${joinUrl}${payText}\n\nPlease join from a quiet, private place with headphones. Do not share this link.\n\nMindEase Care Coordination`;
-    const therapistNote = `Session confirmed: ${clientName}\n${therapistTime} (client time: ${clientTime})\nOpen the video room from your MindEase dashboard → Referral inbox → Start video session.`;
+    const therapistNote = `Session confirmed: ${clientName}\n${therapistTime} (client time: ${clientTime})\nOpen the video room from your MindEase dashboard → Referrals → Start video session.`;
     return <div className="session-box booked">
       <div className="session-box-head"><span>Online session booked</span><strong>{clientTime}</strong><small>{text(therapist?.full_name, "Therapist")}: {therapistTime} · {text(session.duration_minutes)} min · {PROVIDER_LABELS[text(session.meeting_provider)] ?? "External video link"}</small><small>Fee: {payment}</small></div>
       <code>{joinUrl}</code>
       <div className="share-row">
         {phone ? <a className="whatsapp-share" href={whatsappLink(phone, invite)} rel="noopener noreferrer" target="_blank">Send invite on WhatsApp</a> : null}
         {lead?.contact_method === "email" ? <a className="whatsapp-share email" href={`mailto:${text(lead.contact_value)}?subject=${encodeURIComponent("Your MindEase session is confirmed")}&body=${encodeURIComponent(invite)}`}>Send invite by email</a> : null}
-        <button onClick={() => copy(joinUrl, setNotice)} type="button">Copy join link</button>
-        <button className="secondary" onClick={() => copy(invite, setNotice)} type="button">Copy client message</button>
-        <button className="secondary" onClick={() => copy(therapistNote, setNotice)} type="button">Copy therapist note</button>
-      </div>
-      <div className="share-row">
+        <button className="secondary" onClick={() => copy(joinUrl, setNotice)} type="button">Copy join link</button>
         <button className="secondary" disabled={busy} onClick={() => setEditing(true)} type="button">Reschedule</button>
-        <button className="secondary danger-text" disabled={busy} onClick={() => { const reason = prompt("Reason for cancelling this session"); if (reason) void call("PATCH", { id: referralId, action: "cancel_session", reason }, "Session cancelled. Let the client know and schedule a new time."); }} type="button">Cancel session</button>
+        <PopMenu disabled={busy} label={`More for the session with ${clientName}`}>
+          <button onClick={() => copy(invite, setNotice)} type="button">Copy client message</button>
+          <button onClick={() => copy(therapistNote, setNotice)} type="button">Copy therapist note</button>
+          <button className="danger" onClick={() => { const reason = prompt("Reason for cancelling this session"); if (reason) void call("PATCH", { id: referralId, action: "cancel_session", reason }, "Session cancelled. Let the client know and schedule a new time."); }} type="button">Cancel session</button>
+        </PopMenu>
       </div>
     </div>;
   }

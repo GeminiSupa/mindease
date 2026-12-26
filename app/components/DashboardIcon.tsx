@@ -18,6 +18,9 @@ const paths = {
   lock: "M6.500 10.500h11a1 1 0 0 1 1 1V19a1 1 0 0 1-1 1h-11a1 1 0 0 1-1-1v-7.500a1 1 0 0 1 1-1ZM8.500 10.500V8a3.500 3.500 0 0 1 7 0v2.500",
   clipboard: "M8 5H6a1 1 0 0 0-1 1v13.500a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1h-2M9 3.500h6v3.500H9ZM8.500 12h7M8.500 15.500h5",
   star: "m12 4 2.400 5 5.500.700-4 3.800 1 5.500L12 16.300 7.100 19l1-5.500-4-3.800 5.500-.700L12 4Z",
+  chevron: "m9 6 6 6-6 6",
+  bell: "M6.5 16.500V11a5.500 5.500 0 0 1 11 0v5.500l1.500 1.500H5l1.500-1.500ZM10 20.500h4",
+  heart: "M12 19.500S4.500 15 4.500 9.600A3.900 3.900 0 0 1 12 8a3.900 3.900 0 0 1 7.500 1.600C19.500 15 12 19.500 12 19.500Z",
   more: "M6 12h.010M12 12h.010M18 12h.010",
 } as const;
 
@@ -25,7 +28,7 @@ export type DashboardIconName = keyof typeof paths;
 
 export function DashboardIcon({ name }: { name: DashboardIconName }) {
   return (
-    <svg aria-hidden="true" className="dash-icon" fill="none" height="24" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth={name === "more" ? 3 : 1.7} viewBox="0 0 24 24" width="24">
+    <svg aria-hidden="true" className={`dash-icon ${name}`} fill="none" height="24" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth={name === "more" ? 3 : 1.7} viewBox="0 0 24 24" width="24">
       <path d={paths[name]} />
     </svg>
   );

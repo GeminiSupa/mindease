@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { Empty, StatStrip } from "../components/DashboardUI";
 import { CLINIC_SHARE_PERCENT, feeTotal, THERAPIST_SHARE_PERCENT } from "../fee-split";
 
 type Row = { id: string; therapistId: string; therapist: string; fee: number; therapistShare: number; clinicShare: number; currency: string; state: string; receivedAt: string };
@@ -37,19 +38,22 @@ export default function ClinicEarnings({ active }: { active: boolean }) {
   const therapists = [...new Set(shown.map(keyOf))].map((key) => shown.filter((row) => keyOf(row) === key));
 
   return (
-    <article className="admin-panel wide" id="earnings">
-      <div className="admin-panel-head"><div><span>Fee share</span><h2>Session fees received</h2></div></div>
+    <article className="admin-panel dash-stack" id="earnings">
       {error ? <p className="admin-error" role="alert">{error}</p> : null}
       {rows ? (
         <>
-          <label className="earnings-month">Month paid<select onChange={(event) => setMonth(event.target.value)} value={month}><option value="all">All time</option>{months.map((item) => <option key={item} value={item}>{monthName(item)}</option>)}</select></label>
-          <section aria-label="Totals" className="admin-kpis earnings-kpis">
-            <article><span>Clients paid</span><strong>{total(shown, "fee")}</strong><p>{shown.length} {shown.length === 1 ? "session" : "sessions"}</p></article>
-            <article><span>Therapists&apos; {THERAPIST_SHARE_PERCENT}%</span><strong>{total(shown, "therapistShare")}</strong><p>to pay to therapists</p></article>
-            <article><span>MindEase {CLINIC_SHARE_PERCENT}%</span><strong>{total(shown, "clinicShare")}</strong><p>stays with the clinic</p></article>
-          </section>
-          {therapists.length ? (
-            <div className="dash-table-wrap"><table className="admin-table client-table earnings-table">
+          <StatStrip className="money" items={[
+            { label: "Clients paid", value: total(shown, "fee") },
+            { label: `Therapists' ${THERAPIST_SHARE_PERCENT}%`, value: total(shown, "therapistShare") },
+            { label: `MindEase ${CLINIC_SHARE_PERCENT}%`, value: total(shown, "clinicShare") },
+          ]} label="Totals" />
+          <section className="dash-card">
+            <div className="dash-head">
+              <div><h2>By therapist</h2><p>{shown.length} paid {shown.length === 1 ? "session" : "sessions"}. Only payments you recorded are counted. Transfers you make to therapists are not tracked here.</p></div>
+              <label className="dash-inline-field">Month paid<select onChange={(event) => setMonth(event.target.value)} value={month}><option value="all">All time</option>{months.map((item) => <option key={item} value={item}>{monthName(item)}</option>)}</select></label>
+            </div>
+            {therapists.length ? (
+              <div className="dash-table-wrap"><table className="admin-table client-table earnings-table">
               <thead><tr><th>Therapist</th><th>Paid sessions</th><th>Clients paid</th><th>Therapist {THERAPIST_SHARE_PERCENT}%</th><th>MindEase {CLINIC_SHARE_PERCENT}%</th></tr></thead>
               <tbody>{therapists.map((items) => (
                 <tr key={keyOf(items[0])}>
@@ -61,8 +65,8 @@ export default function ClinicEarnings({ active }: { active: boolean }) {
                 </tr>
               ))}</tbody>
             </table></div>
-          ) : <div className="empty-state compact"><strong>No payments recorded yet.</strong><p>Use Record payment in Appointments, or under the client in Clients, when a client pays.</p></div>}
-          <p className="earnings-note">Only payments you recorded are counted. Transfers you make to therapists are not tracked here.</p>
+            ) : <Empty title="No payments recorded yet">Select Record payment in Appointments when a client pays, or open the client&apos;s record.</Empty>}
+          </section>
         </>
       ) : error ? null : <p className="account-muted">Loading earnings…</p>}
     </article>

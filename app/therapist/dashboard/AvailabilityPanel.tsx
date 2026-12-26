@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { DateTile, Empty, Row, Segmented, Status, type Tone } from "../../components/DashboardUI";
 import { formatInZone, SESSION_TIMEZONES, zonedTimeToUtc } from "../../session-utils";
 
 export type Slot = {
@@ -31,12 +32,14 @@ function timeInZone(iso: string, timeZone: string) {
   return new Intl.DateTimeFormat("en-GB", { timeZone, hour: "numeric", minute: "2-digit", hour12: true }).format(new Date(iso));
 }
 
-function slotState(slot: Slot) {
-  if (slot.isBooked) return "Booked";
-  if (slot.approvalStatus === "pending") return "Waiting for approval";
-  if (slot.approvalStatus === "declined") return "Declined";
-  return slot.slotType === "blocked" ? "Blocked" : "Open for booking";
+function slotState(slot: Slot): { label: string; tone: Tone } {
+  if (slot.isBooked) return { label: "Booked", tone: "info" };
+  if (slot.approvalStatus === "pending") return { label: "Waiting for approval", tone: "warn" };
+  if (slot.approvalStatus === "declined") return { label: "Declined", tone: "danger" };
+  return slot.slotType === "blocked" ? { label: "Blocked", tone: "neutral" } : { label: "Open for booking", tone: "ok" };
 }
+
+const STATUSES = [{ value: "Available", label: "Available" }, { value: "Limited availability", label: "Limited" }, { value: "Unavailable", label: "Unavailable" }];
 
 export default function AvailabilityPanel({ saving, save, slots, status }: Props) {
   const [deviceZone, setDeviceZone] = useState(CLINIC_ZONE);
@@ -82,89 +85,80 @@ export default function AvailabilityPanel({ saving, save, slots, status }: Props
   }
 
   return (
-    <article className="admin-panel wide" id="availability">
-      <div className="admin-panel-head"><div><span>Scheduling</span><h2>Availability and working hours</h2></div></div>
-      <section className="availability-presence" aria-labelledby="availability-status-title">
-        <div>
-          <span>Current status</span>
-          <h3 id="availability-status-title">Are you accepting new appointments?</h3>
-          <p>This changes immediately. It does not hide your approved profile or require admin review.</p>
-        </div>
-        <div className="availability-status-options" role="group" aria-label="Availability status">
-          {["Available", "Limited availability", "Unavailable"].map((item) => (
-            <button
-              aria-pressed={status === item}
-              disabled={saving}
-              key={item}
-              onClick={() => void save("/api/therapist/me", "PATCH", { action: "set_availability_status", availabilityStatus: item }, item === "Unavailable" ? "You are now unavailable for new appointment requests." : `Your status is now ${item.toLowerCase()}.`)}
-              type="button"
-            >{item}</button>
-          ))}
+    <article className="admin-panel dash-stack" id="availability">
+      <section className="dash-card">
+        <div className="dash-head" style={{ marginBottom: 0 }}>
+          <div><h2>Are you accepting new clients?</h2><p>Changes straight away. Your public profile stays visible.</p></div>
+          <Segmented
+            disabled={saving}
+            label="Availability status"
+            onChange={(item) => void save("/api/therapist/me", "PATCH", { action: "set_availability_status", availabilityStatus: item }, item === "Unavailable" ? "You are now unavailable for new appointment requests." : `Your status is now ${item.toLowerCase()}.`)}
+            options={STATUSES}
+            value={status}
+          />
         </div>
       </section>
 
-      <div className="slot-zone">
-        <label>
-          Time zone
-          <select onChange={(event) => chooseZone(event.target.value)} value={zone}>
-            {listed ? null : <option value={deviceZone}>{zoneName(deviceZone)} (this device)</option>}
-            {SESSION_TIMEZONES.map((item) => <option key={item.value} value={item.value}>{item.label}{item.value === deviceZone ? " (this device)" : ""}</option>)}
-          </select>
-        </label>
-        <p>Choose any country&apos;s time. The form and your list of slots both use it.</p>
-      </div>
-
-      <div className="therapist-section-heading">
-        <span>Working hours</span>
-        <h3>Add a time slot</h3>
-        <p>MindEase approves each slot, then books clients into it. Blocked time keeps your calendar clear.</p>
-      </div>
-      <form className="admin-form-grid availability-slot-form" onSubmit={addSlot}>
-        <label>
-          Starts ({zoneName(zone)} time)
-          <input onChange={(event) => setStart(event.target.value)} required type="datetime-local" value={start} />
-        </label>
-        <label>
-          Length
-          <select onChange={(event) => setMinutes(event.target.value)} value={minutes}>{LENGTHS.map((item) => <option key={item} value={item}>{item} minutes</option>)}</select>
-        </label>
-        <label>
-          Type
-          <select onChange={(event) => setSlotType(event.target.value)} value={slotType}><option value="available">Free for sessions</option><option value="blocked">Blocked</option></select>
-        </label>
-        <label>
-          Repeat
-          <select onChange={(event) => setRepeat(event.target.value)} value={repeat}><option value="none">Does not repeat</option>{Object.entries(REPEATS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select>
-        </label>
-        <label className="wide-field">
-          Notes
-          <input onChange={(event) => setNotes(event.target.value)} placeholder="Optional note for MindEase" value={notes} />
-        </label>
-        {startsAt && endsAt ? (
-          <p className="slot-preview wide-field">
-            <strong>{formatInZone(startsAt.toISOString(), zone, false)} to {timeInZone(endsAt.toISOString(), zone)}</strong> {zoneName(zone)}
-            {otherZones.map((item) => <span key={item}>{formatInZone(startsAt.toISOString(), item, false)} in {zoneName(item)}</span>)}
-          </p>
-        ) : null}
-        <button disabled={saving || !startsAt} type="submit">{saving ? "Sending…" : "Send slot for approval"}</button>
-      </form>
-
-      <div className="therapist-section-heading slot-list-heading"><span>{zoneName(zone)} time</span><h3>Your upcoming slots</h3></div>
-      <div className="admin-list compact">
-        {visible.map((slot) => (
-          <div key={slot.id}>
-            <strong>{formatInZone(slot.startsAt, zone, false)}</strong>
-            <p>Until {timeInZone(slot.endsAt, zone)}{slot.slotType === "blocked" ? ", blocked time" : ""}</p>
-            {REPEATS[slot.recurrenceRule] ? <small>{REPEATS[slot.recurrenceRule]}</small> : null}
-            <em>{slotState(slot)}</em>
-            {slot.approvalStatus === "pending" && !slot.isBooked ? (
-              <button disabled={saving} onClick={() => { if (window.confirm("Remove this slot?")) void save("/api/therapist/me", "DELETE", { slotId: slot.id }, "Slot removed."); }} type="button">Remove slot</button>
+      <div className="dash-split even">
+        <section className="dash-card">
+          <div className="dash-head"><div><h2>Add a time slot</h2><p>MindEase approves each slot, then books clients into it. Blocked time keeps your calendar clear.</p></div></div>
+          <form className="admin-form-grid two tight" onSubmit={addSlot}>
+            <label className="wide-field">
+              Time zone
+              <select onChange={(event) => chooseZone(event.target.value)} value={zone}>
+                {listed ? null : <option value={deviceZone}>{zoneName(deviceZone)} (this device)</option>}
+                {SESSION_TIMEZONES.map((item) => <option key={item.value} value={item.value}>{item.label}{item.value === deviceZone ? " (this device)" : ""}</option>)}
+              </select>
+              <small>Used for this form and your list of slots.</small>
+            </label>
+            <label>
+              Starts
+              <input onChange={(event) => setStart(event.target.value)} required type="datetime-local" value={start} />
+            </label>
+            <label>
+              Length
+              <select onChange={(event) => setMinutes(event.target.value)} value={minutes}>{LENGTHS.map((item) => <option key={item} value={item}>{item} minutes</option>)}</select>
+            </label>
+            <label>
+              Type
+              <select onChange={(event) => setSlotType(event.target.value)} value={slotType}><option value="available">Free for sessions</option><option value="blocked">Blocked</option></select>
+            </label>
+            <label className="wide-phone">
+              Repeat
+              <select onChange={(event) => setRepeat(event.target.value)} value={repeat}><option value="none">Does not repeat</option>{Object.entries(REPEATS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select>
+            </label>
+            <label className="wide-field">
+              Notes
+              <input onChange={(event) => setNotes(event.target.value)} placeholder="Optional note for MindEase" value={notes} />
+            </label>
+            {startsAt && endsAt ? (
+              <p className="slot-preview wide-field">
+                <strong>{formatInZone(startsAt.toISOString(), zone, false)} to {timeInZone(endsAt.toISOString(), zone)}</strong> {zoneName(zone)}
+                {otherZones.map((item) => <span key={item}>{formatInZone(startsAt.toISOString(), item, false)} in {zoneName(item)}</span>)}
+              </p>
             ) : null}
-          </div>
-        ))}
-        {slots.length === 0 ? <div className="empty-state compact"><strong>No upcoming slots.</strong><p>Add a time above so MindEase can book clients with you.</p></div> : null}
+            <button disabled={saving || !startsAt} type="submit">{saving ? "Sending…" : "Send slot for approval"}</button>
+          </form>
+        </section>
+
+        <section className="dash-card">
+          <div className="dash-head"><div><h2>Your upcoming slots</h2><p>{zoneName(zone)} time</p></div></div>
+          {slots.length ? (
+            <ul className="dash-rows">{visible.map((slot) => (
+              <Row
+                actions={slot.approvalStatus === "pending" && !slot.isBooked ? <button className="secondary" disabled={saving} onClick={() => { if (window.confirm("Remove this slot?")) void save("/api/therapist/me", "DELETE", { slotId: slot.id }, "Slot removed."); }} type="button">Remove</button> : null}
+                key={slot.id}
+                lead={<DateTile iso={slot.startsAt} zone={zone} />}
+                status={<Status tone={slotState(slot).tone}>{slotState(slot).label}</Status>}
+                title={formatInZone(slot.startsAt, zone, false)}
+              >
+                <small>Until {timeInZone(slot.endsAt, zone)}{REPEATS[slot.recurrenceRule] ? ` · ${REPEATS[slot.recurrenceRule]}` : ""}</small>
+              </Row>
+            ))}</ul>
+          ) : <Empty title="No upcoming slots">Add a time so MindEase can book clients with you.</Empty>}
+          {slots.length > visible.length ? <div className="dash-actions dash-foot"><button className="secondary" onClick={() => setShowAll(true)} type="button">Show all {slots.length} slots</button></div> : null}
+        </section>
       </div>
-      {slots.length > visible.length ? <div className="share-row"><button className="secondary" onClick={() => setShowAll(true)} type="button">Show all {slots.length} slots</button></div> : null}
     </article>
   );
 }

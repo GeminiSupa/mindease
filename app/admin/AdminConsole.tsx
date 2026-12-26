@@ -7,19 +7,20 @@ import AccountAccess, { temporaryPassword } from "./AccountAccess";
 import ClientManager from "./ClientManager";
 import ClinicEarnings from "./ClinicEarnings";
 import AlertsBar from "./AlertsBar";
-import AppointmentsPanel, { type AdminAppointment, type AppointmentUpdate } from "./AppointmentsPanel";
+import AppointmentsPanel, { needsAction, type AdminAppointment, type AppointmentUpdate } from "./AppointmentsPanel";
 import ReviewsPanel from "./ReviewsPanel";
 import ReferralConsole from "./ReferralConsole";
 import TreatmentPlans from "./TreatmentPlans";
 import { THERAPIST_COUNTRIES, countryFlag } from "../countries";
-import { DashboardIcon, type DashboardIconName } from "../components/DashboardIcon";
-import { DashboardNav } from "../components/DashboardNav";
+import { DashboardShell, type DashboardNavItem } from "../components/DashboardShell";
+import { Avatar, DateTile, Empty, FoldRow, PopMenu, Row, Segmented, StatStrip, Status, TaskRow, type Tone } from "../components/DashboardUI";
 import { PasswordInput } from "../components/PasswordInput";
 import { useKeepSignedIn } from "../components/useKeepSignedIn";
 import { whenLabel } from "../dashboard-format";
 import { heardFromLabel, isBooking } from "../heard-from";
 import { formatInZone } from "../session-utils";
 import { slotLabel } from "../therapist-format";
+import { useNow } from "../use-now";
 import { BrandMark, BrandName } from "../components/Brand";
 
 type AdminSession = {
@@ -352,32 +353,19 @@ function slotTimes(startsAt: string, endsAt: string) {
   return `${formatInZone(startsAt, "Asia/Karachi", false)}${until}`;
 }
 
-const isAdminSection = (value: string): value is AdminSection => adminSections.some((section) => section.id === value);
+const SECTIONS = ["overview", "messages", "appointments", "referrals", "clients", "leads", "treatment-plans", "therapists", "approvals", "profile-changes", "create-therapist", "availability", "reviews", "earnings", "blog", "site-settings"] as const;
+type AdminSection = (typeof SECTIONS)[number];
+const isAdminSection = (value: string): value is AdminSection => (SECTIONS as readonly string[]).includes(value);
 
 function confirmAction(message: string, action: () => void) {
   if (window.confirm(message)) action();
 }
 
-type AdminSection = "overview" | "leads" | "clients" | "referrals" | "messages" | "create-therapist" | "approvals" | "profile-changes" | "therapists" | "appointments" | "treatment-plans" | "earnings" | "availability" | "reviews" | "site-settings" | "blog";
-
-const adminSections: Array<{ id: AdminSection; label: string; shortLabel: string; icon: DashboardIconName }> = [
-  { id: "overview", label: "Overview", shortLabel: "Overview", icon: "home" },
-  { id: "leads", label: "Captured leads", shortLabel: "Leads", icon: "people" },
-  { id: "clients", label: "Client records & portal", shortLabel: "Clients", icon: "person" },
-  { id: "referrals", label: "Referral pipeline", shortLabel: "Referrals", icon: "arrows" },
-  { id: "messages", label: "Client inquiries", shortLabel: "Inquiries", icon: "chat" },
-  { id: "appointments", label: "Appointments", shortLabel: "Appointments", icon: "calendar" },
-  { id: "treatment-plans", label: "Treatment plans", shortLabel: "Treatment plans", icon: "clipboard" },
-  { id: "earnings", label: "Earnings", shortLabel: "Earnings", icon: "chart" },
-  { id: "therapists", label: "Live therapists", shortLabel: "Therapists", icon: "star" },
-  { id: "create-therapist", label: "Create therapist", shortLabel: "Create therapist", icon: "personAdd" },
-  { id: "approvals", label: "Approval queue", shortLabel: "Approvals", icon: "check" },
-  { id: "profile-changes", label: "Profile edits", shortLabel: "Profile edits", icon: "pencil" },
-  { id: "availability", label: "Availability", shortLabel: "Availability", icon: "clock" },
-  { id: "reviews", label: "Client reviews", shortLabel: "Reviews", icon: "star" },
-  { id: "site-settings", label: "Contact and business details", shortLabel: "Site contact", icon: "globe" },
-  { id: "blog", label: "Wellbeing journal", shortLabel: "Blog", icon: "document" },
-];
+const INQUIRY_TONES: Record<string, Tone> = { open: "warn", in_progress: "info" };
+const LEAD_STAGES = [["new", "New"], ["contacted", "Contacted"], ["qualified", "Qualified"], ["booked", "Booked"], ["not_interested", "Not interested"]] as const;
+const LEAD_TONES: Record<string, Tone> = { new: "warn", contacted: "info", qualified: "info", booked: "ok" };
+const REVIEW_TONES: Record<string, Tone> = { pending: "warn", approved: "ok", declined: "danger", rejected: "danger" };
+const shortDate = (iso: string) => (iso ? new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "Date unavailable");
 
 export function AdminConsole() {
   const [session, setSession] = useState<AdminSession | null>(null);
@@ -407,6 +395,11 @@ export function AdminConsole() {
   const [leadStatusFilter, setLeadStatusFilter] = useState("all");
   const [leadSearch, setLeadSearch] = useState("");
   const [selectedClientId, setSelectedClientId] = useState("");
+  const [openInquiryId, setOpenInquiryId] = useState("");
+  const [openLeadId, setOpenLeadId] = useState("");
+  const [referralsWaiting, setReferralsWaiting] = useState(0);
+  const [postFormOpen, setPostFormOpen] = useState(false);
+  const now = useNow();
   const [leadDrafts, setLeadDrafts] = useState<Record<string, { leadStatus: string; notes: string }>>({});
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -430,6 +423,7 @@ export function AdminConsole() {
     };
   }, []);
 
+  const therapists = overview.therapists ?? [];
   const firstName = useMemo(() => {
     return session?.user?.email?.split("@")[0] ?? "Admin";
   }, [session?.user?.email]);
@@ -684,6 +678,16 @@ export function AdminConsole() {
     if (session) void loadOverview();
   }
 
+  /** Opens Inquiries with one of them unfolded and in view. */
+  function openInquiry(message?: { id: string; status: string }) {
+    if (message) {
+      setMessageFilter(["closed", "spam"].includes(message.status.toLowerCase()) ? "done" : "active");
+      setOpenInquiryId(message.id);
+    }
+    openSection("messages");
+    if (message) window.setTimeout(() => document.querySelector("#messages .dash-fold.open")?.scrollIntoView({ block: "center" }), 60);
+  }
+
   useEffect(() => {
     if (!session) return;
     const timer = window.setTimeout(() => {
@@ -785,21 +789,12 @@ export function AdminConsole() {
     return (
       <>
       <form
-        className="admin-form-grid admin-therapist-editor"
+        className="admin-form-grid record-payment"
         onSubmit={(event) => {
           event.preventDefault();
           void saveTherapistProfile(therapist.id);
         }}
       >
-        <div className="admin-editor-heading wide-field">
-          <div>
-            <span>Editing profile</span>
-            <strong>Update the public therapist details</strong>
-          </div>
-          <button className="admin-editor-close" onClick={cancelTherapistEdit} type="button">
-            Close
-          </button>
-        </div>
         <label>
           Full name
           <input
@@ -928,37 +923,129 @@ export function AdminConsole() {
             placeholder="Short professional bio shown on the public profile"
           />
         </label>
-        <div className="admin-editor-actions wide-field">
+        <div className="share-row wide-field">
           <button disabled={saving || uploading || !therapistEditForm.fullName.trim() || !therapistEditForm.title.trim()} type="submit">
             {saving ? "Saving changes..." : "Save profile changes"}
           </button>
-          <button className="admin-secondary-action" disabled={saving} onClick={cancelTherapistEdit} type="button">
+          <button className="secondary" disabled={saving} onClick={cancelTherapistEdit} type="button">
             Cancel
           </button>
         </div>
       </form>
-      <AccountAccess id={therapist.id} kind="therapist" name={therapist.name} token={session?.access_token} />
+      <div className="record-payment"><AccountAccess id={therapist.id} kind="therapist" name={therapist.name} token={session?.access_token} /></div>
       </>
     );
   }
 
-  function renderUnpublishedTherapist(therapist: AdminTherapist) {
-    const waiting = therapist.approvalStatus === "pending";
-    const hidden = therapist.approvalStatus === "approved";
+  function renderTherapist(therapist: AdminTherapist) {
+    const live = therapists.includes(therapist);
+    const waiting = !live && therapist.approvalStatus === "pending";
+    const hidden = !live && therapist.approvalStatus === "approved";
+    const edit = () => (editingTherapistId === therapist.id ? cancelTherapistEdit() : startTherapistEdit(therapist));
+    const publish = () => confirmAction(`${hidden ? "Show" : "Approve and publish"} ${therapist.name} on the public site?`, () => void updateTherapist(therapist.id, "approve"));
     return (
-      <div className="admin-therapist-record" key={therapist.id}>
-        <strong>{therapist.name}</strong>
-        <p>{therapist.role}</p>
-        <small>{therapist.focus}</small>
-        <em>{waiting ? "Waiting for approval" : hidden ? "Hidden" : friendlyLabel(therapist.approvalStatus)}</em>
-        <div className="admin-actions">
-          <button disabled={saving} onClick={() => startTherapistEdit(therapist)} type="button">Edit profile &amp; login</button>
-          <button className="primary-action" disabled={saving} onClick={() => confirmAction(`${hidden ? "Show" : "Approve and publish"} ${therapist.name} on the public site?`, () => void updateTherapist(therapist.id, "approve"))} type="button">{hidden ? "Show on site again" : "Approve live"}</button>
-          {waiting ? <button className="danger-link" disabled={saving} onClick={() => confirmAction(`Reject ${therapist.name}? This keeps the profile off the public site.`, () => void updateTherapist(therapist.id, "reject"))} type="button">Reject</button> : null}
-          <button className="danger-link destructive-action" disabled={saving} onClick={() => confirmAction(deleteWarning(therapist.name), () => void deleteTherapist(therapist.id))} type="button">Delete</button>
-        </div>
-        {renderTherapistEditor(therapist)}
-      </div>
+      <Row
+        actions={<>
+          {live ? <button className="secondary" disabled={saving} onClick={edit} type="button">Edit profile</button> : <button className={waiting ? undefined : "secondary"} disabled={saving} onClick={publish} type="button">{hidden ? "Show on site" : "Approve"}</button>}
+          <PopMenu disabled={saving} label={`More for ${therapist.name}`}>
+            {live ? <button onClick={() => confirmAction(`Hide ${therapist.name} from the public directory?`, () => void updateTherapist(therapist.id, "hide"))} type="button">Hide from site</button> : <button onClick={edit} type="button">Edit profile and sign-in</button>}
+            {waiting ? <button onClick={() => confirmAction(`Reject ${therapist.name}? This keeps the profile off the public site.`, () => void updateTherapist(therapist.id, "reject"))} type="button">Reject</button> : null}
+            <button className="danger" onClick={() => confirmAction(deleteWarning(therapist.name), () => void deleteTherapist(therapist.id))} type="button">Delete</button>
+          </PopMenu>
+        </>}
+        below={renderTherapistEditor(therapist)}
+        key={therapist.id}
+        lead={<Avatar name={therapist.name} photo={therapist.photo} />}
+        status={live ? <Status tone={/^available/i.test(therapist.status) ? "ok" : "neutral"}>{therapist.status}</Status> : <Status tone={waiting ? "warn" : "neutral"}>{waiting ? "Waiting for approval" : hidden ? "Hidden" : friendlyLabel(therapist.approvalStatus)}</Status>}
+        title={therapist.name}
+      >
+        <small>{therapist.role}</small>
+        <small className="clip">{therapist.focus}</small>
+      </Row>
+    );
+  }
+
+  function renderInquiry(message: NonNullable<Overview["messages"]>[number]) {
+    const draft = messageDraft(message.id);
+    const slots = (overview.availabilitySlots ?? []).filter((slot) => slot.approvalStatus === "approved" && slot.slotType === "available" && (!slot.isBooked || slot.id === draft.slotId) && (!draft.therapistId || slot.therapistId === draft.therapistId)).slice(0, 60);
+    const done = ["closed", "spam"].includes(message.status.toLowerCase());
+    const heard = heardFromLabel(message.source);
+    return (
+      <>
+        <p className="dash-meta">
+          {message.phone ? <a href={`tel:${message.phone.replace(/\s/g, "")}`}>{message.phone}</a> : null}
+          {message.email ? <a href={`mailto:${message.email}`}>{message.email}</a> : null}
+          {!message.phone && !message.email ? <span>No contact details given</span> : null}
+          {message.preferredLanguage ? <span>Language: {message.preferredLanguage}</span> : null}
+          {heard ? <span>Heard about us: {heard}</span> : null}
+        </p>
+        {message.message && message.message !== message.topic ? <p className="inquiry-message">{message.message}</p> : null}
+        <form className="admin-form-grid" onSubmit={(event) => { event.preventDefault(); void updateInquiry(message.id); }}>
+          <label>
+            Therapist
+            <select value={draft.therapistId} onChange={(event) => updateMessageDraft(message.id, "therapistId", event.target.value)}>
+              <option value="">Not assigned</option>
+              {therapists.map((therapist) => <option key={therapist.id} value={therapist.id}>{therapist.name} — {therapist.status}</option>)}
+              {(overview.pendingTherapists ?? []).filter((therapist) => therapist.id === draft.therapistId).map((therapist) => <option key={therapist.id} value={therapist.id}>{therapist.name} — not on the website</option>)}
+            </select>
+          </label>
+          <label>
+            Available slot
+            <select value={draft.slotId} onChange={(event) => updateMessageDraft(message.id, "slotId", event.target.value)}>
+              <option value="">Not selected</option>
+              {slots.map((slot) => <option key={slot.id} value={slot.id}>{slot.therapistName} — {slotTimes(slot.startsAt, slot.endsAt)}{slot.isBooked ? " (held for this client)" : ""}</option>)}
+            </select>
+          </label>
+          <label>
+            Status
+            <select value={draft.status} onChange={(event) => updateMessageDraft(message.id, "status", event.target.value)}>
+              <option value="open">Open</option><option value="in_progress">In progress</option><option value="closed">Closed</option><option value="spam">Spam</option>
+            </select>
+          </label>
+          <div className="admin-form-grid two wide-field">
+            <label>Coordinator note<textarea value={draft.note} onChange={(event) => updateMessageDraft(message.id, "note", event.target.value)} placeholder="Only admins see this" /></label>
+            <label>Extra payment note<textarea value={draft.paymentInstructions} onChange={(event) => updateMessageDraft(message.id, "paymentInstructions", event.target.value)} placeholder="Optional. Clients already see the JazzCash steps." /></label>
+          </div>
+          <div className="dash-actions wide-field">
+            <button disabled={saving} type="submit">{saving ? "Saving…" : "Save changes"}</button>
+            <button className="secondary" disabled={saving} onClick={() => void updateInquiry(message.id, done ? "open" : "closed")} type="button">{done ? "Reopen" : "Close inquiry"}</button>
+            <PopMenu disabled={saving} label={`More for the inquiry from ${message.name}`}>
+              {message.status.toLowerCase() === "spam" ? null : <button onClick={() => confirmAction(`Mark the inquiry from ${message.name} as spam? A session request that is not booked yet is cancelled too.`, () => void updateInquiry(message.id, "spam"))} type="button">Mark as spam</button>}
+              <button className="danger" onClick={() => confirmAction(`Permanently delete the inquiry from ${message.name}? Linked appointments will be retained. This cannot be undone.`, () => void deleteInquiry(message.id))} type="button">Delete</button>
+            </PopMenu>
+            <small className="field-meta">No message is sent to the client.</small>
+          </div>
+        </form>
+      </>
+    );
+  }
+
+  function renderLead(lead: NonNullable<Overview["leads"]>[number]) {
+    const draft = leadDrafts[lead.id] ?? { leadStatus: lead.leadStatus, notes: lead.notes };
+    const edit = (change: Partial<typeof draft>) => setLeadDrafts((current) => ({ ...current, [lead.id]: { ...draft, ...change } }));
+    return (
+      <>
+        <form className="admin-form-grid single" onSubmit={(event) => { event.preventDefault(); void updateLead(lead.id, lead.leadStatus, lead.notes); }}>
+          <label className="dash-inline-field">Stage<select onChange={(event) => edit({ leadStatus: event.target.value })} value={draft.leadStatus}>{LEAD_STAGES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
+          <label>Follow-up notes<textarea onChange={(event) => edit({ notes: event.target.value })} placeholder="What was agreed, and when to follow up" value={draft.notes} /></label>
+          <div className="dash-actions">
+            <button disabled={saving || !leadDrafts[lead.id]} type="submit">{saving ? "Saving…" : "Save"}</button>
+            <button className="secondary" onClick={() => { setSelectedClientId(lead.id); openSection("clients"); }} type="button">Open client record</button>
+          </div>
+        </form>
+        <details className="dash-help">
+          <summary>Where this lead came from</summary>
+          <dl className="account-facts">
+            <div><dt>Contact by</dt><dd>{lead.contactMethod === "email" ? "Email" : "WhatsApp"}, {lead.consentAccepted ? "consent recorded" : "legacy lead"}</dd></div>
+            <div><dt>Location</dt><dd>{[lead.city, lead.region, lead.countryCode].filter(Boolean).join(", ") || "Unknown"}{lead.inferredCity && lead.inferredCity !== lead.city ? `. Network suggests ${lead.inferredCity}` : ""}</dd></div>
+            <div><dt>Timezone and device</dt><dd>{lead.timezone || "Timezone unknown"} · {lead.deviceType || "Device unknown"}</dd></div>
+            <div><dt>Network</dt><dd title={lead.ipHash}>{lead.ipPrefix || "Unavailable"}</dd></div>
+            <div><dt>Source</dt><dd>{friendlyLabel(lead.source)} · {lead.utmCampaign ? `Campaign: ${lead.utmCampaign}` : lead.utmSource ? `Source: ${lead.utmSource}` : "Direct / untagged"}</dd></div>
+            <div><dt>Landing page</dt><dd>{lead.landingPage || "None"}</dd></div>
+            <div><dt>Referrer</dt><dd>{lead.referrer || "None"}</dd></div>
+          </dl>
+        </details>
+      </>
     );
   }
 
@@ -1080,8 +1167,7 @@ export function AdminConsole() {
         throw new Error(body?.error ?? "Could not save blog post.");
       }
 
-      setBlogForm(blankBlogForm);
-      setEditingPostId("");
+      closePostForm(true);
       setNotice(blogForm.status === "published" ? "Blog post published." : "Blog post saved as draft.");
       await loadOverview();
     } catch (err) {
@@ -1089,6 +1175,12 @@ export function AdminConsole() {
     } finally {
       setSaving(false);
     }
+  }
+
+  /** Closing a new post keeps its text for later. Closing an edit drops it. */
+  function closePostForm(clear: boolean) {
+    setPostFormOpen(false);
+    if (clear) { setEditingPostId(""); setBlogForm(blankBlogForm); }
   }
 
   async function updateBlogPost(id: string, action: "publish" | "draft") {
@@ -1300,7 +1392,6 @@ export function AdminConsole() {
 
   const stats = overview.stats ?? emptyOverview.stats;
   const appointments = overview.appointments ?? [];
-  const therapists = overview.therapists ?? [];
   const pendingTherapists = overview.pendingTherapists ?? [];
   const waitingTherapists = pendingTherapists.filter((therapist) => therapist.approvalStatus === "pending");
   const offlineTherapists = pendingTherapists.filter((therapist) => therapist.approvalStatus !== "pending");
@@ -1313,6 +1404,7 @@ export function AdminConsole() {
   const availabilitySlots = overview.availabilitySlots ?? [];
   const pendingSlots = availabilitySlots.filter((slot) => slot.approvalStatus === "pending");
   const sortedSlots = [...pendingSlots, ...availabilitySlots.filter((slot) => slot.approvalStatus !== "pending")];
+  const visibleSlots = showAllSlots ? sortedSlots : sortedSlots.slice(0, Math.max(FIRST_ROWS, pendingSlots.length));
   const paymentsToCheck = appointments.filter((item) => item.paymentStatus === "checking").length;
   const leads = overview.leads ?? [];
   const filteredLeads = leads.filter((lead) => {
@@ -1324,180 +1416,191 @@ export function AdminConsole() {
   const visibleLeads = showAllLeads ? filteredLeads : filteredLeads.slice(0, FIRST_ROWS);
   const openMessageCount = messages.filter((message) => message.status.toLowerCase() === "open").length;
   const pendingEditCount = pendingProfileChanges.filter((change) => change.status === "pending").length;
-  const activeSectionLabel = adminSections.find((section) => section.id === activeSection)?.label ?? "Overview";
+  const appointmentsToDo = appointments.filter((item) => needsAction(item, now)).length;
+  const nextSessions = appointments.filter((item) => ["requested", "payment_pending", "confirmed", "reschedule_requested"].includes(item.status) && new Date(item.time).getTime() > now).sort((a, b) => new Date(a.time).getTime() - new Date(b.time).getTime()).slice(0, 4);
+  const convertedLeads = leads.filter((lead) => lead.converted || lead.leadStatus === "booked").length;
+  const newLeads = leads.filter((lead) => lead.leadStatus === "new").length;
+  const pendingEdits = pendingProfileChanges.filter((change) => change.status === "pending");
+  const plural = (count: number, one: string, many = `${one}s`) => `${count} ${count === 1 ? one : many}`;
+
+  const navItems: Array<DashboardNavItem<AdminSection>> = [
+    { id: "overview", label: "Overview", icon: "home" },
+    { id: "messages", label: "Inquiries", icon: "chat", count: openMessageCount, group: "Clients" },
+    { id: "appointments", label: "Appointments", tabLabel: "Bookings", icon: "calendar", count: paymentsToCheck, group: "Clients" },
+    { id: "referrals", label: "Referrals", icon: "arrows", count: referralsWaiting, group: "Clients" },
+    { id: "clients", label: "Clients", icon: "person", group: "Clients", tabs: [{ id: "clients", label: "Records" }, { id: "leads", label: "Leads" }, { id: "treatment-plans", label: "Treatment plans" }] },
+    { id: "therapists", label: "Therapists", icon: "people", count: waitingTherapists.length + pendingEditCount, group: "Therapists", tabs: [{ id: "therapists", label: "Live" }, { id: "approvals", label: "Approvals", count: waitingTherapists.length }, { id: "profile-changes", label: "Profile edits", count: pendingEditCount }, { id: "create-therapist", label: "Add therapist" }] },
+    { id: "availability", label: "Availability", icon: "clock", count: pendingSlots.length, group: "Therapists" },
+    { id: "reviews", label: "Reviews", icon: "star", group: "Therapists" },
+    { id: "earnings", label: "Earnings", icon: "chart", group: "Business" },
+    { id: "blog", label: "Journal", icon: "document", group: "Business" },
+    { id: "site-settings", label: "Site details", icon: "globe", group: "Business" },
+  ];
+  const tasks = [
+    { count: openMessageCount, icon: "chat" as const, title: "New inquiries to answer", detail: "Choose a therapist and time, or reply", go: () => openSection("messages") },
+    { count: appointmentsToDo, icon: "calendar" as const, title: "Appointments to update", detail: paymentsToCheck ? `${plural(paymentsToCheck, "payment")} to check in JazzCash` : "Times, outcomes or payments to record", go: () => openSection("appointments") },
+    { count: referralsWaiting, icon: "arrows" as const, title: "Referrals ready for you", detail: "Send consent links, book sessions or reassign", go: () => openSection("referrals") },
+    { count: waitingTherapists.length, icon: "personAdd" as const, title: "Therapists to approve", detail: "New profiles are hidden until you approve them", go: () => openSection("approvals") },
+    { count: pendingEditCount, icon: "pencil" as const, title: "Profile edits to review", detail: "Changes therapists want to publish", go: () => openSection("profile-changes") },
+    { count: pendingSlots.length, icon: "clock" as const, title: "Time slots to approve", detail: "Clients can book them once approved", go: () => openSection("availability") },
+  ].filter((task) => task.count);
 
   return (
-    <main className="admin-shell dash" id="main-content" aria-busy={saving} data-active-section={activeSection}>
-      <DashboardNav
-        active={activeSection}
-        items={adminSections.map((section) => ({
-          id: section.id,
-          label: section.shortLabel,
-          tabLabel: section.id === "appointments" ? "Bookings" : undefined,
-          icon: section.icon,
-          count: section.id === "leads" ? leads.length : section.id === "messages" ? openMessageCount : section.id === "approvals" ? waitingTherapists.length : section.id === "profile-changes" ? pendingEditCount : section.id === "appointments" ? paymentsToCheck : section.id === "availability" ? pendingSlots.length : 0,
-          urgent: ["messages", "approvals", "profile-changes", "appointments", "availability"].includes(section.id),
-        }))}
-        label="Admin sections"
-        onSelect={openSection}
-        onSignOut={signOut}
-        tabs={["overview", "messages", "appointments", "clients"]}
-      />
+    <DashboardShell
+      account={{ name: firstName, detail: "Administrator" }}
+      active={activeSection}
+      busy={saving}
+      items={navItems}
+      label="Admin sections"
+      onSelect={openSection}
+      onSignOut={signOut}
+      phoneTabs={["overview", "messages", "appointments", "clients"]}
+    >
+      {error ? <p className="admin-warning" role="alert">{error}</p> : null}
+      {notice ? <p className="admin-notice inline" role="status">{notice}</p> : null}
+      {loadProblem ? (
+        <section className="admin-warning" role="alert">
+          <strong>{loadProblem}</strong>
+          <div className="share-row dash-foot"><button className="secondary" onClick={() => void loadOverview()} type="button">Try again</button></div>
+        </section>
+      ) : null}
+      {!loaded && !loadProblem ? <p className="account-muted" role="status">Loading the clinic dashboard…</p> : null}
+      {activeSection === "overview" || activeSection === "messages" ? <AlertsBar quietWhenOn={activeSection === "overview"} /> : null}
 
-      <section className="admin-content" id="overview">
-        <header className="admin-topbar">
-          <div>
-            <span>MindEase workspace</span>
-            <h1>{activeSectionLabel}</h1>
-          </div>
-          <div className="admin-user-chip"><span>{firstName.slice(0, 1).toUpperCase()}</span><div><strong>{firstName}</strong><small>Administrator</small></div></div>
-        </header>
-
-        {error ? (
-          <section className="admin-warning" role="alert">
-            <strong>{error}</strong>
-          </section>
-        ) : null}
-        {notice ? <p className="admin-notice inline" role="status">{notice}</p> : null}
-
-        {loadProblem ? (
-          <section className="admin-warning" role="alert">
-            <strong>{loadProblem}</strong>
-            <div className="share-row"><button className="secondary" onClick={() => void loadOverview()} type="button">Try again</button></div>
-          </section>
-        ) : null}
-        {!loaded && !loadProblem ? <p className="account-muted" role="status">Loading the clinic dashboard…</p> : null}
-
-        {activeSection === "overview" || activeSection === "messages" ? <AlertsBar quietWhenOn={activeSection === "overview"} /> : null}
-
-        {loaded && activeSection === "overview" ? <section className="admin-kpis" aria-label="Clinic metrics">
-          <article>
-            <span>Today</span>
-            <strong>{stats?.appointmentsToday ?? 0}</strong>
-            <p>appointments</p>
-          </article>
-          <article>
-            <span>Approval queue</span>
-            <strong>{stats?.pendingTherapists ?? 0}</strong>
-            <p>therapists and edits pending</p>
-          </article>
-          <article>
-            <span>Live team</span>
-            <strong>{stats?.activeTherapists ?? 0}</strong>
-            <p>published therapists</p>
-          </article>
-          <article>
-            <span>Open queries</span>
-            <strong>{stats?.openMessages ?? 0}</strong>
-            <p>client inquiries</p>
-          </article>
-          <article>
-            <span>Captured leads</span>
-            <strong>{stats?.totalLeads ?? 0}</strong>
-            <p>directory signups</p>
-          </article>
-        </section> : null}
-
-        {loaded && activeSection === "overview" ? (
-          <section className="admin-command-grid" aria-label="Common admin tasks">
-            <button onClick={() => openSection("messages")} type="button"><DashboardIcon name="chat" /><strong>Review inquiries</strong><small>{openMessageCount} currently open</small></button>
-            <button onClick={() => openSection("appointments")} type="button"><DashboardIcon name="calendar" /><strong>Manage appointments</strong><small>{paymentsToCheck ? `${paymentsToCheck} ${paymentsToCheck === 1 ? "payment" : "payments"} to check` : `${appointments.length} in view`}</small></button>
-            <button onClick={() => openSection(waitingTherapists.length || !pendingEditCount ? "approvals" : "profile-changes")} type="button"><DashboardIcon name="check" /><strong>Clear approval queue</strong><small>{waitingTherapists.length} new {waitingTherapists.length === 1 ? "profile" : "profiles"} · {pendingEditCount} profile {pendingEditCount === 1 ? "edit" : "edits"}</small></button>
-            <button onClick={() => openSection("create-therapist")} type="button"><DashboardIcon name="personAdd" /><strong>Add a therapist</strong><small>Create secure portal access</small></button>
-          </section>
-        ) : null}
-
-        <section className="admin-grid" hidden={!loaded}>
-
-          <ReferralConsole token={session?.access_token} />
-          <ClientManager leads={leads} onSaved={() => loadOverview()} onSelect={setSelectedClientId} selectedId={selectedClientId} token={session?.access_token} />
-
-          {/* ── LEADS PANEL ── */}
-          <article className="admin-panel wide" id="leads">
-            <div className="admin-panel-head">
-              <div>
-                <span>Directory signups</span>
-                <h2>Captured leads</h2>
-              </div>
-              <div className="dash-segmented" role="group" aria-label="Contact method">
-                <button
-                  type="button"
-                  aria-pressed={leadsFilter === 'all'}
-                  onClick={() => setLeadsFilter('all')}
-                >All ({leads.length})</button>
-                <button
-                  type="button"
-                  aria-pressed={leadsFilter === 'email'}
-                  onClick={() => setLeadsFilter('email')}
-                >Email</button>
-                <button
-                  type="button"
-                  aria-pressed={leadsFilter === 'whatsapp'}
-                  onClick={() => setLeadsFilter('whatsapp')}
-                >WhatsApp</button>
-              </div>
-            </div>
-            <section className="admin-kpis" aria-label="Lead funnel summary">
-              <article><span>New</span><strong>{leads.filter((lead) => lead.leadStatus === "new").length}</strong><p>awaiting follow-up</p></article>
-              <article><span>Qualified</span><strong>{leads.filter((lead) => lead.leadStatus === "qualified").length}</strong><p>ready for matching</p></article>
-              <article><span>Booked</span><strong>{leads.filter((lead) => lead.converted || lead.leadStatus === "booked").length}</strong><p>converted leads</p></article>
-              <article><span>Conversion</span><strong>{leads.length ? `${Math.round((leads.filter((lead) => lead.converted || lead.leadStatus === "booked").length / leads.length) * 100)}%` : "0%"}</strong><p>lead to booking</p></article>
+      <section className="admin-grid" hidden={!loaded}>
+        <article className="admin-panel dash-stack" id="overview">
+          <StatStrip items={[
+            { label: "Sessions today", value: stats?.appointmentsToday ?? 0, onClick: () => openSection("appointments") },
+            { label: "Open inquiries", value: stats?.openMessages ?? 0, onClick: () => openSection("messages") },
+            { label: "Leads", value: stats?.totalLeads ?? 0, onClick: () => openSection("leads") },
+            { label: "Live therapists", value: stats?.activeTherapists ?? 0, onClick: () => openSection("therapists") },
+          ]} label="Clinic numbers" />
+          <div className="dash-split even">
+            <section className="dash-card">
+              <div className="dash-head"><h2>Needs your attention</h2></div>
+              {tasks.length ? <ul className="dash-tasks">{tasks.map((task) => <TaskRow count={task.count} detail={task.detail} icon={task.icon} key={task.title} onClick={task.go} title={task.title} />)}</ul>
+                : <Empty title="All caught up">New inquiries, payments and approvals appear here.</Empty>}
             </section>
-            <div className="admin-form-grid dash-filters">
-              <label>Search leads<input value={leadSearch} onChange={(event) => setLeadSearch(event.target.value)} placeholder="Name, contact, city, campaign or test" /></label>
-              <label>Funnel stage<select value={leadStatusFilter} onChange={(event) => setLeadStatusFilter(event.target.value)}><option value="all">All stages</option><option value="new">New</option><option value="contacted">Contacted</option><option value="qualified">Qualified</option><option value="booked">Booked</option><option value="not_interested">Not interested</option></select></label>
+            <div className="dash-side">
+              <section className="dash-card">
+                <div className="dash-head"><h2>Next sessions</h2><button className="dash-link" onClick={() => openSection("appointments")} type="button">All appointments</button></div>
+                {nextSessions.length ? <ul className="dash-rows">{nextSessions.map((item) => (
+                  <Row key={item.id} lead={<DateTile iso={item.time} />} status={<Status tone={item.status === "confirmed" ? "ok" : "warn"}>{friendlyLabel(item.status)}</Status>} title={item.client}>
+                    <small>{whenLabel(item.time)}</small><small>{item.therapistId ? `With ${item.therapist}` : "No therapist yet"}</small>
+                  </Row>
+                ))}</ul> : <Empty title="No sessions booked">Upcoming sessions appear here.</Empty>}
+              </section>
+              {activeMessages.length ? (
+                <section className="dash-card">
+                  <div className="dash-head"><h2>Newest inquiries</h2><button className="dash-link" onClick={() => openSection("messages")} type="button">All inquiries</button></div>
+                  <ul className="dash-tasks">{activeMessages.slice(0, 3).map((message) => <TaskRow detail={message.topic || "General website inquiry"} icon="chat" key={message.id} onClick={() => openInquiry(message)} title={message.name} />)}</ul>
+                </section>
+              ) : null}
             </div>
-            {filteredLeads.length > 0 ? (
-              <div className="dash-table-wrap">
-                <table className="admin-table leads-table">
-                  <thead>
-                    <tr>
-                      <th>Lead</th><th>Contact</th><th>Location</th><th>Intent & attribution</th><th>Score</th><th>Follow-up</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {visibleLeads.map((lead, i) => (
-                      <tr key={lead.id}>
-                        <td data-label="Lead">
-                          <strong>{lead.name || `Lead ${filteredLeads.length - i}`}</strong><small>{lead.createdAt ? new Date(lead.createdAt).toLocaleString('en-GB', {day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'}) : '—'}</small>
-                        </td>
-                        <td data-label="Contact"><span className={`admin-badge ${lead.contactMethod === 'email' ? 'badge-teal' : 'badge-coral'}`}>{lead.contactMethod === 'email' ? '✉ Email' : '💬 WhatsApp'}</span><strong>{lead.contactValue}</strong><small>{lead.consentAccepted ? 'Consent recorded' : 'Legacy lead'}</small></td>
-                        <td data-label="Location"><strong>{[lead.city, lead.region, lead.countryCode].filter(Boolean).join(', ') || 'Unknown'}</strong><small>{lead.inferredCity && lead.inferredCity !== lead.city ? `Network suggests ${lead.inferredCity}` : lead.timezone || 'Timezone unknown'} · {lead.deviceType || 'Device unknown'}</small><small title={lead.ipHash}>{lead.ipPrefix ? `Network ${lead.ipPrefix}` : 'Network unavailable'}</small></td>
-                        <td data-label="Intent and attribution"><strong>{friendlyLabel(lead.source)}</strong><small>{lead.utmCampaign ? `Campaign: ${lead.utmCampaign}` : lead.utmSource ? `Source: ${lead.utmSource}` : 'Direct / untagged'}</small><details><summary>Attribution</summary><small>{lead.landingPage || 'No landing page'}</small><small>{lead.referrer || 'No referrer'}</small></details></td>
-                        <td data-label="Score"><strong>{lead.leadScore}/100</strong><small>{lead.leadScore >= 70 ? 'High intent' : lead.leadScore >= 50 ? 'Warm' : 'Early stage'}</small></td>
-                        <td data-label="Follow-up"><select aria-label="Funnel stage" value={leadDrafts[lead.id]?.leadStatus ?? lead.leadStatus} onChange={(event) => setLeadDrafts((current) => ({ ...current, [lead.id]: { leadStatus: event.target.value, notes: current[lead.id]?.notes ?? lead.notes } }))}><option value="new">New</option><option value="contacted">Contacted</option><option value="qualified">Qualified</option><option value="booked">Booked</option><option value="not_interested">Not interested</option></select><textarea aria-label="Follow-up notes" value={leadDrafts[lead.id]?.notes ?? lead.notes} onChange={(event) => setLeadDrafts((current) => ({ ...current, [lead.id]: { leadStatus: current[lead.id]?.leadStatus ?? lead.leadStatus, notes: event.target.value } }))} placeholder="Follow-up notes" /><button disabled={saving} onClick={() => void updateLead(lead.id, lead.leadStatus, lead.notes)} type="button">Save</button><button className="admin-secondary-action" onClick={() => { setSelectedClientId(lead.id); openSection("clients"); }} type="button">{lead.hasPortal ? "Edit / portal ✓" : "Edit details & portal"}</button></td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-                {filteredLeads.length > visibleLeads.length ? <div className="share-row"><button className="secondary" onClick={() => setShowAllLeads(true)} type="button">Show all {filteredLeads.length} leads</button></div> : null}
-              </div>
-            ) : leads.length > 0 ? (
-              <div className="empty-state compact">
-                <strong>No leads match your search or filters.</strong>
-                <p>Clear the search, or choose All stages.</p>
-              </div>
-            ) : (
-              <div className="empty-state compact">
-                <strong>No leads captured yet.</strong>
-                <p>Leads appear here when visitors submit their contact on the therapist directory page.</p>
-              </div>
-            )}
-          </article>
+          </div>
+        </article>
 
-          {/* ── CREATE THERAPIST PANEL ── */}
-          <article className="admin-panel wide" id="create-therapist">
-            <div className="admin-panel-head">
-              <div>
-                <span>Account and profile</span>
-                <h2>Create therapist login</h2>
+        <article className="admin-panel" id="messages">
+          <div className="dash-head">
+            <Segmented label="Inquiries shown" onChange={setMessageFilter} options={[{ value: "active", label: `Active ${activeMessages.length}` }, { value: "done", label: "Closed or spam" }]} value={messageFilter} />
+          </div>
+          {shownMessages.length ? <ul className="dash-rows">{shownMessages.map((message) => {
+            const open = openInquiryId === message.id;
+            return (
+              <FoldRow
+                below={open ? renderInquiry(message) : null}
+                cols={[message.preferredTime ? <><small>Asked for</small>{message.preferredTime}</> : null, message.suggestedTherapistName ? <><small>Therapist</small>{message.suggestedTherapistName}</> : null]}
+                key={message.id}
+                lead={<Avatar name={message.name} />}
+                onToggle={() => setOpenInquiryId(open ? "" : message.id)}
+                open={open}
+                status={<><Status tone={INQUIRY_TONES[message.status.toLowerCase()]}>{friendlyLabel(message.status)}</Status><small>{shortDate(message.createdAt)}</small></>}
+                title={message.name}
+              >
+                <small className="clip">{message.topic || "General website inquiry"}</small>
+              </FoldRow>
+            );
+          })}</ul> : (
+            <Empty title={messages.length === 0 ? "No contact messages yet" : messageFilter === "active" ? "No inquiries waiting" : "No closed inquiries"}>
+              {messages.length > 0 && messageFilter === "active" ? "Everything is answered. Older inquiries are under Closed or spam." : "Booking requests and contact form messages appear here."}
+            </Empty>
+          )}
+          {overview.heardFrom?.length ? <div className="dash-list-foot"><p className="inquiry-heard"><strong>How bookings heard about us (last 90 days):</strong> {overview.heardFrom.map((item) => `${item.label} ${item.count}`).join(" · ")}</p></div> : null}
+        </article>
+
+        <AppointmentsPanel
+          appointments={appointments}
+          onOpenClients={() => openSection("clients")}
+          onOpenInquiry={(appointmentId) => openInquiry(messages.find((message) => message.appointmentId === appointmentId))}
+          onPaymentSaved={async (message, warning) => { await loadOverview(); setNotice(message); setError(warning); }}
+          onUpdate={updateAppointment}
+          saving={saving}
+          token={session?.access_token}
+        />
+        <ReferralConsole onCount={setReferralsWaiting} token={session?.access_token} />
+        <ClientManager leads={leads} onSaved={() => loadOverview()} onSelect={setSelectedClientId} selectedId={selectedClientId} token={session?.access_token} />
+        <TreatmentPlans active={activeSection === "treatment-plans"} />
+
+        <article className="admin-panel" id="leads">
+          <div className="dash-head">
+            <div><h2>People who left their contact</h2><p>{leads.length ? `${convertedLeads} of ${leads.length} became bookings (${Math.round((convertedLeads / leads.length) * 100)}%)` : "From the therapist directory page"}</p></div>
+            <div className="dash-tools">
+              <label className="dash-search"><span className="dash-sr">Search leads</span><input onChange={(event) => setLeadSearch(event.target.value)} placeholder="Name, contact, city or campaign" type="search" value={leadSearch} /></label>
+              <label><span className="dash-sr">Contact method</span><select onChange={(event) => setLeadsFilter(event.target.value as typeof leadsFilter)} value={leadsFilter}><option value="all">Any contact</option><option value="email">Email</option><option value="whatsapp">WhatsApp</option></select></label>
+            </div>
+          </div>
+          {leads.length ? <div className="dash-filter-row"><Segmented label="Stage" onChange={setLeadStatusFilter} options={[{ value: "all", label: "All" }, ...LEAD_STAGES.map(([value, label]) => ({ value: value as string, label: value === "new" && newLeads ? `${label} ${newLeads}` : label }))]} value={leadStatusFilter} /></div> : null}
+          {visibleLeads.length ? <ul className="dash-rows">{visibleLeads.map((lead, index) => {
+            const open = openLeadId === lead.id;
+            return (
+              <FoldRow
+                below={open ? renderLead(lead) : null}
+                cols={[<>{[lead.city, lead.countryCode].filter(Boolean).join(", ") || "Location unknown"}</>, <>{lead.utmCampaign || friendlyLabel(lead.source)}</>]}
+                key={lead.id}
+                lead={<Avatar name={lead.name || lead.contactValue} />}
+                onToggle={() => setOpenLeadId(open ? "" : lead.id)}
+                open={open}
+                status={<><Status tone={LEAD_TONES[lead.leadStatus]}>{friendlyLabel(lead.leadStatus)}</Status><small>{lead.leadScore >= 70 ? "High intent" : lead.leadScore >= 50 ? "Warm" : "Early stage"} · {lead.leadScore}</small></>}
+                title={lead.name || `Lead ${filteredLeads.length - index}`}
+              >
+                <small>{lead.contactValue}</small>
+                <small>{shortDate(lead.createdAt)}</small>
+              </FoldRow>
+            );
+          })}</ul> : <Empty title={leads.length ? "No leads match" : "No leads yet"}>{leads.length ? "Clear the search, or choose All." : "Leads appear here when visitors submit their contact on the therapist directory page."}</Empty>}
+          {filteredLeads.length > visibleLeads.length ? <div className="dash-list-foot"><button className="secondary" onClick={() => setShowAllLeads(true)} type="button">Show all {filteredLeads.length} leads</button></div> : null}
+        </article>
+
+        <article className="admin-panel" id="therapists">
+          {therapists.length ? <ul className="dash-rows">{therapists.map(renderTherapist)}</ul> : <Empty title="No therapists are live">Approve a therapist profile to publish it on the website.</Empty>}
+        </article>
+
+        <article className="admin-panel dash-stack" id="approvals">
+          <section className="dash-card">
+            <div className="dash-head"><div><h2>Waiting for approval</h2><p>These profiles are not on the website yet.</p></div></div>
+            {waitingTherapists.length ? <ul className="dash-rows">{waitingTherapists.map(renderTherapist)}</ul> : <Empty title="No approvals waiting">New therapist profiles appear here before they go live.</Empty>}
+          </section>
+          {offlineTherapists.length ? <section className="dash-card"><div className="dash-head"><h2>Hidden and rejected</h2></div><ul className="dash-rows">{offlineTherapists.map(renderTherapist)}</ul></section> : null}
+        </article>
+
+        <article className="admin-panel dash-stack" id="profile-changes">
+          {pendingEdits.map((change) => (
+            <section className="dash-card" key={change.id}>
+              <div className="dash-head"><div><h2>{change.therapistName}</h2><p>{plural(Object.keys(change.changes).length, "field")} changed · {change.createdAt ? whenLabel(change.createdAt) : "Submitted"}</p></div></div>
+              <dl className="profile-diff">
+                {Object.entries(change.changes).map(([field, next]) => <ProfileDiffRow before={change.current?.[field]} field={field} key={field} name={change.therapistName} next={next} />)}
+              </dl>
+              <div className="dash-actions dash-foot">
+                <button disabled={saving} onClick={() => confirmAction(`Approve and publish ${change.therapistName}'s pending profile edits?`, () => void reviewProfileChange(change.id, "approve"))} type="button">Approve and publish</button>
+                <button className="danger-text" disabled={saving} onClick={() => confirmAction(`Decline the pending profile edits from ${change.therapistName}?`, () => void reviewProfileChange(change.id, "decline"))} type="button">Decline</button>
               </div>
-            </div>
-            <div className="workflow-strip" aria-label="Therapist onboarding steps">
-              <div><span>01</span><strong>Set login</strong><small>Email and temporary password</small></div>
-              <div><span>02</span><strong>Add profile</strong><small>Details and device photo</small></div>
-              <div><span>03</span><strong>Share sign-in</strong><small>Send the secure sign-in page</small></div>
-            </div>
+            </section>
+          ))}
+          {pendingEdits.length ? null : <section className="dash-card"><Empty title="No profile edits waiting">When a therapist changes their public profile, you review it here first.</Empty></section>}
+        </article>
+
+        <article className="admin-panel" id="create-therapist">
+          <div className="dash-head"><div><h2>Create therapist login</h2><p>Set their email and a temporary password, then share the sign-in page with them.</p></div></div>
             {lastCreatedTherapist ? (
               <div className="credential-success">
                 <div>
@@ -1545,8 +1648,9 @@ export function AdminConsole() {
                   placeholder="At least 8 characters"
                 />
                 <small>At least 8 characters, with a letter and a number. Copy it before you save, then share it with the therapist privately.</small>
-                <button className="admin-secondary-action" onClick={() => updateTherapistField("password", temporaryPassword())} type="button">Suggest a password</button>
+                <button className="secondary" onClick={() => updateTherapistField("password", temporaryPassword())} type="button">Suggest a password</button>
               </label>
+              <div className="wide-field client-form-head"><h3>Public profile</h3><p className="account-muted">The therapist can complete this later. Nothing is public until you approve it.</p></div>
               <label>
                 Title
                 <input
@@ -1649,302 +1753,154 @@ export function AdminConsole() {
                 {saving ? "Saving..." : "Create pending profile"}
               </button>
             </form>
-          </article>
+        </article>
 
-          <article className="admin-panel wide" id="approvals">
-            <div className="admin-panel-head">
-              <div>
-                <span>Approval queue</span>
-                <h2>Therapist profiles waiting for admin</h2>
+        <article className="admin-panel" id="availability">
+          <div className="dash-head">
+            <div><h2>Therapist time slots</h2><p>All times are Pakistan time.</p></div>
+            {pendingSlots.length > 1 ? <button disabled={saving} onClick={() => confirmAction(`Approve all ${pendingSlots.length} waiting slots?`, () => void approveAllSlots(pendingSlots.map((slot) => slot.id)))} type="button">Approve all {pendingSlots.length}</button> : null}
+          </div>
+          {overview.availabilityError ? <p className="admin-error">{overview.availabilityError}</p> : null}
+          {visibleSlots.length ? <ul className="dash-rows">{visibleSlots.map((slot) => (
+            <Row
+              actions={slot.isBooked ? null : <>
+                {slot.approvalStatus === "pending" ? <button disabled={saving} onClick={() => void reviewAvailability(slot.id, "approve")} type="button">Approve</button> : null}
+                <PopMenu disabled={saving} label={`More for ${slot.therapistName}, ${slotTimes(slot.startsAt, slot.endsAt)}`}>
+                  {slot.approvalStatus === "declined" ? <button onClick={() => void reviewAvailability(slot.id, "approve")} type="button">Approve</button> : null}
+                  {slot.approvalStatus === "approved" ? null : <button onClick={() => confirmAction(`Override conflict checks and approve this slot for ${slot.therapistName}?`, () => void reviewAvailability(slot.id, "approve", true))} type="button">Approve even if it overlaps</button>}
+                  {slot.approvalStatus === "declined" ? null : <button className="danger" onClick={() => confirmAction(
+                    slot.approvalStatus === "approved" ? `Close this approved time of ${slot.therapistName}? Clients can no longer book it.` : `Decline this availability submission from ${slot.therapistName}?`,
+                    () => void reviewAvailability(slot.id, "decline"),
+                  )} type="button">{slot.approvalStatus === "approved" ? "Close this time" : "Decline"}</button>}
+                </PopMenu>
+              </>}
+              key={slot.id}
+              lead={<DateTile iso={slot.startsAt} zone="Asia/Karachi" />}
+              status={<Status tone={slot.isBooked ? "info" : REVIEW_TONES[slot.approvalStatus]}>{slot.isBooked ? "Booked" : slot.approvalStatus === "pending" ? "Waiting for you" : friendlyLabel(slot.approvalStatus)}</Status>}
+              title={slot.therapistName}
+            >
+              <small>{slotTimes(slot.startsAt, slot.endsAt)}</small>
+              {slot.slotType === "blocked" ? <small>Blocked time</small> : null}
+            </Row>
+          ))}</ul> : overview.availabilityError ? null : <Empty title="No availability submitted">Times that therapists send for approval appear here.</Empty>}
+          {sortedSlots.length > visibleSlots.length ? <div className="dash-list-foot"><button className="secondary" onClick={() => setShowAllSlots(true)} type="button">Show all {sortedSlots.length} slots</button></div> : null}
+        </article>
+
+        <ReviewsPanel active={activeSection === "reviews"} />
+        <ClinicEarnings active={activeSection === "earnings"} />
+
+        <article className="admin-panel dash-stack" id="blog">
+          {/* The form stays in place while hidden, so typed text is kept. */}
+          <section className="dash-card" hidden={!postFormOpen}>
+            <div className="dash-head"><h2>{editingPostId ? "Edit post" : "New post"}</h2></div>
+            <form className="admin-form-grid" onSubmit={saveBlogPost}>
+              <label>
+                Title
+                <input
+                  value={blogForm.title}
+                  onChange={(event) => updateBlogField("title", event.target.value)}
+                  placeholder="How therapy matching works"
+                />
+              </label>
+              <label>
+                Slug
+                <input
+                  value={blogForm.slug}
+                  onChange={(event) => updateBlogField("slug", event.target.value)}
+                  placeholder="therapy-matching"
+                />
+              </label>
+              <label>
+                Featured image
+                {blogForm.imageUrl ? <Image alt="Featured image preview" height={90} src={blogForm.imageUrl} style={{ borderRadius: 10, objectFit: "cover" }} unoptimized width={160} /> : null}
+                <input
+                  accept="image/jpeg,image/png,image/webp"
+                  disabled={uploading}
+                  onChange={(event) => {
+                    const file = event.target.files?.[0];
+                    event.target.value = "";
+                    if (!file) return;
+                    void uploadImage(file, "blog-image")
+                      .then((url) => {
+                        if (url) updateBlogField("imageUrl", url);
+                      })
+                      .catch((err) => setError(err instanceof Error ? err.message : "Upload failed."));
+                  }}
+                  type="file"
+                />
+                <small>{uploading ? "Uploading image…" : blogForm.imageUrl ? "Image ready. Choose another file to replace it." : "Choose a JPG, PNG, or WebP image."}</small>
+              </label>
+              <label>
+                Status
+                <select
+                  value={blogForm.status}
+                  onChange={(event) => updateBlogField("status", event.target.value)}
+                >
+                  <option value="draft">Draft</option>
+                  <option value="published">Published</option>
+                </select>
+              </label>
+              <label className="wide-field">
+                Excerpt
+                <textarea
+                  value={blogForm.excerpt}
+                  onChange={(event) => updateBlogField("excerpt", event.target.value)}
+                  placeholder="Short summary shown on the landing page."
+                />
+              </label>
+              <label className="wide-field">
+                Body
+                <textarea
+                  value={blogForm.body}
+                  onChange={(event) => updateBlogField("body", event.target.value)}
+                  placeholder="Write the article here."
+                />
+                <small>To credit a clinician who wrote or reviewed this article, start with “Written by: [Name](/therapists/profile-slug)” or “Clinically reviewed by: [Name](/therapists/profile-slug)” on its own line. Use their actual profile link.</small>
+              </label>
+              <div className="share-row wide-field">
+                <button disabled={saving || uploading || !blogForm.title.trim() || (blogForm.status === "published" && !blogForm.body.trim())} type="submit">
+                  {saving ? "Saving..." : editingPostId ? "Save changes" : blogForm.status === "published" ? "Publish post" : "Save draft"}
+                </button>
+                <button className="secondary" disabled={saving} onClick={() => closePostForm(Boolean(editingPostId))} type="button">{editingPostId ? "Cancel editing" : "Close"}</button>
               </div>
-            </div>
-            <div className="admin-list">
-              {waitingTherapists.map((therapist) => renderUnpublishedTherapist(therapist))}
-              {waitingTherapists.length === 0 ? (
-                <div className="empty-state compact">
-                  <strong>No therapist approvals waiting.</strong>
-                  <p>Created therapist profiles will appear here before going live.</p>
-                </div>
-              ) : null}
-            </div>
-            {offlineTherapists.length ? <>
-              <div className="therapist-section-heading slot-list-heading"><span>Not on the website</span><h3>Hidden and rejected profiles</h3></div>
-              <div className="admin-list">{offlineTherapists.map((therapist) => renderUnpublishedTherapist(therapist))}</div>
-            </> : null}
-          </article>
+            </form>
+          </section>
+          <section className="dash-card">
+            <div className="dash-head"><div><h2>Journal posts</h2></div>{postFormOpen ? null : <button onClick={() => setPostFormOpen(true)} type="button">New post</button>}</div>
+            {blogPosts.length ? <ul className="dash-rows">{blogPosts.map((post) => (
+              <Row
+                actions={<>
+                  <button
+                    className="secondary"
+                    disabled={saving}
+                    onClick={() => {
+                      if (blogForm.title.trim() && post.id !== editingPostId && !window.confirm("Replace the unsaved text in the form above?")) return;
+                      setEditingPostId(post.id);
+                      setBlogForm({ title: post.title, slug: post.slug, excerpt: post.excerpt, body: post.body ?? "", imageUrl: post.imageUrl, status: post.status === "published" ? "published" : "draft" });
+                      setPostFormOpen(true);
+                      window.scrollTo({ top: 0 });
+                    }}
+                    type="button"
+                  >Edit</button>
+                  <PopMenu disabled={saving} label={`More for ${post.title}`}>
+                    {post.status === "published"
+                      ? <button onClick={() => confirmAction(`Remove “${post.title}” from the public site and move it to drafts?`, () => void updateBlogPost(post.id, "draft"))} type="button">Move to draft</button>
+                      : <button onClick={() => confirmAction(`Publish “${post.title}” on the public website?`, () => void updateBlogPost(post.id, "publish"))} type="button">Publish</button>}
+                  </PopMenu>
+                </>}
+                key={post.id}
+                status={<Status tone={post.status === "published" ? "ok" : "neutral"}>{friendlyLabel(post.status)}</Status>}
+                title={post.title}
+              >
+                <small className="clip">{post.excerpt}</small>
+                {post.fromUx4u ? <small>Written in UX4U. Change it there: the next update from UX4U replaces changes made here.</small> : null}
+              </Row>
+            ))}</ul> : <Empty title="No journal posts yet">Write a draft or publish a wellbeing post.</Empty>}
+          </section>
+        </article>
 
-          <article className="admin-panel wide" id="profile-changes">
-            <div className="admin-panel-head">
-              <div>
-                <span>Therapist-originated edits</span>
-                <h2>Pending public profile changes</h2>
-              </div>
-            </div>
-            <div className="admin-list">
-              {pendingProfileChanges
-                .filter((change) => change.status === "pending")
-                .map((change) => (
-                  <div key={change.id}>
-                    <strong>{change.therapistName}</strong>
-                    <small>{Object.keys(change.changes).length} {Object.keys(change.changes).length === 1 ? "field" : "fields"} changed · {change.createdAt ? whenLabel(change.createdAt) : "Submitted"}</small>
-                    <dl className="profile-diff">
-                      {Object.entries(change.changes).map(([field, next]) => (
-                        <ProfileDiffRow before={change.current?.[field]} field={field} key={field} name={change.therapistName} next={next} />
-                      ))}
-                    </dl>
-                    <div className="admin-actions">
-                      <button
-                        className="primary-action"
-                        disabled={saving}
-                        onClick={() => confirmAction(
-                          `Approve and publish ${change.therapistName}'s pending profile edits?`,
-                          () => void reviewProfileChange(change.id, "approve"),
-                        )}
-                        type="button"
-                      >
-                        Approve and publish
-                      </button>
-                      <button
-                        className="danger-link"
-                        disabled={saving}
-                        onClick={() => confirmAction(
-                          `Decline the pending profile edits from ${change.therapistName}?`,
-                          () => void reviewProfileChange(change.id, "decline"),
-                        )}
-                        type="button"
-                      >
-                        Decline
-                      </button>
-                    </div>
-                  </div>
-                ))}
-              {pendingProfileChanges.filter((change) => change.status === "pending").length === 0 ? (
-                <div className="empty-state compact">
-                  <strong>No therapist edits waiting.</strong>
-                  <p>Therapist dashboard submissions will appear here before public publication.</p>
-                </div>
-              ) : null}
-            </div>
-          </article>
-
-          <AppointmentsPanel
-            appointments={appointments}
-            onOpenClients={() => openSection("clients")}
-            onPaymentSaved={async (message, warning) => { await loadOverview(); setNotice(message); setError(warning); }}
-            onUpdate={updateAppointment}
-            saving={saving}
-            token={session?.access_token}
-          />
-
-          <TreatmentPlans active={activeSection === "treatment-plans"} />
-          <ClinicEarnings active={activeSection === "earnings"} />
-
-          <article className="admin-panel wide" id="therapists">
-            <div className="admin-panel-head">
-              <div>
-                <span>Live website</span>
-                <h2>Published therapists</h2>
-              </div>
-            </div>
-            <div className="admin-list">
-              {therapists.map((therapist) => (
-                <div className="admin-therapist-record" key={therapist.id}>
-                  <strong>{therapist.name}</strong>
-                  <p>{therapist.role}</p>
-                  <small>{therapist.focus}</small>
-                  <em>{therapist.status}</em>
-                  <div className="admin-actions">
-                    <button disabled={saving} onClick={() => startTherapistEdit(therapist)} type="button">
-                      Edit profile &amp; login
-                    </button>
-                    <button
-                      className="danger-link"
-                      disabled={saving}
-                      onClick={() => confirmAction(
-                        `Hide ${therapist.name} from the public directory?`,
-                        () => void updateTherapist(therapist.id, "hide"),
-                      )}
-                      type="button"
-                    >
-                      Hide from site
-                    </button>
-                    <button className="danger-link destructive-action" disabled={saving} onClick={() => confirmAction(deleteWarning(therapist.name), () => void deleteTherapist(therapist.id))} type="button">
-                      Delete
-                    </button>
-                  </div>
-                  {renderTherapistEditor(therapist)}
-                </div>
-              ))}
-              {therapists.length === 0 ? (
-                <div className="empty-state compact">
-                  <strong>No therapists are live.</strong>
-                  <p>Approve a therapist profile to publish it on the landing page.</p>
-                </div>
-              ) : null}
-            </div>
-          </article>
-
-          <article className="admin-panel wide" id="messages">
-            <div className="admin-panel-head">
-              <div>
-                <span>Inquiry desk</span>
-                <h2>Client inquiries</h2>
-              </div>
-              <div className="dash-segmented" role="group" aria-label="Inquiries shown">
-                <button aria-pressed={messageFilter === "active"} onClick={() => setMessageFilter("active")} type="button">Active ({activeMessages.length})</button>
-                <button aria-pressed={messageFilter === "done"} onClick={() => setMessageFilter("done")} type="button">Closed or spam</button>
-              </div>
-            </div>
-            {overview.heardFrom?.length ? <p className="inquiry-heard"><strong>How bookings heard about us (last 90 days):</strong> {overview.heardFrom.map((item) => `${item.label} ${item.count}`).join(" · ")}</p> : null}
-            <div className="inquiry-list">
-              {shownMessages.map((message) => (
-                <article className="inquiry-card" key={message.id}>
-                  <header className="inquiry-card-head">
-                    <div className="inquiry-person">
-                      <span className="inquiry-avatar" aria-hidden="true">{message.name.trim().charAt(0).toUpperCase() || "?"}</span>
-                      <div>
-                        <strong>{message.name}</strong>
-                        {message.phone ? <a href={`tel:${message.phone.replace(/\s/g, "")}`}>{message.phone}</a> : null}
-                        {message.email ? <a href={`mailto:${message.email}`}>{message.email}</a> : null}
-                        {!message.phone && !message.email ? <small>No contact details given</small> : null}
-                      </div>
-                    </div>
-                    <div className="inquiry-card-meta">
-                      <span className={`inquiry-status status-${message.status.toLowerCase().replace("_", "-")}`}>{friendlyLabel(message.status)}</span>
-                      <time dateTime={message.createdAt}>{message.createdAt ? new Date(message.createdAt).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }) : "Date unavailable"}</time>
-                    </div>
-                  </header>
-
-                  <div className="inquiry-brief">
-                    <span>Inquiry</span>
-                    <p>{message.topic || "General website inquiry"}</p>
-                    {message.message && message.message !== message.topic ? <p className="inquiry-message">{message.message}</p> : null}
-                    {message.preferredLanguage || message.preferredTime ? <small>{[message.preferredLanguage ? `Language: ${message.preferredLanguage}` : "", message.preferredTime ? `Time: ${message.preferredTime}` : ""].filter(Boolean).join(" · ")}</small> : null}
-                    {heardFromLabel(message.source) ? <small>Heard about us: {heardFromLabel(message.source)}</small> : null}
-                    {message.suggestedTherapistName ? <small>Current match: {message.suggestedTherapistName}</small> : null}
-                    {message.coordinatorNote ? <small>Last note: {message.coordinatorNote}</small> : null}
-                  </div>
-
-                  <div className="inquiry-fields">
-                    <label>
-                      Therapist
-                      <select value={messageDraft(message.id).therapistId} onChange={(event) => updateMessageDraft(message.id, "therapistId", event.target.value)}>
-                        <option value="">Not assigned</option>
-                        {therapists.map((therapist) => <option key={therapist.id} value={therapist.id}>{therapist.name} — {therapist.status}</option>)}
-                        {pendingTherapists.filter((therapist) => therapist.id === messageDraft(message.id).therapistId).map((therapist) => <option key={therapist.id} value={therapist.id}>{therapist.name} — not on the website</option>)}
-                      </select>
-                    </label>
-                    <label>
-                      Available slot
-                      <select value={messageDraft(message.id).slotId} onChange={(event) => updateMessageDraft(message.id, "slotId", event.target.value)}>
-                        <option value="">Not selected</option>
-                        {availabilitySlots.filter((slot) => slot.approvalStatus === "approved" && slot.slotType === "available" && (!slot.isBooked || slot.id === messageDraft(message.id).slotId) && (!messageDraft(message.id).therapistId || slot.therapistId === messageDraft(message.id).therapistId)).slice(0, 60).map((slot) => (
-                          <option key={slot.id} value={slot.id}>{slot.therapistName} — {slotTimes(slot.startsAt, slot.endsAt)}{slot.isBooked ? " (held for this client)" : ""}</option>
-                        ))}
-                      </select>
-                    </label>
-                    <label>
-                      Status
-                      <select value={messageDraft(message.id).status} onChange={(event) => updateMessageDraft(message.id, "status", event.target.value)}>
-                        <option value="open">Open</option><option value="in_progress">In progress</option><option value="closed">Closed</option><option value="spam">Spam</option>
-                      </select>
-                    </label>
-                  </div>
-
-                  <details className="inquiry-notes">
-                    <summary>Coordinator notes &amp; payment</summary>
-                    <div>
-                      <label>Coordinator note<textarea value={messageDraft(message.id).note} onChange={(event) => updateMessageDraft(message.id, "note", event.target.value)} placeholder="Add a concise internal note…" /></label>
-                      <label>Extra payment note<textarea value={messageDraft(message.id).paymentInstructions} onChange={(event) => updateMessageDraft(message.id, "paymentInstructions", event.target.value)} placeholder="Optional. Clients already see the JazzCash steps." /></label>
-                    </div>
-                  </details>
-
-                  <div className="inquiry-actions">
-                    <span>Changes stay private until saved.</span>
-                    {isDone(message) ? (
-                      <button className="secondary-action" disabled={saving} onClick={() => void updateInquiry(message.id, "open")} type="button">Reopen</button>
-                    ) : (
-                      <button className="secondary-action" disabled={saving} onClick={() => void updateInquiry(message.id, "closed")} type="button">Close</button>
-                    )}
-                    {message.status.toLowerCase() === "spam" ? null : <button className="secondary-action" disabled={saving} onClick={() => confirmAction(`Mark the inquiry from ${message.name} as spam? A session request that is not booked yet is cancelled too.`, () => void updateInquiry(message.id, "spam"))} type="button">Spam</button>}
-                    <button disabled={saving} onClick={() => void updateInquiry(message.id)} type="button">Save changes</button>
-                    <button className="destructive-action" disabled={saving} onClick={() => confirmAction(`Permanently delete the inquiry from ${message.name}? Linked appointments will be retained. This cannot be undone.`, () => void deleteInquiry(message.id))} type="button">Delete</button>
-                  </div>
-                </article>
-              ))}
-              {shownMessages.length === 0 ? (
-                <div className="empty-state compact">
-                  <strong>{messages.length === 0 ? "No contact messages yet." : messageFilter === "active" ? "No inquiries waiting." : "No closed inquiries."}</strong>
-                  <p>{messages.length > 0 && messageFilter === "active" ? "Everything is answered. Older inquiries are under Closed or spam." : "Booking requests and contact form messages appear here."}</p>
-                </div>
-              ) : null}
-            </div>
-          </article>
-
-          <article className="admin-panel wide" id="availability">
-            <div className="admin-panel-head">
-              <div>
-                <span>Availability approval</span>
-                <h2>Therapist time slots</h2>
-                <small className="account-muted">All times are Pakistan time.</small>
-              </div>
-              {pendingSlots.length > 1 ? <button disabled={saving} onClick={() => confirmAction(`Approve all ${pendingSlots.length} waiting slots?`, () => void approveAllSlots(pendingSlots.map((slot) => slot.id)))} type="button">Approve all {pendingSlots.length}</button> : null}
-            </div>
-            <div className="admin-list">
-              {(showAllSlots ? sortedSlots : sortedSlots.slice(0, Math.max(FIRST_ROWS, pendingSlots.length))).map((slot) => (
-                <div key={slot.id}>
-                  <strong>{slot.therapistName}</strong>
-                  <p>{slotTimes(slot.startsAt, slot.endsAt)}</p>
-                  <small>{slot.slotType === "blocked" ? "Blocked time" : slot.isBooked ? "Booked" : "Free for sessions"}</small>
-                  <em>{friendlyLabel(slot.approvalStatus)}</em>
-                  {slot.isBooked ? null : <div className="admin-actions">
-                    {slot.approvalStatus === "approved" ? null : <button className="primary-action" disabled={saving} onClick={() => void reviewAvailability(slot.id, "approve")} type="button">
-                      Approve
-                    </button>}
-                    {slot.approvalStatus === "approved" ? null : <button
-                      disabled={saving}
-                      onClick={() => confirmAction(
-                        `Override conflict checks and approve this slot for ${slot.therapistName}?`,
-                        () => void reviewAvailability(slot.id, "approve", true),
-                      )}
-                      type="button"
-                    >
-                      Approve even if it overlaps
-                    </button>}
-                    {slot.approvalStatus === "declined" ? null : <button
-                      className="danger-link"
-                      disabled={saving}
-                      onClick={() => confirmAction(
-                        slot.approvalStatus === "approved" ? `Close this approved time of ${slot.therapistName}? Clients can no longer book it.` : `Decline this availability submission from ${slot.therapistName}?`,
-                        () => void reviewAvailability(slot.id, "decline"),
-                      )}
-                      type="button"
-                    >
-                      {slot.approvalStatus === "approved" ? "Close this time" : "Decline"}
-                    </button>}
-                  </div>}
-                </div>
-              ))}
-              {overview.availabilityError ? <p className="admin-error">{overview.availabilityError}</p> : null}
-              {availabilitySlots.length === 0 && !overview.availabilityError ? (
-                <div className="empty-state compact">
-                  <strong>No availability submitted.</strong>
-                  <p>Therapist recurring slots and blocked times will appear here for admin approval.</p>
-                </div>
-              ) : null}
-            </div>
-            {!showAllSlots && sortedSlots.length > Math.max(FIRST_ROWS, pendingSlots.length) ? <div className="share-row"><button className="secondary" onClick={() => setShowAllSlots(true)} type="button">Show all {sortedSlots.length} slots</button></div> : null}
-          </article>
-
-          <ReviewsPanel active={activeSection === "reviews"} />
-
-          <article className="admin-panel wide" id="site-settings">
-            <div className="admin-panel-head">
-              <div>
-                <span>Public website</span>
-                <h2>Contact and business details</h2>
-              </div>
-            </div>
+        <article className="admin-panel" id="site-settings">
+          <div className="dash-head"><div><h2>Contact and business details</h2><p>Shown to visitors on the public website.</p></div></div>
             <form className="admin-form-grid" onSubmit={saveContactSettings}>
               {overview.contactSettingsError ? (
                 <p className="admin-error wide-field">{overview.contactSettingsError}</p>
@@ -2017,142 +1973,8 @@ export function AdminConsole() {
                 {saving ? "Saving..." : "Publish contact settings"}
               </button>
             </form>
-          </article>
-
-          <article className="admin-panel wide" id="blog">
-            <div className="admin-panel-head">
-              <div>
-                <span>Blog</span>
-                <h2>{editingPostId ? "Edit post" : "Create and publish blog posts"}</h2>
-              </div>
-            </div>
-            <form className="admin-form-grid" onSubmit={saveBlogPost}>
-              <label>
-                Title
-                <input
-                  value={blogForm.title}
-                  onChange={(event) => updateBlogField("title", event.target.value)}
-                  placeholder="How therapy matching works"
-                />
-              </label>
-              <label>
-                Slug
-                <input
-                  value={blogForm.slug}
-                  onChange={(event) => updateBlogField("slug", event.target.value)}
-                  placeholder="therapy-matching"
-                />
-              </label>
-              <label>
-                Featured image
-                {blogForm.imageUrl ? <Image alt="Featured image preview" height={90} src={blogForm.imageUrl} style={{ borderRadius: 10, objectFit: "cover" }} unoptimized width={160} /> : null}
-                <input
-                  accept="image/jpeg,image/png,image/webp"
-                  disabled={uploading}
-                  onChange={(event) => {
-                    const file = event.target.files?.[0];
-                    event.target.value = "";
-                    if (!file) return;
-                    void uploadImage(file, "blog-image")
-                      .then((url) => {
-                        if (url) updateBlogField("imageUrl", url);
-                      })
-                      .catch((err) => setError(err instanceof Error ? err.message : "Upload failed."));
-                  }}
-                  type="file"
-                />
-                <small>{uploading ? "Uploading image…" : blogForm.imageUrl ? "Image ready. Choose another file to replace it." : "Choose a JPG, PNG, or WebP image."}</small>
-              </label>
-              <label>
-                Status
-                <select
-                  value={blogForm.status}
-                  onChange={(event) => updateBlogField("status", event.target.value)}
-                >
-                  <option value="draft">Draft</option>
-                  <option value="published">Published</option>
-                </select>
-              </label>
-              <label className="wide-field">
-                Excerpt
-                <textarea
-                  value={blogForm.excerpt}
-                  onChange={(event) => updateBlogField("excerpt", event.target.value)}
-                  placeholder="Short summary shown on the landing page."
-                />
-              </label>
-              <label className="wide-field">
-                Body
-                <textarea
-                  value={blogForm.body}
-                  onChange={(event) => updateBlogField("body", event.target.value)}
-                  placeholder="Write the article here."
-                />
-                <small>To credit a clinician who wrote or reviewed this article, start with “Written by: [Name](/therapists/profile-slug)” or “Clinically reviewed by: [Name](/therapists/profile-slug)” on its own line. Use their actual profile link.</small>
-              </label>
-              <div className="share-row wide-field">
-                <button disabled={saving || uploading || !blogForm.title.trim() || (blogForm.status === "published" && !blogForm.body.trim())} type="submit">
-                  {saving ? "Saving..." : editingPostId ? "Save changes" : blogForm.status === "published" ? "Publish post" : "Save draft"}
-                </button>
-                {editingPostId ? <button className="secondary" disabled={saving} onClick={() => { setEditingPostId(""); setBlogForm(blankBlogForm); }} type="button">Cancel editing</button> : null}
-              </div>
-            </form>
-            <div className="admin-list">
-              {blogPosts.map((post) => (
-                <div key={post.id}>
-                  <strong>{post.title}</strong>
-                  <p>{post.excerpt}</p>
-                  <small>{post.slug}</small>
-                  <em>{friendlyLabel(post.status)}</em>
-                  {post.fromUx4u ? <small>Written in UX4U. Change it there: the next update from UX4U replaces changes made here.</small> : null}
-                  <div className="admin-actions">
-                    <button
-                      disabled={saving}
-                      onClick={() => {
-                        if (blogForm.title.trim() && post.id !== editingPostId && !window.confirm("Replace the unsaved text in the form above?")) return;
-                        setEditingPostId(post.id);
-                        setBlogForm({ title: post.title, slug: post.slug, excerpt: post.excerpt, body: post.body ?? "", imageUrl: post.imageUrl, status: post.status === "published" ? "published" : "draft" });
-                        document.getElementById("blog")?.scrollIntoView({ block: "start" });
-                      }}
-                      type="button"
-                    >
-                      Edit
-                    </button>
-                    {post.status === "published" ? null : <button
-                      className="primary-action"
-                      disabled={saving}
-                      onClick={() => confirmAction(
-                        `Publish “${post.title}” on the public website?`,
-                        () => void updateBlogPost(post.id, "publish"),
-                      )}
-                      type="button"
-                    >
-                      Publish
-                    </button>}
-                    {post.status === "published" ? <button
-                      disabled={saving}
-                      onClick={() => confirmAction(
-                        `Remove “${post.title}” from the public site and move it to drafts?`,
-                        () => void updateBlogPost(post.id, "draft"),
-                      )}
-                      type="button"
-                    >
-                      Move to draft
-                    </button> : null}
-                  </div>
-                </div>
-              ))}
-              {blogPosts.length === 0 ? (
-                <div className="empty-state compact">
-                  <strong>No blog posts yet.</strong>
-                  <p>Create a draft or published wellbeing post with a relevant image.</p>
-                </div>
-              ) : null}
-            </div>
-          </article>
-
-        </section>
+        </article>
       </section>
-    </main>
+    </DashboardShell>
   );
 }

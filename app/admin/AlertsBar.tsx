@@ -1,6 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { DashboardIcon } from "../components/DashboardIcon";
+import { PopMenu } from "../components/DashboardUI";
 
 type State = "loading" | "setup" | "unsupported" | "iphone" | "blocked" | "off" | "on";
 
@@ -96,13 +98,14 @@ export default function AlertsBar({ quietWhenOn }: { quietWhenOn: boolean }) {
   if (state === "loading" || (state === "on" && quietWhenOn && !message)) return null;
   return (
     <section aria-label="New request alerts" className="admin-alerts">
+      <DashboardIcon name="bell" />
       <div>
         <strong>{state === "on" ? "Alerts are on for this device" : "Get an alert when a new request arrives"}</strong>
         <p>{TEXT[state]}</p>
         {message ? <p className={message.bad ? "is-bad" : undefined} role={message.bad ? "alert" : "status"}>{message.text}</p> : null}
       </div>
-      {state === "off" ? <button className="primary-action" disabled={busy} onClick={() => void turnOn()} type="button">{busy ? "Turning on…" : "Turn on alerts"}</button> : null}
-      {state === "on" ? <div className="admin-actions"><button disabled={busy} onClick={() => void test()} type="button">Send a test</button><button disabled={busy} onClick={() => void turnOff()} type="button">Turn off</button></div> : null}
+      {state === "off" ? <button disabled={busy} onClick={() => void turnOn()} type="button">{busy ? "Turning on…" : "Turn on alerts"}</button> : null}
+      {state === "on" ? <PopMenu disabled={busy} label="Alert settings"><button onClick={() => void test()} type="button">Send a test</button><button onClick={() => void turnOff()} type="button">Turn off on this device</button></PopMenu> : null}
     </section>
   );
 }

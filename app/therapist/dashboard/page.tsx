@@ -5,15 +5,16 @@ import Image from "next/image";
 import { THERAPIST_COUNTRIES, countryFlag } from "../../countries";
 import AvailabilityPanel, { type SaveFn, type Slot } from "./AvailabilityPanel";
 import ClinicalWorkspace from "./ClinicalWorkspace";
-import EarningsPanel, { type Earnings } from "./EarningsPanel";
+import EarningsPanel, { shareThisMonth, type Earnings } from "./EarningsPanel";
 import ReferralInbox from "./ReferralInbox";
-import SessionsPanel, { splitSessions, type Appointment } from "./SessionsPanel";
-import TherapistGuide, { TherapistChecklist, type GuideStatus } from "./TherapistGuide";
-import { DashboardIcon, type DashboardIconName } from "../../components/DashboardIcon";
-import { DashboardNav } from "../../components/DashboardNav";
+import SessionsPanel, { needsNote, needsOutcome, SessionStatus, splitSessions, type Appointment } from "./SessionsPanel";
+import TherapistGuide, { type GuideStatus } from "./TherapistGuide";
+import { DashboardShell, type DashboardNavItem } from "../../components/DashboardShell";
+import { DateTile, Empty, Row, StatStrip, TaskRow } from "../../components/DashboardUI";
 import { PasswordInput } from "../../components/PasswordInput";
 import { useKeepSignedIn } from "../../components/useKeepSignedIn";
 import { whenLabel } from "../../dashboard-format";
+import { formatInZone } from "../../session-utils";
 import { feeLabel, splitFee, THERAPIST_SHARE_PERCENT } from "../../fee-split";
 import { useNow, useOnReturn } from "../../use-now";
 
@@ -88,21 +89,20 @@ type TherapistSection =
   | "security"
   | "guide";
 
-const therapistSections: Array<{ id: TherapistSection; label: string; tabLabel?: string; icon: DashboardIconName }> = [
+const navigation: Array<DashboardNavItem<TherapistSection>> = [
   { id: "overview", label: "Overview", icon: "home" },
-  { id: "profile", label: "Profile", icon: "person" },
+  { id: "appointments", label: "Sessions", icon: "calendar" },
+  { id: "referrals", label: "Referrals", icon: "inbox" },
+  { id: "clinical-records", label: "Client records", tabLabel: "Records", icon: "clipboard" },
   { id: "availability", label: "Availability", icon: "clock" },
-  { id: "appointments", label: "Appointments", tabLabel: "Sessions", icon: "calendar" },
-  { id: "earnings", label: "Earnings", icon: "card" },
-  { id: "referrals", label: "Referral inbox", tabLabel: "Referrals", icon: "inbox" },
-  { id: "reviews", label: "Review queue", icon: "check" },
-  { id: "clinical-records", label: "Clinical records", tabLabel: "Records", icon: "clipboard" },
-  { id: "security", label: "Account & security", icon: "lock" },
-  { id: "guide", label: "Guide & ground rules", tabLabel: "Guide", icon: "document" },
+  { id: "earnings", label: "Earnings", icon: "card", group: "Your practice" },
+  { id: "profile", label: "Public profile", icon: "person", group: "Your practice", tabs: [{ id: "profile", label: "Edit profile" }, { id: "reviews", label: "Submitted changes" }] },
+  { id: "guide", label: "Guide", icon: "document", group: "Your practice" },
+  { id: "security", label: "Sign-in and security", icon: "lock", inAccountMenu: true },
 ];
 
 function isTherapistSection(value: string): value is TherapistSection {
-  return therapistSections.some((section) => section.id === value);
+  return navigation.some((item) => item.id === value || item.tabs?.some((tab) => tab.id === value));
 }
 
 const blankForm: ProfileForm = {
@@ -210,6 +210,7 @@ export default function TherapistDashboard() {
   const [newEmail, setNewEmail] = useState("");
   const [account, setAccount] = useState<{ email: string; pendingEmail: string; lastSignInAt: string } | null>(null);
   const now = useNow();
+  const [referralsToReview, setReferralsToReview] = useState(0);
   // Refreshing the dashboard must not replace profile text that has not been sent yet.
   const profileEdited = useRef(false);
   const [loading, setLoading] = useState(true);
@@ -299,7 +300,7 @@ export default function TherapistDashboard() {
     setError("");
     setNotice("");
     window.history.pushState(null, "", `#${section}`);
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    window.scrollTo({ top: 0 });
   }
 
   async function polishBio() {
@@ -532,11 +533,13 @@ export default function TherapistDashboard() {
   const waitingLabels = changedFields(waitingForm, liveForm);
   const editedLabels = changedFields(form, waitingForm);
   const pendingLabels = changedFields(form, liveForm);
-  const activeSectionLabel =
-    therapistSections.find((section) => section.id === activeSection)?.label ?? "Overview";
   const pendingReviewCount = changeRequests.filter((request) => request.status === "pending").length;
   const openSlotCount = slots.filter((slot) => !slot.isBooked && slot.slotType !== "blocked" && slot.approvalStatus === "approved").length;
-  const upcomingCount = splitSessions(appointments, now).upcoming.length;
+  const { upcoming, past } = splitSessions(appointments, now);
+  const next = upcoming[0];
+  const toRecord = past.filter(needsOutcome);
+  const toWrite = past.filter(needsNote);
+  const currency = therapist?.currency || "PKR";
   const guideStatus: GuideStatus = {
     hasPhoto: Boolean(therapist?.profile_image_url),
     hasBio: Boolean(therapist?.bio?.trim()),
@@ -544,98 +547,87 @@ export default function TherapistDashboard() {
     profileLive: Boolean(therapist?.is_active),
     pendingEdits: pendingReviewCount,
     openSlots: openSlotCount,
-    upcoming: upcomingCount,
-    notesToWrite: appointments.filter((item) => item.status === "completed" && !item.noteSigned).length,
+    upcoming: upcoming.length,
+    notesToWrite: appointments.filter(needsNote).length,
   };
 
+  const profileComplete = guideStatus.hasPhoto && guideStatus.hasBio && guideStatus.hasFee;
+  const waitingFor: Partial<Record<TherapistSection, number>> = { appointments: toRecord.length + toWrite.length, referrals: referralsToReview };
+  const nothingToDo = !toRecord.length && !toWrite.length && !referralsToReview && openSlotCount > 0 && profileComplete && guideStatus.profileLive;
+  const accountName = therapist?.full_name ?? session?.user?.email ?? "Therapist";
+
   return (
-    <main className="admin-shell therapist-shell dash" id="main-content" aria-busy={saving} data-active-section={activeSection}>
-      <DashboardNav
-        active={activeSection}
-        items={therapistSections.map((section) => ({
-          ...section,
-          count: section.id === "reviews" ? pendingReviewCount : section.id === "appointments" ? upcomingCount : 0,
-        }))}
-        label="Therapist dashboard sections"
-        onSelect={showSection}
-        onSignOut={signOut}
-        tabs={["overview", "appointments", "referrals", "clinical-records"]}
-      />
-
-      <section className="admin-content">
-        <header className="admin-topbar">
-          <div>
-            <span>Therapist dashboard</span>
-            <h1>{activeSection === "overview" ? therapist?.full_name ?? session?.user?.email ?? "Therapist" : activeSectionLabel}</h1>
-          </div>
-          <div className="admin-user-chip therapist-status-chip">
-            <span>{therapist?.is_active ? "●" : "○"}</span>
-            <div>
-              <strong>{therapist?.availability_status ?? (therapist?.is_active ? "Available" : "Profile hidden")}</strong>
-              <small>{therapist?.is_active ? "Public profile live" : friendlyLabel(therapist?.approval_status ?? "pending")}</small>
-            </div>
-          </div>
-        </header>
-
+    <DashboardShell
+      account={{ name: accountName, detail: therapist?.is_active ? `Profile live · ${therapist.availability_status ?? "Available"}` : `Profile hidden · ${friendlyLabel(therapist?.approval_status ?? "pending")}` }}
+      active={activeSection}
+      busy={saving}
+      className="therapist-shell"
+      items={navigation.map((item) => ({ ...item, count: waitingFor[item.id] }))}
+      label="Therapist dashboard"
+      onSelect={showSection}
+      onSignOut={signOut}
+      phoneTabs={["overview", "appointments", "referrals", "clinical-records"]}
+    >
         {error ? <p className="admin-error" role="alert">{error}</p> : null}
         {notice ? <p className="admin-notice inline" role="status">{notice}</p> : null}
 
-        {activeSection === "overview" ? <section className="admin-kpis therapist-kpis" aria-label="Therapist metrics">
-          <article>
-            <span>Upcoming</span>
-            <strong>{upcomingCount}</strong>
-            <p>scheduled sessions</p>
-          </article>
-          <article>
-            <span>Open slots</span>
-            <strong>{openSlotCount}</strong>
-            <p>approved and not booked</p>
-          </article>
-          <article>
-            <span>Pending edits</span>
-            <strong>{pendingReviewCount}</strong>
-            <p>waiting for review</p>
-          </article>
-          <article>
-            <span>Profile</span>
-            <strong>{therapist?.is_active ? "Live" : "Hidden"}</strong>
-            <p>directory status</p>
-          </article>
-        </section> : null}
-
         <section className="admin-grid">
-          <ReferralInbox onOpenSessions={() => showSection("appointments")} onWriteNote={writeNote} token={session?.access_token} />
-          <article className="admin-panel wide therapist-overview-panel" id="overview">
-            <div className="admin-panel-head">
-              <div>
-                <span>Workspace</span>
-                <h2>What would you like to do?</h2>
-              </div>
+          <article className="admin-panel dash-stack" id="overview">
+            <StatStrip items={[
+              { label: "Upcoming sessions", value: upcoming.length, onClick: () => showSection("appointments") },
+              { label: "Open slots", value: openSlotCount, onClick: () => showSection("availability") },
+              { label: "Your share this month", value: shareThisMonth(dashboard.earnings, currency, new Date(now)), onClick: () => showSection("earnings") },
+              { label: "Public profile", value: therapist?.is_active ? "Live" : "Hidden", onClick: () => showSection("profile") },
+            ]} label="At a glance" />
+
+            {next ? (
+              <section className="dash-next">
+                <DateTile iso={next.time} />
+                <div className="dash-next-main">
+                  <div className="dash-next-top"><small>Next session</small><SessionStatus status={next.status} /></div>
+                  <h2>{next.client}</h2>
+                  <p>{formatInZone(next.time)} · {next.durationMinutes} minutes</p>
+                  {next.clientTimezone ? <small>Client&apos;s time: {formatInZone(next.time, next.clientTimezone)}</small> : null}
+                </div>
+                <div className="dash-actions">
+                  {next.meetingUrl && next.status === "confirmed" ? <a href={next.meetingUrl} rel="noopener noreferrer" target="_blank">Start video session</a> : null}
+                  <button className="secondary" onClick={() => writeNote(next.id)} type="button">Open client record</button>
+                </div>
+              </section>
+            ) : null}
+
+            <div className="dash-split even">
+              <section className="dash-card">
+                <div className="dash-head"><h2>To do</h2></div>
+                {nothingToDo ? <p className="account-muted">You are all caught up.</p> : (
+                  <ul className="dash-tasks">
+                    {referralsToReview ? <TaskRow count={referralsToReview} detail="Accept the fit, or decline so the client can be rematched" icon="inbox" onClick={() => showSection("referrals")} title="Answer new referrals" /> : null}
+                    {toRecord.length ? <TaskRow count={toRecord.length} detail="Say whether each client attended" icon="check" onClick={() => showSection("appointments")} title="Record past sessions" /> : null}
+                    {toWrite.length === 1
+                      ? <TaskRow detail={`${toWrite[0].client}, ${whenLabel(toWrite[0].time)}`} icon="pencil" onClick={() => writeNote(toWrite[0].id)} title="Write your session note" />
+                      : toWrite.length ? <TaskRow count={toWrite.length} detail="Best done while the session is fresh" icon="pencil" onClick={() => showSection("appointments")} title="Write session notes" /> : null}
+                    {profileComplete ? null : <TaskRow detail="Add a photo, a short bio and your session fee" icon="person" onClick={() => showSection("profile")} title="Complete your public profile" />}
+                    {guideStatus.profileLive ? null : <TaskRow detail="MindEase reviews your profile before it goes live" icon="shield" onClick={() => showSection("reviews")} title="Get your profile approved" />}
+                    {openSlotCount ? null : <TaskRow detail="MindEase books clients into your open times" icon="clock" onClick={() => showSection("availability")} title="Add times clients can book" />}
+                  </ul>
+                )}
+              </section>
+              <section className="dash-card">
+                <div className="dash-head"><h2>Coming up</h2>{upcoming.length > 1 ? <button className="dash-link" onClick={() => showSection("appointments")} type="button">See all</button> : null}</div>
+                {upcoming.length > 1
+                  ? <ul className="dash-rows">{upcoming.slice(1, 5).map((item) => <Row key={item.id} lead={<DateTile iso={item.time} />} status={<SessionStatus status={item.status} />} title={item.client}><small>{formatInZone(item.time)}</small></Row>)}</ul>
+                  : <Empty title={next ? "Nothing after your next session" : "No upcoming sessions"}>Sessions MindEase books with you appear here.</Empty>}
+              </section>
             </div>
-            <div className="therapist-quick-actions">
-              <button onClick={() => showSection("availability")} type="button"><DashboardIcon name="clock" /><strong>Add availability</strong><small>Set the times MindEase can book</small></button>
-              <button onClick={() => showSection("appointments")} type="button"><DashboardIcon name="calendar" /><strong>View sessions</strong><small>{upcomingCount} upcoming, plus after-session steps</small></button>
-              <button onClick={() => showSection("earnings")} type="button"><DashboardIcon name="card" /><strong>See your earnings</strong><small>Your {THERAPIST_SHARE_PERCENT}% share of session fees</small></button>
-              <button onClick={() => showSection("profile")} type="button"><DashboardIcon name="person" /><strong>Update profile</strong><small>Submit public details for review</small></button>
-              <button onClick={() => showSection("clinical-records")} type="button"><DashboardIcon name="clipboard" /><strong>Open clinical records</strong><small>Write notes and treatment plans</small></button>
-              <button onClick={() => showSection("guide")} type="button"><DashboardIcon name="document" /><strong>Guide &amp; ground rules</strong><small>Where to update things and how MindEase works</small></button>
-            </div>
-            <TherapistChecklist onGo={showSection} status={guideStatus} />
           </article>
 
+          <ReferralInbox onCount={setReferralsToReview} onOpenSessions={() => showSection("appointments")} onWriteNote={writeNote} token={session?.access_token} />
           <ClinicalWorkspace appointments={appointments} onNoteSigned={() => void loadDashboard(session?.access_token).catch(() => undefined)} target={noteTarget} />
-          <EarningsPanel currency={therapist?.currency || "PKR"} earnings={dashboard.earnings} sessionFee={Number(therapist?.session_fee) || 0} />
-          <article className="admin-panel wide" id="profile">
-            <div className="admin-panel-head">
-              <div>
-                <span>Public profile</span>
-                <h2>Update your public profile</h2>
-              </div>
-            </div>
+          <EarningsPanel currency={currency} earnings={dashboard.earnings} sessionFee={Number(therapist?.session_fee) || 0} />
+          <article className="admin-panel" id="profile">
             {waitingRequest && waitingLabels.length > 0 ? (
               <p className="profile-waiting" role="status">
-                <span aria-hidden="true">⏳</span>
-                <span><strong>Waiting for approval:</strong> {waitingLabels.join(", ")} · sent {whenLabel(waitingRequest.createdAt)}. Your public profile shows the old details until then.</span>
+                <strong>Waiting for approval:</strong> {waitingLabels.join(", ")}. Sent {whenLabel(waitingRequest.createdAt)}. Your public profile shows the old details until then.
               </p>
             ) : null}
             <form className="admin-form-grid" onSubmit={submitChanges}>
@@ -671,13 +663,14 @@ export default function TherapistDashboard() {
                 <select value={form.countryCode} onChange={(event) => {
                   const code = event.target.value;
                   const name = THERAPIST_COUNTRIES.find(([itemCode]) => itemCode === code)?.[1] ?? "International";
+                  profileEdited.current = true;
                   setForm((current) => ({ ...current, countryCode: code, countryOfOrigin: name }));
                 }}>{THERAPIST_COUNTRIES.map(([code, name]) => <option key={code} value={code}>{countryFlag(code)} {name}</option>)}</select>
               </label>
               <label>
                 Session fee
                 <input inputMode="numeric" value={form.sessionFee} onChange={(event) => updateField("sessionFee", event.target.value)} />
-                {Number(form.sessionFee) > 0 ? <small>You receive {THERAPIST_SHARE_PERCENT}%: {feeLabel(splitFee(Number(form.sessionFee)).therapist, therapist?.currency || "PKR")} per session.</small> : null}
+                {Number(form.sessionFee) > 0 ? <small>You receive {THERAPIST_SHARE_PERCENT}%: {feeLabel(splitFee(Number(form.sessionFee)).therapist, currency)} per session.</small> : null}
               </label>
               <label className="wide-field image-upload-field">
                 <span>Profile photo from device</span>
@@ -775,53 +768,27 @@ export default function TherapistDashboard() {
           <AvailabilityPanel save={save} saving={saving} slots={slots} status={therapist?.availability_status ?? "Available"} />
           <SessionsPanel appointments={appointments} calendarPath={dashboard.calendarPath ?? ""} onWriteNote={writeNote} save={save} saving={saving} />
 
-          <article className="admin-panel wide" id="reviews">
-            <div className="admin-panel-head">
-              <div>
-                <span>Admin review</span>
-                <h2>Submitted profile changes</h2>
-              </div>
-            </div>
-            <ul className="change-history">
-              {changeRequests.map((request) => (
-                <li key={request.id}>
-                  <span className={`change-status ${request.status}`}>{request.status === "pending" ? "Waiting" : friendlyLabel(request.status)}</span>
-                  <span className="change-fields">
-                    {Object.keys(request.requestedChanges ?? {})
-                      .map((field) => profileFieldNames[field] ?? friendlyLabel(field))
-                      .join(", ") || "No changes listed"}
-                    {request.adminNote ? <small>Note from MindEase: {request.adminNote}</small> : null}
-                  </span>
-                  <time>{request.createdAt ? whenLabel(request.createdAt) : ""}</time>
-                </li>
-              ))}
-            </ul>
-            <div className="admin-list">
-              {changeRequests.length === 0 ? (
-                <div className="empty-state compact">
-                  <strong>No submitted changes.</strong>
-                  <p>Profile edits you submit will wait here until admin approves or declines them.</p>
-                </div>
-              ) : null}
-            </div>
+          <article className="admin-panel" id="reviews">
+            {changeRequests.length ? (
+              <ul className="dash-rows">{changeRequests.map((request) => (
+                <Row
+                  key={request.id}
+                  status={<><span className={`change-status ${request.status}`}>{request.status === "pending" ? "Waiting" : friendlyLabel(request.status)}</span><small>{request.createdAt ? whenLabel(request.createdAt) : ""}</small></>}
+                  title={Object.keys(request.requestedChanges ?? {}).map((field) => profileFieldNames[field] ?? friendlyLabel(field)).join(", ") || "No changes listed"}
+                >
+                  {request.adminNote ? <small>Note from MindEase: {request.adminNote}</small> : null}
+                </Row>
+              ))}</ul>
+            ) : <Empty title="No submitted changes">Profile edits you send wait here until MindEase approves or declines them.</Empty>}
           </article>
 
           <TherapistGuide onGo={showSection} status={guideStatus} />
 
-          <article className="admin-panel wide" id="security">
-            <div className="admin-panel-head">
-              <div>
-                <span>Account security</span>
-                <h2>Sign-in email and password</h2>
-              </div>
-            </div>
-            <dl className="account-facts">
-              <div><dt>Sign-in email</dt><dd>{account?.email ?? session?.user?.email ?? "—"}{account?.pendingEmail ? <small>Waiting for confirmation: {account.pendingEmail}</small> : null}</dd></div>
-              <div><dt>Last sign-in</dt><dd>{account?.lastSignInAt ? whenLabel(account.lastSignInAt) : "—"}</dd></div>
-            </dl>
-            <div className="account-security-grid">
+          <article className="admin-panel dash-stack" id="security">
+            <div className="dash-split even">
+            <section className="dash-card">
+            <div className="dash-head"><div><h2>Sign-in email</h2><p>{account?.email ?? session?.user?.email ?? "—"}{account?.pendingEmail ? ` · waiting for confirmation: ${account.pendingEmail}` : ""}</p></div></div>
             <form className="admin-form-grid single" noValidate onSubmit={changeEmail}>
-              <h3>Change sign-in email</h3>
               <label>
                 New email
                 <input autoCapitalize="none" autoComplete="email" autoCorrect="off" inputMode="email" onChange={(event) => { setNewEmail(event.target.value); setAccountMessage(null); }} required spellCheck={false} type="email" value={newEmail} />
@@ -834,8 +801,10 @@ export default function TherapistDashboard() {
               {accountMessage?.form === "email" ? <p aria-live="polite" className={`inline-message ${accountMessage.ok ? "ok" : "bad"}`} role={accountMessage.ok ? "status" : "alert"}>{accountMessage.text}</p> : null}
               <button disabled={saving || !newEmail.trim() || !emailPassword} type="submit">{saving ? "Saving..." : "Change email"}</button>
             </form>
+            </section>
+            <section className="dash-card">
+            <div className="dash-head"><div><h2>Password</h2><p>Last sign-in: {account?.lastSignInAt ? whenLabel(account.lastSignInAt) : "—"}</p></div></div>
             <form className="admin-form-grid single" noValidate onSubmit={changePassword}>
-              <h3>Change password</h3>
               {/* Lets the phone's password manager save the new password against the right email. */}
               <input autoComplete="username" hidden name="username" readOnly type="email" value={account?.email ?? session?.user?.email ?? ""} />
               <label>
@@ -853,12 +822,12 @@ export default function TherapistDashboard() {
               </label>
               {accountMessage?.form === "password" ? <p aria-live="polite" className={`inline-message ${accountMessage.ok ? "ok" : "bad"}`} role={accountMessage.ok ? "status" : "alert"}>{accountMessage.text}</p> : null}
               <button disabled={saving || !currentPassword || !newPassword || !confirmPassword} type="submit">{saving ? "Saving..." : "Change password"}</button>
-              <p className="account-form-hint">Your other devices are signed out after a password change; sign in there with the new password. Forgot your current one? Sign out and use “Forgot password?”.</p>
+              <p className="account-muted">Your other devices are signed out after a password change; sign in there with the new password. Forgot your current one? Sign out and use “Forgot password?”.</p>
             </form>
+            </section>
             </div>
           </article>
         </section>
-      </section>
-    </main>
+    </DashboardShell>
   );
 }

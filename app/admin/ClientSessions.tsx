@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { DateTile, Empty, PopMenu, Row, Status, type Tone } from "../components/DashboardUI";
 import { feeLabel } from "../fee-split";
 import { PAYMENT_LABEL, type PaymentStatus } from "../payment-details";
 import RecordPayment, { paidOnLabel } from "./RecordPayment";
@@ -14,7 +15,10 @@ type Therapist = { id: string; name: string; fee: number; currency: string; acti
 type Props = { leadId: string; clientName: string; timezone: string; token?: string; onChanged?: () => void };
 
 const LENGTHS = [30, 45, 50, 60, 75, 90];
-const STATUS: Record<string, string> = { completed: "Completed", no_show: "Did not attend", cancelled: "Cancelled", confirmed: "Upcoming", payment_pending: "Upcoming", requested: "Requested", reschedule_requested: "Reschedule asked" };
+const STATUS: Record<string, { label: string; tone: Tone }> = {
+  completed: { label: "Completed", tone: "ok" }, no_show: { label: "Did not attend", tone: "neutral" }, cancelled: { label: "Cancelled", tone: "danger" }, confirmed: { label: "Upcoming", tone: "info" },
+  payment_pending: { label: "Upcoming", tone: "info" }, requested: { label: "Requested", tone: "info" }, reschedule_requested: { label: "Reschedule asked", tone: "warn" },
+};
 const emptyForm = { therapistId: "", when: "", duration: "50", outcome: "completed", mode: "online", amount: "", paid: true, paymentMethod: "jazzcash", paymentReference: "", paidOn: "", note: "", continueWithTherapist: true };
 
 /** A client's sessions and payments, and a form to add a session that already took place. */
@@ -78,26 +82,39 @@ export default function ClientSessions({ leadId, clientName, timezone, token, on
     } catch { setError("MindEase could not be reached. Check the list of sessions before you save again."); } finally { setBusy(false); }
   }
 
-  return <section className="account-access client-sessions">
-    <div className="account-access-head"><span>Sessions &amp; payments</span><strong>{sessions.length ? `${sessions.length} ${sessions.length === 1 ? "session" : "sessions"} · ${feeLabel(paidTotal)} paid` : "No sessions recorded yet"}</strong></div>
+  return <section className="account-access">
+    <div className="dash-head">
+      <p className="account-muted">{sessions.length ? `${sessions.length} ${sessions.length === 1 ? "session" : "sessions"}, ${feeLabel(paidTotal)} paid${due.length ? `. ${due.length} ${due.length === 1 ? "payment" : "payments"} to collect or check` : ""}` : loaded ? "No sessions recorded yet" : "Loading sessions…"}</p>
+      {open ? null : <button className="secondary" onClick={() => setOpen(true)} type="button">Record a past session</button>}
+    </div>
     {error ? <p className="admin-error" role="alert">{error}</p> : null}
     {notice ? <p className="admin-notice inline" role="status">{notice}</p> : null}
-    {!loaded ? <p className="account-muted">Loading sessions…</p> : null}
-    {sessions.length ? <ul className="client-session-list">
-      {sessions.map((item) => <li key={item.id}>
-        <div><strong>{formatInZone(item.scheduledAt, zone)}</strong><small>{item.therapist} · {item.durationMinutes} min · {item.mode === "in_person" ? "In person" : "Online"}</small></div>
-        <div><b>{STATUS[item.status] ?? item.status.replaceAll("_", " ")}</b><small>{item.amount > 0 ? feeLabel(item.amount, item.currency) : "No fee"} · {PAYMENT_LABEL[item.payment]}{item.payment === "paid" ? ` ${paidOnLabel(item.paidAt, zone)}` : ""}{item.paymentReference ? ` · Ref ${item.paymentReference}` : ""}</small></div>
-        {item.payment !== "no_charge" && payingId !== item.id ? <div className="share-row"><button className={item.payment === "paid" ? "secondary" : undefined} onClick={() => { setPayingId(item.id); setNotice(""); setError(""); }} type="button">{item.payment === "paid" ? "Correct payment" : "Record payment"}</button></div> : null}
-        {payingId === item.id ? <RecordPayment
+    {open ? pastSessionForm() : null}
+    {sessions.length ? <ul className="dash-rows">
+      {sessions.map((item) => <Row
+        actions={item.payment === "no_charge" || payingId === item.id ? null
+          : item.payment === "paid" ? <PopMenu label="More for this session"><button onClick={() => pay(item.id)} type="button">Correct payment</button></PopMenu>
+          : <button className={["completed", "no_show"].includes(item.status) || item.payment === "checking" ? undefined : "secondary"} onClick={() => pay(item.id)} type="button">Record payment</button>}
+        below={payingId === item.id ? <RecordPayment
           onCancel={() => setPayingId("")}
           onSaved={async (message, warning) => { setPayingId(""); setNotice(message); setError(warning); await load().catch(() => undefined); onChanged?.(); }}
           session={{ ...item, fee: item.amount }} token={token} zone={zone}
         /> : null}
-      </li>)}
-    </ul> : null}
-    {due.length ? <p className="account-muted">{due.length === 1 ? "One session has" : `${due.length} sessions have`} a payment to collect or check. Select Record payment when it arrives.</p> : null}
+        key={item.id}
+        lead={<DateTile iso={item.scheduledAt} zone={zone} />}
+        status={<Status tone={STATUS[item.status]?.tone}>{STATUS[item.status]?.label ?? item.status.replaceAll("_", " ")}</Status>}
+        title={formatInZone(item.scheduledAt, zone)}
+      >
+        <small>{item.therapist} · {item.durationMinutes} min · {item.mode === "in_person" ? "In person" : "Online"}</small>
+        <small>{item.amount > 0 ? feeLabel(item.amount, item.currency) : "No fee"} · {PAYMENT_LABEL[item.payment]}{item.payment === "paid" ? ` ${paidOnLabel(item.paidAt, zone)}` : ""}{item.paymentReference ? ` · Ref ${item.paymentReference}` : ""}</small>
+      </Row>)}
+    </ul> : loaded && !open ? <Empty title="No sessions yet">Book upcoming sessions from Referrals. Use Record a past session for one that already took place.</Empty> : null}
+  </section>;
 
-    {!open ? <div className="share-row"><button className="secondary" onClick={() => setOpen(true)} type="button">＋ Record a past session</button></div> : <form className="admin-form-grid client-session-form" onSubmit={save}>
+  function pay(id: string) { setPayingId(id); setNotice(""); setError(""); }
+
+  function pastSessionForm() {
+    return <form className="admin-form-grid record-payment" onSubmit={save}>
       <p className="account-muted wide-field">For a session that already took place, for example before {clientName} was added here. Book upcoming sessions from Referrals.{sessions.length ? " If the session is already in the list above, use Record payment there instead, so it is not counted twice." : ""}</p>
       <label>Therapist<select onChange={(event) => pickTherapist(event.target.value)} required value={form.therapistId}><option value="">Choose therapist</option>{therapists.map((item) => <option key={item.id} value={item.id}>{item.name}{item.active ? "" : " (inactive)"}</option>)}</select></label>
       <label>Date &amp; time (client&apos;s time, {zone})<input onChange={(event) => { const next = zonedTimeToUtc(event.target.value, zone); setForm({ ...form, when: event.target.value }); setInFuture(Boolean(next && next.getTime() > Date.now())); }} required type="datetime-local" value={form.when} /></label>
@@ -118,6 +135,6 @@ export default function ClientSessions({ leadId, clientName, timezone, token, on
         <button disabled={busy || !at || inFuture || fee === null || !form.therapistId} type="submit">{busy ? "Saving…" : "Save past session"}</button>
         <button className="secondary" onClick={() => { setOpen(false); setForm(emptyForm); }} type="button">Cancel</button>
       </div>
-    </form>}
-  </section>;
+    </form>;
+  }
 }
