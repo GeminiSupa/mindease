@@ -2,6 +2,7 @@ import { after } from "next/server";
 import { alertNewRequest } from "../_utils/admin-alerts";
 import {
   json,
+  readForm,
   serviceFetch,
   SUPABASE_ANON_KEY,
   SUPABASE_SERVICE_ROLE_KEY,
@@ -38,15 +39,15 @@ async function insertWithAnon(payload: Record<string, unknown>) {
       prefer: "return=representation",
     },
     body: JSON.stringify(payload),
-  });
+  }).catch(() => null);
 
-  if (!response.ok) return null;
+  if (!response?.ok) return null;
   const result = await response.json();
   return Array.isArray(result) ? result[0] : result;
 }
 
 export async function POST(request: Request) {
-  const formData = await request.formData();
+  const formData = await readForm(request);
   const name = trimLimit(formData.get("name"), 120);
   const contact = trimLimit(formData.get("contact"), 160);
   const message = trimLimit(formData.get("message"), 2000);
@@ -94,16 +95,17 @@ export async function POST(request: Request) {
         payment_provider: "manual_placeholder",
         notification_status: "not_configured",
       }),
-    });
+    }).catch(() => null);
 
-    if (appointmentResponse.ok) {
+    // The inquiry is already saved, so a failure from here on must not tell the visitor it was lost.
+    if (appointmentResponse?.ok) {
       const appointmentResult = await appointmentResponse.json();
       const appointment = Array.isArray(appointmentResult) ? appointmentResult[0] : appointmentResult;
       await serviceFetch(`/rest/v1/contact_messages?id=eq.${encodeURIComponent(contactMessage.id)}`, {
         method: "PATCH",
         headers: { prefer: "return=minimal" },
         body: JSON.stringify({ appointment_id: appointment.id }),
-      });
+      }).catch(() => null);
     }
   }
 

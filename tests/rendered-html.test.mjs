@@ -255,6 +255,14 @@ test("includes protected, immediately refreshed admin-managed public content", a
   assert.match(migration, /grant select \(/);
 });
 
+test("a broken form request returns the visitor to the form instead of crashing", async () => {
+  for (const [path, target] of [["/api/contact", /\?contact=error#contact$/], ["/api/therapist-applications", /\/therapists\/join\?application=error$/]]) {
+    const response = await render(path, { method: "POST", headers: { "content-type": "application/json" }, body: "{" });
+    assert.equal(response.status, 303, path);
+    assert.match(response.headers.get("location") ?? "", target, path);
+  }
+});
+
 test("rejects unauthenticated public contact setting updates", async () => {
   const response = await render("/api/admin/site-settings", {
     method: "PATCH",

@@ -34,6 +34,7 @@ Run the SQL files in the Supabase SQL Editor for the project configured by
 11. `supabase/migrations/security_hardening.sql`
 12. `supabase/migrations/business_identity_registrations_reviews.sql`
 13. `supabase/migrations/admin_alerts.sql` (new-request alerts on admin phones and computers)
+14. `supabase/migrations/content_from_ux4u.sql` (articles sent from the UX4U dashboard)
 
 The site settings migration creates and seeds `public.site_settings`, then
 reloads the PostgREST schema cache so the admin settings screen can use it

@@ -1,5 +1,6 @@
 import {
   json,
+  readForm,
   requireAdmin,
   requireTherapist,
   serviceHeaders,
@@ -67,7 +68,7 @@ export async function POST(request: Request) {
     return json({ error: "Image uploads are not configured. Add SUPABASE_SERVICE_ROLE_KEY to the server environment." }, 500);
   }
 
-  const formData = await request.formData();
+  const formData = await readForm(request);
   const purpose = String(formData.get("purpose") ?? "");
   const file = formData.get("file");
 

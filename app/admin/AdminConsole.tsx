@@ -767,13 +767,13 @@ export function AdminConsole() {
         headers: apiHeaders(session.access_token),
         body: formData,
       });
-      const body = await response.json();
+      const body = await response.json().catch(() => null);
 
       if (!response.ok) {
-        throw new Error(body?.error ?? "Upload failed.");
+        throw new Error(body?.error ?? (response.status === 413 ? "This image is too large. Choose a smaller one." : "Upload failed."));
       }
 
-      return String(body.url ?? "");
+      return String(body?.url ?? "");
     } finally {
       setUploading(false);
     }

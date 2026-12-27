@@ -1,5 +1,5 @@
 import { ASSESSMENTS } from "../../../assessment-tools";
-import { getRows, json, serviceFetch, SUPABASE_SERVICE_ROLE_KEY, value, writeAuditLog } from "../../../api/_utils/mindease";
+import { getRows, json, readBody, serviceFetch, SUPABASE_SERVICE_ROLE_KEY, value, writeAuditLog } from "../../../api/_utils/mindease";
 
 async function assignmentFor(token: string) {
   const rows = await getRows("assessment_assignments", `token=eq.${encodeURIComponent(token)}&select=id,instrument,status,expires_at,case_id,therapist_id&limit=1`);
@@ -29,7 +29,7 @@ export async function POST(request: Request, context: { params: Promise<{ token:
   }
   const instrument = value(assignment, ["instrument"]) as keyof typeof ASSESSMENTS;
   const tool = ASSESSMENTS[instrument];
-  const body = (await request.json()) as { answers?: unknown; acknowledged?: unknown };
+  const body = (await readBody(request)) as { answers?: unknown; acknowledged?: unknown };
   const answers = Array.isArray(body.answers) ? body.answers.map(Number) : [];
   if (!tool || answers.length !== tool.questions.length || answers.some((answer) => !Number.isInteger(answer) || answer < 0 || answer > 3)) {
     return json({ error: "Please answer every question." }, 400);

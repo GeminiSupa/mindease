@@ -42,6 +42,11 @@ export async function readBody(request: Request): ReturnType<Request["json"]> {
   return body && typeof body === "object" && !Array.isArray(body) ? body : {};
 }
 
+/** The fields of a submitted form, or an empty form when it is missing or broken. */
+export async function readForm(request: Request) {
+  return request.formData().catch(() => new FormData());
+}
+
 export function serviceHeaders(extra?: Record<string, string>) {
   return {
     apikey: SUPABASE_SERVICE_ROLE_KEY ?? "",

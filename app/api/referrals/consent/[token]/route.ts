@@ -1,4 +1,4 @@
-import { getRows, json, serviceFetch, value } from "../../../_utils/mindease";
+import { getRows, json, readBody, serviceFetch, value } from "../../../_utils/mindease";
 
 export const runtime = "nodejs";
 
@@ -27,7 +27,7 @@ export async function POST(request: Request, context: { params: Promise<{ token:
   if (!referral) return json({ error: "This consent link is not valid." }, 404);
   if (String(referral.status) !== "awaiting_client_consent") return json({ error: "This consent request has already been completed or withdrawn." }, 409);
   if (new Date(String(referral.client_consent_expires_at)).getTime() < Date.now()) return json({ error: "This link has expired. Ask the coordinator for a new one." }, 410);
-  const body = await request.json();
+  const body = await readBody(request);
   const consent = body.action === "consent" && body.confirmed === true;
   const decline = body.action === "decline";
   if (!consent && !decline) return json({ error: "Please confirm your choice." }, 400);

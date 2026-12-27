@@ -1,12 +1,12 @@
 import { changeOwnCredentials } from "../../_utils/accounts";
-import { json, requireClient, serviceFetch, writeAuditLog } from "../../_utils/mindease";
+import { json, readBody, requireClient, serviceFetch, writeAuditLog } from "../../_utils/mindease";
 
 export const runtime = "nodejs";
 
 export async function PATCH(request: Request) {
   const session = await requireClient(request);
   if (!session) return json({ error: "Please sign in again." }, 401);
-  const body = (await request.json()) as Record<string, unknown>;
+  const body = (await readBody(request)) as Record<string, unknown>;
   const result = await changeOwnCredentials({ token: session.token, userId: session.user.id, currentEmail: session.user.email ?? "", body, redirectTo: `${new URL(request.url).origin}/client/dashboard` });
   if (result.error) return json({ error: result.error }, result.status);
   if (body.action === "change_email" && !result.pendingEmail && typeof body.newEmail === "string") {
