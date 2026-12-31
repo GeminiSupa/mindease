@@ -92,6 +92,11 @@ test("renders blog links and FAQ structured data", async () => {
   }
 });
 
+test("a numbered list that continues under a new heading keeps counting", async () => {
+  const html = await (await render("/blog/premarital-counselling-questions-before-marriage")).text();
+  for (const start of [6, 11, 16, 21]) assert.match(html, new RegExp(`<ol start="${start}"`), `list from ${start}`);
+});
+
 test("articles in other languages say so, link to each other and offer a way to get in touch", async () => {
   const site = "https://www.mindeasetherapy.online";
   const articles = { "panic-attack-what-to-do": "en", "panic-attack-ghabrahat-ka-ilaj-urdu": "ur", "depression-ka-ilaj": "ur-Latn", "chinese-counselling-in-pakistan-zh": "zh-Hans", "international-marriage-pakistan-japan-ja": "ja" };
@@ -144,11 +149,16 @@ test("Pakistan city pages have their own local help and never claim a clinic the
   for (const city of Object.keys(help)) assert.ok(guide.includes(`href="/pakistan/${city}"`), city);
 });
 
-test("OCD, anger and postnatal pages link their articles in every language", async () => {
+test("therapy pages link their articles in every language", async () => {
   const pages = {
     ocd: ["ocd-waswas-treatment", "waswasa-ocd-ka-ilaj-urdu", "ocd-ka-ilaj"],
     "anger-management": ["how-to-control-anger", "gussa-control-karne-ka-tarika"],
     "postnatal-depression": ["postnatal-depression-signs-and-help", "bachay-ke-baad-depression-urdu"],
+    "child-and-family": ["when-to-take-child-to-psychologist"],
+    "trauma-and-grief": ["how-to-cope-with-grief"],
+    relationships: ["husband-or-wife-refuses-counselling", "premarital-counselling-questions-before-marriage"],
+    "stress-and-burnout": ["burnout-symptoms-and-recovery"],
+    anxiety: ["social-anxiety-symptoms-and-help"],
   };
   for (const [topic, slugs] of Object.entries(pages)) {
     const response = await render(`/therapy/${topic}`);
@@ -163,7 +173,7 @@ test("every built-in article is complete, unique and links only to pages that ex
   const paths = [...sitemap.matchAll(/<loc>https:\/\/www\.mindeasetherapy\.online([^<]*)<\/loc>/g)].map((match) => match[1] || "/");
   assert.equal(new Set(paths).size, paths.length, "sitemap lists an address twice");
   const articles = paths.filter((path) => path.startsWith("/blog/"));
-  assert.ok(articles.length >= 46, `only ${articles.length} articles`);
+  assert.ok(articles.length >= 55, `only ${articles.length} articles`);
   for (const path of articles) {
     const response = await render(path);
     assert.equal(response.status, 200, path);

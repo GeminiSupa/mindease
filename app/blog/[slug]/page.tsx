@@ -103,7 +103,7 @@ function BlogBody({ body }: { body: string }) {
 
         if (lines.every((line) => /^\d+\.\s/.test(line))) {
           return (
-            <ol key={index}>
+            <ol key={index} start={parseInt(lines[0], 10)}>
               {lines.map((line, lineIndex) => (
                 <li key={lineIndex}><Inline text={line.replace(/^\d+\.\s/, "")} /></li>
               ))}

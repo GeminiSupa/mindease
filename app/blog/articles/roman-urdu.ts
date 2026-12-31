@@ -358,4 +358,80 @@ Foran neend lane ka tarika kya hai? Koi pakka foran tareeqa nahi. Lamba saans ba
 
 Kya depression mein neend nahi aati? Aksar neend kam ho jati hai, aur kuch log bohat zyada sote hain. Sath udaasi ho to [depression ka ilaj](/blog/depression-ka-ilaj) parhein.`,
   },
+  {
+    id: "psychologist-se-kab-milna-chahiye",
+    slug: "psychologist-se-kab-milna-chahiye",
+    title: "Psychologist se kab milna chahiye? 9 alamat aur pehla qadam",
+    excerpt: "Kya aap ka masla itna bara hai ke psychologist se milein? 9 alamat, pehle doctor ko kab dikhayein, aur ghar baithe private tareeqe se baat kaise shuru karein.",
+    lang: "ur-Latn",
+    translationOf: "when-to-see-a-psychologist",
+    image_url: photo("1508672019048-805c876b67e2"),
+    published_at: "2026-12-31T06:10:00.000Z",
+    body: `"Pata nahi mera masla itna bara hai bhi ya nahi." Pehli dafa psychologist se rabta karne wale aksar yahi kehte hain. Aur aksar woh mahinon se yeh bojh akele utha rahe hote hain.
+
+Madad lene ke liye halat ka bohat kharab hona zaroori nahi. Khud se sirf yeh poochein: kya yeh masla meri zindagi mein rukawat ban raha hai, aur kya yeh ja nahi raha?
+
+**9 alamat ke ab baat karni chahiye**
+
+1. Do hafton se zyada udaasi, fikr ya bechaini hai aur kam nahi ho rahi.
+2. Neend ya bhook badal gayi hai, aur aaram se bhi thakan nahi jati.
+3. Aap un cheezon se bachne lage hain jo pehle karte thay, jaise phone calls, safar, mehman ya kaam.
+4. Choti baat par gussa ya rona aa jata hai, aur baad mein afsos hota hai.
+5. Shohar, biwi, walidain ya susral ke sath wahi jhagra bar bar hota hai.
+6. Kisi ki wafat, talaq, hadsa ya bachpan ki koi baat aaj bhi taza lagti hai.
+7. Din guzarne ke liye kisi cheez ka sahara lena parta hai, jaise cigarette, goliyan, khana ya ghanton mobile.
+8. Jism mein dard ya dil ki tez dharkan hai, magar doctor ko koi jismani wajah nahi mili.
+9. Aap sab se kehte hain "main theek hoon", kyunke kisi par bojh nahi banna chahte.
+
+In mein se aik bhi baat ho to baat karna theek hai. Sab ka hona zaroori nahi.
+
+**Pehle doctor ko kab dikhayein?**
+
+Seene mein dard, behoshi, achanak wazan badalna ya shadeed sar dard ho to pehle doctor se milein. Thyroid ya khoon ki kami bhi udaasi aur ghabrahat jaisi lag sakti hai.
+
+Agar dawa ki zaroorat lagti hai, ya kisi ko aisi awazein sunayi deti hain jo doosron ko nahi aatin, to psychiatrist se milein. Woh medical doctor hote hain aur dawa likh sakte hain. Psychologist baat cheet se ilaj karte hain.
+
+**Intezar kab na karein?**
+
+Agar aap ya koi aur khud ko nuqsan pohanchane ka soch raha hai, to session ka intezar na karein. Pakistan mein 1122 par call karein, qareebi hospital ki emergency jayein, ya apne mulk ka emergency number milayein. [Taskeen](https://taskeen.org/) ki muft helpline 0316 8275336 hai.
+
+**Woh baatein jo hamein rokti hain**
+
+- "Log kya kahenge?" Aap apne number se, apne liye book kar sakte hain. Hamara coordinator sirf aap se rabta karta hai.
+- "Doosron ke masle bare hain." Kisi aur ka dard aap ke dard ko khatam nahi karta.
+- "Mujhe mazboot hona chahiye." Madad mangna kamzori nahi.
+- "Namaz aur dua kaafi honi chahiye." Dua se sukoon milta hai, aur ilaj us ke sath chal sakta hai.
+- "Mujhe samajh nahi aayega kya kahoon." Aik jumla kaafi hai. Baqi sawal therapist poochega.
+
+**Pehle message mein kya likhein?**
+
+In mein se koi bhi copy kar lein:
+
+- "Mujhe neend nahi aati aur har waqt fikr rehti hai. Urdu mein baat karni hai."
+- "Hum mian biwi ka har roz jhagra hota hai. Couples ke liye koi hai?"
+- "Pata nahi kya masla hai, bas main pehle jaisa nahi raha."
+
+Sath likh dein ke khatoon therapist chahiye ya mard, aur kaunsa waqt theek hai. Pehle message mein niji tafseel dena zaroori nahi.
+
+**MindEase se rabta karne ke baad kya hota hai?**
+
+1. Coordinator aap ka message parh kar munasib therapist suggest karta hai.
+2. Aap ko fees aur waqt bataya jata hai. Poochna muft hai.
+3. Therapist, waqt aur fees tay hone ke baad hi payment hoti hai.
+4. Aap ghar baithe private video par baat karte hain.
+
+[Therapists aur un ki fees dekhein](/therapists) ya [session book karein](/book). Agar masla samajh aa raha hai to [anxiety](/blog/anxiety-kya-hai-ghabrahat-ka-ilaj), [depression](/blog/depression-ka-ilaj) ya [gussay](/blog/gussa-control-karne-ka-tarika) par hamara mazmoon parhein.
+
+**Aksar pooche jane wale sawalat**
+
+Kya ghar walon ko bataye baghair psychologist se baat ho sakti hai? Agar aap baligh hain to ji haan. Apna number dein aur aisa waqt chunein jab aap akele hon.
+
+Kya psychologist dawa dete hain? Nahi. Psychologist baat cheet se ilaj karte hain. Dawa psychiatrist likhte hain.
+
+Kya aik session ke baad jari rakhna zaroori hai? Nahi. Har session ke baad faisla aap ka hai.
+
+Psychologist ki fees kitni hoti hai? Har therapist ki fees alag hai aur profile par likhi hoti hai. Payment se pehle coordinator aap ko fees batata hai.
+
+Agar therapist pasand na aaye to? Hamein batayein. Hum doosra therapist suggest kar sakte hain.`,
+  },
 ];

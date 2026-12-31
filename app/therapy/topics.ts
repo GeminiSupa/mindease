@@ -103,6 +103,7 @@ export const topics: Topic[] = [
     ],
     match: /child|adolesc|teen|famil|parent|school|autis/i,
     selfCheck: ["family-support", "Try the family self-check"],
+    guide: ["/blog/when-to-take-child-to-psychologist", "When should you take your child to a psychologist?"],
   },
   {
     slug: "stress-and-burnout",
@@ -140,6 +141,7 @@ export const topics: Topic[] = [
     ],
     match: /trauma|ptsd|grief|loss|abuse/i,
     selfCheck: ["grounding-recovery", "Try the grounding self-check"],
+    guide: ["/blog/how-to-cope-with-grief", "How to cope with grief after losing someone you love"],
   },
   {
     slug: "ocd",
