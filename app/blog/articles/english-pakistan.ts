@@ -492,6 +492,7 @@ The feeling may not vanish, but it becomes smaller, and you do not avoid her. Th
 - Insomnia, with a version called CBT-I
 - [Depression after a birth](/therapy/postnatal-depression)
 - Stress, anger and low confidence
+- Habits that feel out of control, such as [pornography use](/blog/porn-addiction-therapy)
 
 **What happens in a CBT session?**
 

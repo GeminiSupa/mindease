@@ -2,7 +2,7 @@ import type { BlogPost } from "../posts";
 import { photo } from "./photo";
 
 // Articles for people who are deciding whether to contact someone. General information only.
-// Health facts were checked on 31 December 2026 on nhs.uk and who.int.
+// Health facts were checked on 31 December 2026 on nhs.uk and who.int. The pornography article cites its studies, read on 1 January 2027.
 
 export const gettingHelpArticles: BlogPost[] = [
   {
@@ -25,7 +25,7 @@ You do not need to be in crisis, and you do not need a diagnosis. A fair questio
 4. Small things make you shout or cry, and you regret it later.
 5. The same fight keeps returning with your husband, wife, parents or in-laws.
 6. A loss, divorce, accident or something from childhood still feels as if it happened yesterday.
-7. You rely on something to get through the day, such as cigarettes, pills, food, pornography or endless scrolling.
+7. You rely on something to get through the day, such as cigarettes, pills, food, [pornography](/blog/porn-addiction-therapy) or endless scrolling.
 8. Your body hurts or your heart races, and your doctor has not found a physical cause.
 9. You keep saying "I am fine" because you do not want to be a burden.
 
@@ -590,5 +590,111 @@ Can social anxiety be cured? Many people improve a great deal with treatment. So
 Do I have to turn on my camera? Ask your therapist. Many are happy to begin in a way that feels manageable and build up from there.
 
 Is social anxiety the same as being an introvert? No. An introvert enjoys quiet and may be perfectly calm with people. Social anxiety is about fear.`,
+  },
+  {
+    id: "porn-addiction-therapy",
+    slug: "porn-addiction-therapy",
+    title: "Porn addiction therapy: how it works and how it helps",
+    seo_title: "Porn Addiction Therapy: How It Works and Helps",
+    excerpt: "Does therapy help with porn addiction? See what happens in sessions, what the research found, how long it takes and how to talk to a therapist privately online.",
+    topic: "porn-addiction",
+    image_url: photo("1500534623283-312aade485b7"),
+    published_at: "2027-01-01T08:00:00.000Z",
+    body: `You have deleted the apps, installed a blocker and promised yourself, perhaps promised Allah, that it was over. It worked for nine days. Now you are wondering if talking to someone would make any difference, and what on earth you would say.
+
+Therapy can help, and the first conversation is usually much less awkward than people fear. This guide is for adults. It explains what a therapist does about porn addiction, what the research shows and how to begin without anyone else knowing.
+
+**Does therapy help with porn addiction?**
+
+For many people, yes. A [2025 review of 20 studies with 2,021 people](https://pubmed.ncbi.nlm.nih.gov/40126561/) found that those who had therapy improved more than those who did not. They watched less, and their use felt less out of control. Cravings improved too, but by a smaller amount. Most of the studies used cognitive behavioural therapy (CBT) or acceptance and commitment therapy (ACT).
+
+In [one small trial of ACT with 28 men](https://pubmed.ncbi.nlm.nih.gov/27157029/), viewing fell by 93% after 12 sessions, compared with 21% for men still on the waiting list. Three months later, about a third had stopped completely, and most of the others were watching far less.
+
+These results are hopeful, not a guarantee. Many of the studies were small, and the reviewers asked for better ones. A therapist who promises a cure in a fixed number of days is promising more than anyone knows.
+
+**Is it an addiction, a habit or guilt?**
+
+This is one of the first things a therapist helps you work out, because the answer changes the plan.
+
+- Loss of control. You keep trying to stop and cannot, and it harms your sleep, work, studies, health or marriage. The World Health Organization recognises compulsive sexual behaviour disorder, a pattern that usually [lasts six months or more](https://pmc.ncbi.nlm.nih.gov/articles/PMC5775124/).
+- A way to cope. You turn to it mainly when you are stressed, lonely, bored or low. The real work may be on [anxiety](/therapy/anxiety) or [depression](/therapy/depression).
+- A clash with your values. You watch rarely, but feel crushing guilt. Guilt alone does not mean you have a disorder. It still deserves a kind conversation.
+
+Many people have a mix of these. You do not need to know which one fits before you book.
+
+**How therapy for porn addiction works, step by step**
+
+1. Understanding your pattern. You and the therapist look at a recent time it happened. What came before it? Where were you, how did you feel, and what did it give you?
+2. Choosing your goal. You decide what you want to change. The therapist does not decide for you.
+3. Planning for risky moments. Late nights, an empty house, an argument, a phone in bed. You agree on what you will do instead, in detail.
+4. Learning to sit with an urge. An urge feels like an order. With practice you can notice it, let it rise and let it pass without obeying it.
+5. Testing the thoughts that lead to a slip. "I have already ruined today, so it does not matter" is a common one.
+6. Working on what is underneath. Stress, loneliness, old hurt or distance in a marriage often keep the habit alive.
+7. Preparing for slips. You plan what to do the next morning, so that one bad night does not become a bad month.
+
+**Which type of therapy is used?**
+
+- CBT looks at the link between thoughts, feelings and actions, and gives you things to practise between sessions. Our guide shows [how CBT works, with a simple example](/blog/cbt-therapy-explained).
+- ACT teaches you to make room for an urge without fighting it or following it, and to act on what matters to you.
+- Metacognitive therapy looks at how you respond to your thoughts, such as long arguments with yourself about an urge. It is best known for anxiety and depression, and there is less research on it for pornography use.
+- Couples counselling can help when trust has been hurt. Read more about [relationship counselling](/therapy/relationships).
+
+No medicine is made specially for porn addiction. If you also have depression, severe anxiety or OCD, a psychiatrist can tell you whether medicine would help.
+
+**What you will and will not be asked**
+
+You may be asked how often it happens, how long it has been a problem, what you have tried, and how you sleep and feel. You will not need to describe what you watch. You can say, "I would rather not go into that yet," and a good therapist will respect it.
+
+If you do not know how to start, read this out: "I have a habit with pornography that I cannot stop, and I want help with it." That is enough.
+
+**Why therapy works better than shame**
+
+Shame says you are the problem. So you hide, and you feel worse, and the quickest relief you know is the very thing you are trying to stop. Therapy interrupts that by letting one safe person know. You are still responsible for your choices. You just stop carrying them alone.
+
+If faith is part of why you want to stop, bring it with you. Prayer and tawbah can sit beside therapy. You can read about [finding a therapist who respects your faith](/blog/muslim-therapist-online).
+
+**How long does it take?**
+
+There is no fixed number. The trial above used 12 sessions, which gives you a rough idea. Some people need fewer, and others stay longer because of a marriage problem or depression. Agree with your therapist to review progress after the first few sessions. Good signs are longer gaps, shorter slips, better sleep and less hiding.
+
+**Therapy, blocker apps or stopping on your own?**
+
+Try self-help first if the habit is fairly new and is not harming your life. Our guide on [how to stop porn addiction](/blog/how-to-stop-porn-addiction) has practical steps. Blockers help by adding a pause, but they do not teach you what to do with stress or loneliness.
+
+Think about therapy if you have tried several times, if it is affecting your marriage or studies, or if you feel low, anxious or hopeless. A private [pornography use and control check](/self-tests/pornography-control) can help you decide. It never asks what you watch.
+
+**A therapist who works with this: Dr. Saeed Anwar**
+
+Not every therapist is comfortable with this subject, so look for one who names it. At MindEase, [Dr. Saeed Anwar](/therapists/saeed-anwar-64100d) lists pornography addiction among his areas of focus. He is a clinical psychologist and relationship counsellor with more than eight years of experience. He holds a PhD in Basic Psychology and an MS in Clinical Psychology, and uses cognitive behavioural and metacognitive approaches.
+
+He also works with anxiety, depression and marriage problems, which often come along with this habit. Sessions are online, in Urdu, Punjabi, Hindko or English. You can read his profile and fee, then [ask for a session with Dr. Saeed Anwar](/book?therapist=saeed-anwar-64100d).
+
+If you would prefer someone else, including a female therapist, you can [compare all our therapists](/therapists) or tell the coordinator.
+
+**How to begin privately**
+
+1. Send a booking request. You can simply write "a personal habit". You do not have to explain more.
+2. The coordinator confirms the therapist, time and fee before you pay.
+3. You receive a private video link. Use earphones, and sit in a parked car if home is not private.
+
+**When to get help quickly**
+
+Contact a professional soon if you are being blackmailed over images or messages, or if you are taking risks that could harm you or someone else. Anyone who has sexual thoughts about children can and should speak to a professional before anyone is harmed. If you are thinking about ending your life, call 1122 in Pakistan or your local emergency number now, or go to the nearest hospital emergency department.
+
+**Frequently asked questions**
+
+Can a psychologist help with porn addiction? Yes. A psychologist can help you find your triggers, handle urges and treat the stress, anxiety or low mood behind the habit. Choose one who lists this as an area of work.
+
+What is the best therapy for porn addiction? CBT and ACT have the most research behind them. No single therapy suits everyone, and feeling safe enough to be honest with your therapist matters too.
+
+Can porn addiction be cured permanently? Many people gain lasting control, and some stop completely. Slips can happen, especially in stressful times, so a good plan covers them in advance.
+
+Does online therapy for porn addiction work? It can. Talking therapy suits video well, because it is conversation and practice. An [early trial of an online self-help programme](https://pmc.ncbi.nlm.nih.gov/articles/PMC8987418/) also had promising results, although many people dropped out.
+
+Will my family find out? Your therapist will not tell them. What you share is confidential, except in rare situations such as a serious risk to someone's safety.
+
+Is there a porn addiction therapist in Pakistan who speaks Urdu? Yes. Dr. Saeed Anwar at MindEase works online in Urdu, Punjabi, Hindko and English, so you can join from any city.
+
+My husband watches porn. Can I come to therapy myself? Yes. You can come alone to talk about hurt, trust and what you need, whether or not he is ready to get help.`,
   },
 ];

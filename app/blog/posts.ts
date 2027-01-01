@@ -96,7 +96,7 @@ For many people in Pakistan, faith is an important reason to stop. Healthy guilt
 
 **How therapy for porn addiction works**
 
-A therapist will help you understand your own loop, plan for high-risk moments, change the thoughts that lead to a slip and treat any anxiety, depression or loneliness underneath. Cognitive behavioural therapy (CBT) is one approach often used. You do not need to describe what you watch.
+A therapist will help you understand your own loop, plan for high-risk moments, change the thoughts that lead to a slip and treat any anxiety, depression or loneliness underneath. Cognitive behavioural therapy (CBT) is one approach often used. You do not need to describe what you watch. Our guide to [porn addiction therapy](/blog/porn-addiction-therapy) goes through the sessions step by step and looks at what the research found.
 
 With MindEase, you can speak by private video from home. See [who works with pornography and compulsive habits](/therapy/porn-addiction), compare fees and languages, and [book a session](/book) when you are ready. You confirm the therapist, time and fee before you pay.
 
@@ -170,7 +170,7 @@ A therapist can help you break the anxiety loop, talk to each other without blam
 
 At MindEase, you can talk by private video in Urdu or English. Read more about [online help for sexual and intimacy problems](/therapy/sexual-health), compare [therapists and fees](/therapists), or [book a session](/book) and tell our coordinator if you prefer a male or female therapist.
 
-Not ready to talk? Try the private [intimacy and sexual wellbeing check](/self-tests/intimacy-wellbeing) or the [marriage health check](/self-tests/marriage-health). If pornography is part of the problem, read [how to stop porn addiction](/blog/how-to-stop-porn-addiction).
+Not ready to talk? Try the private [intimacy and sexual wellbeing check](/self-tests/intimacy-wellbeing) or the [marriage health check](/self-tests/marriage-health). If pornography is part of the problem, read [how to stop porn addiction](/blog/how-to-stop-porn-addiction) and [how therapy for porn addiction helps](/blog/porn-addiction-therapy).
 
 **If you do not feel safe**
 

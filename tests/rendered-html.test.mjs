@@ -78,7 +78,7 @@ test("country pages say what MindEase is not, and give local emergency help", as
 });
 
 test("renders blog links and FAQ structured data", async () => {
-  for (const slug of ["online-psychologist-in-pakistan", "psychologist-fee-in-pakistan", "therapy-in-urdu-online", "anxiety-symptoms-and-how-therapy-helps", "depression-therapy-in-pakistan", "how-to-stop-porn-addiction", "performance-anxiety-and-intimacy-in-marriage"]) {
+  for (const slug of ["online-psychologist-in-pakistan", "psychologist-fee-in-pakistan", "therapy-in-urdu-online", "anxiety-symptoms-and-how-therapy-helps", "depression-therapy-in-pakistan", "how-to-stop-porn-addiction", "porn-addiction-therapy", "performance-anxiety-and-intimacy-in-marriage"]) {
     const response = await render(`/blog/${slug}`);
     assert.equal(response.status, 200, slug);
 
@@ -159,6 +159,7 @@ test("therapy pages link their articles in every language", async () => {
     relationships: ["husband-or-wife-refuses-counselling", "premarital-counselling-questions-before-marriage"],
     "stress-and-burnout": ["burnout-symptoms-and-recovery"],
     anxiety: ["social-anxiety-symptoms-and-help"],
+    "porn-addiction": ["how-to-stop-porn-addiction", "porn-addiction-therapy"],
   };
   for (const [topic, slugs] of Object.entries(pages)) {
     const response = await render(`/therapy/${topic}`);
@@ -180,7 +181,8 @@ test("every built-in article is complete, unique and links only to pages that ex
     const body = (await response.text()).split('class="blog-article-body"')[1]?.split("</article>")[0] ?? "";
     assert.ok(body, `${path} has no body`);
     assert.doesNotMatch(body.replace(/<[^>]*>/g, ""), /\*\*|\]\(/, `${path} shows raw markdown`);
-    for (const [, href] of body.matchAll(/href="(\/[^"#?]*)/g)) assert.ok(paths.includes(href), `${path} links to ${href}`);
+    // Therapist profiles come from the live database, which the tests do not have.
+    for (const [, href] of body.matchAll(/href="(\/[^"#?]*)/g)) if (!/^\/therapists\/[a-z0-9-]+$/.test(href) || href === "/therapists/join") assert.ok(paths.includes(href), `${path} links to ${href}`);
   }
 });
 
