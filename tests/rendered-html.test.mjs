@@ -99,7 +99,7 @@ test("a numbered list that continues under a new heading keeps counting", async 
 
 test("articles in other languages say so, link to each other and offer a way to get in touch", async () => {
   const site = "https://www.mindeasetherapy.online";
-  const articles = { "panic-attack-what-to-do": "en", "panic-attack-ghabrahat-ka-ilaj-urdu": "ur", "depression-ka-ilaj": "ur-Latn", "chinese-counselling-in-pakistan-zh": "zh-Hans", "international-marriage-pakistan-japan-ja": "ja" };
+  const articles = { "panic-attack-what-to-do": "en", "panic-attack-ghabrahat-ka-ilaj-urdu": "ur", "depression-ka-ilaj": "ur-Latn", "porn-ki-aadat-kaise-chhorein": "ur-Latn", "chinese-counselling-in-pakistan-zh": "zh-Hans", "international-marriage-pakistan-japan-ja": "ja" };
   for (const [slug, lang] of Object.entries(articles)) {
     const response = await render(`/blog/${slug}`);
     assert.equal(response.status, 200, slug);
@@ -159,7 +159,7 @@ test("therapy pages link their articles in every language", async () => {
     relationships: ["husband-or-wife-refuses-counselling", "premarital-counselling-questions-before-marriage"],
     "stress-and-burnout": ["burnout-symptoms-and-recovery"],
     anxiety: ["social-anxiety-symptoms-and-help"],
-    "porn-addiction": ["how-to-stop-porn-addiction", "porn-addiction-therapy"],
+    "porn-addiction": ["how-to-stop-porn-addiction", "porn-addiction-therapy", "porn-ki-aadat-kaise-chhorein"],
   };
   for (const [topic, slugs] of Object.entries(pages)) {
     const response = await render(`/therapy/${topic}`);

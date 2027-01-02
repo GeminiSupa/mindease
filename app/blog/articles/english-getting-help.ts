@@ -693,7 +693,7 @@ Does online therapy for porn addiction work? It can. Talking therapy suits video
 
 Will my family find out? Your therapist will not tell them. What you share is confidential, except in rare situations such as a serious risk to someone's safety.
 
-Is there a porn addiction therapist in Pakistan who speaks Urdu? Yes. Dr. Saeed Anwar at MindEase works online in Urdu, Punjabi, Hindko and English, so you can join from any city.
+Is there a porn addiction therapist in Pakistan who speaks Urdu? Yes. Dr. Saeed Anwar at MindEase works online in Urdu, Punjabi, Hindko and English, so you can join from any city. We also have a guide in Roman Urdu: [porn ki aadat kaise chhorein](/blog/porn-ki-aadat-kaise-chhorein).
 
 My husband watches porn. Can I come to therapy myself? Yes. You can come alone to talk about hurt, trust and what you need, whether or not he is ready to get help.`,
   },

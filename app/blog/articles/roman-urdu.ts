@@ -420,7 +420,7 @@ Sath likh dein ke khatoon therapist chahiye ya mard, aur kaunsa waqt theek hai. 
 3. Therapist, waqt aur fees tay hone ke baad hi payment hoti hai.
 4. Aap ghar baithe private video par baat karte hain.
 
-[Therapists aur un ki fees dekhein](/therapists) ya [session book karein](/book). Agar masla samajh aa raha hai to [anxiety](/blog/anxiety-kya-hai-ghabrahat-ka-ilaj), [depression](/blog/depression-ka-ilaj) ya [gussay](/blog/gussa-control-karne-ka-tarika) par hamara mazmoon parhein.
+[Therapists aur un ki fees dekhein](/therapists) ya [session book karein](/book). Agar masla samajh aa raha hai to [anxiety](/blog/anxiety-kya-hai-ghabrahat-ka-ilaj), [depression](/blog/depression-ka-ilaj), [gussay](/blog/gussa-control-karne-ka-tarika) ya [porn ki aadat](/blog/porn-ki-aadat-kaise-chhorein) par hamara mazmoon parhein.
 
 **Aksar pooche jane wale sawalat**
 
@@ -433,5 +433,86 @@ Kya aik session ke baad jari rakhna zaroori hai? Nahi. Har session ke baad faisl
 Psychologist ki fees kitni hoti hai? Har therapist ki fees alag hai aur profile par likhi hoti hai. Payment se pehle coordinator aap ko fees batata hai.
 
 Agar therapist pasand na aaye to? Hamein batayein. Hum doosra therapist suggest kar sakte hain.`,
+  },
+  {
+    id: "porn-ki-aadat-kaise-chhorein",
+    slug: "porn-ki-aadat-kaise-chhorein",
+    title: "Porn ki aadat kaise chhorein? Alamat, wajah aur ilaj",
+    excerpt: "Porn dekhne ki aadat chhorna chahte hain magar bar bar wapas chale jate hain? Alamat, wajah, 7 amli qadam aur ghar baithe private ilaj ka tareeqa Roman Urdu mein.",
+    lang: "ur-Latn",
+    topic: "porn-addiction",
+    translationOf: "how-to-stop-porn-addiction",
+    image_url: photo("1470252649378-9c29740c9fa8"),
+    published_at: "2027-01-02T18:47:00.000Z",
+    body: `Aap ne khud se wada kiya tha ke yeh aakhri dafa hai. Chand din theek guzre. Phir aik raat thakan thi, tanhai thi, mobile haath mein tha, aur wahi ho gaya. Us ke baad sharmindagi, aur aik naya wada.
+
+Agar aap ke sath yeh hota hai to aap akele nahi hain, aur aap bure insan nahi hain. Is ka matlab sirf yeh hai ke irada aur sharmindagi akele kaafi nahi. Yeh mazmoon baligh afraad ke liye hai.
+
+**Kya porn ki aadat waqai addiction hai?**
+
+Mahireen lafz "addiction" par mutafiq nahi hain. Lekin World Health Organization aik masle ko maanti hai jise compulsive sexual behaviour disorder kehte hain. Is mein insan lambe arse tak, [aam tor par chhe mahine ya zyada](https://pmc.ncbi.nlm.nih.gov/articles/PMC5775124/), apni jinsi khwahish par qaboo nahi rakh pata aur us ki zindagi ko nuqsan hota hai.
+
+Har dekhne wale ko yeh bimari nahi hoti. Kuch log kabhi kabhar dekhte hain magar guilt bohat shadeed hota hai. Dono soorton mein baat karna faida deta hai.
+
+**Alamat: yeh aadat masla kab banti hai?**
+
+- Kai dafa chhorne ki koshish ki, magar nahi chhor sake
+- Neend, kaam, parhai, namaz ya ghar walon ka waqt is mein chala jata hai
+- Pehle se zyada waqt ya zyada sakht mawad chahiye hota hai
+- Stress, tanhai, boriyat ya udaasi se bachne ke liye dekhte hain
+- Chhupate hain, jhoot bolte hain ya pakre jane ka dar rehta hai
+- Shohar ya biwi se doori ho rahi hai
+
+Yaqeen nahi? Hamara private [pornography self-check](/self-tests/pornography-control) English mein hai aur is mein sirf paanch sawal hain. Yeh nahi poochta ke aap kya dekhte hain.
+
+**Chhorna itna mushkil kyun hai?**
+
+Yeh aik chakkar hai. Pehle koi takleef aati hai, jaise stress, jhagra, boriyat ya tanhai. Porn se thori der ka sukoon milta hai. Phir guilt aata hai, jo khud aik takleef hai, aur chakkar dobara shuru ho jata hai. Is liye khud se nafrat karna aadat ko khatam nahi karta, aksar barhata hai.
+
+**Porn ki aadat chhorne ke 7 qadam**
+
+1. Apna waqt pehchanein. Aik hafta likhein ke khwahish kab aayi, aap kahan thay aur kya mehsoos kar rahe thay.
+2. Mahol badlein. Mobile raat ko kamre se bahar charge karein, blocker lagayein aur raat gaye akele online na rahein.
+3. Khwahish ko guzarne dein. Yeh barhti hai, phir kam ho jati hai. Das minute rukein, uthein, munh dhoyein, wuzu karein, chalein ya kisi ko call karein.
+4. Khali jagah bharein. Jis waqt khatra zyada hota hai, us ke liye pehle se kuch tay karein: warzish, dost, kaam ya waqt par neend.
+5. Asal wajah par kaam karein. Is ke peeche aksar [ghabrahat](/blog/anxiety-kya-hai-ghabrahat-ka-ilaj), [udaasi](/blog/depression-ka-ilaj) ya [neend ki kami](/blog/neend-na-aane-ka-ilaj) hoti hai.
+6. Aik ghalti par sab na chhorein. "Ab to din kharab ho hi gaya" wali soch se bachein. Dekhein ke kya hua tha, aur plan theek karein.
+7. Aik bharosay ke shakhs ya mahir ko batayein. Chhupane se aadat mazboot hoti hai.
+
+**Tawbah, dua aur ilaj**
+
+Bohat se log apne iman ki wajah se yeh aadat chhorna chahte hain, aur yeh aik mazboot wajah hai. Woh guilt jo aap ko behtari ki taraf le jaye, madad karta hai. Woh sharmindagi jo kahe ke aap ka kuch nahi ho sakta, aap ko wahin rok deti hai. Tawbah aur dua ke sath mahir ki madad lena bhi theek hai. Deeni sawal kisi aise aalim se poochein jin par aap ko bharosa ho.
+
+**Shadi shuda hain to**
+
+Shohar ya biwi ko pata chale to yeh dhoka lag sakta hai. Gussay ke waqt poori baat na karein. Sach bolna, sabar aur wazeh wade, mobile check karne se zyada kaam aate hain. Agar baat jhagre par khatam hoti hai to [couples counselling](/therapy/relationships) mein dono aaram se baat kar sakte hain.
+
+**Porn ki aadat ka ilaj kaise hota hai?**
+
+Is ka ilaj aam tor par baat cheet se hota hai. Therapist aap ke sath dekhta hai ke khwahish kab aati hai, us waqt kya karna hai, aur andar kaunsa stress ya tanhai hai. Do tareeqon par sab se zyada tehqeeq hui hai: CBT aur ACT. [2025 mein 20 studies ke jaize](https://pubmed.ncbi.nlm.nih.gov/40126561/) mein therapy lene walon mein un logon se zyada behtari aayi jinhon ne therapy nahi li. Yeh umeed ki baat hai, guarantee nahi. Jo shakhs chand din mein pakke ilaj ka wada kare, us se hoshiyar rahein.
+
+Aap ko yeh batane ki zaroorat nahi ke aap kya dekhte hain. Bas itna keh dein: "Mujhe aik aadat hai jo mujh se nahi chhoot rahi." Sessions ki poori tafseel English mein yahan hai: [porn addiction therapy](/blog/porn-addiction-therapy).
+
+**Urdu mein kis se baat karein?**
+
+MindEase par [Dr. Saeed Anwar](/therapists/saeed-anwar-64100d) ke profile mein pornography addiction un ke kaam ka hissa likha hai. Woh clinical psychologist aur relationship counsellor hain, aath saal se zyada ka tajurba rakhte hain, aur Urdu, Punjabi, Hindko aur English mein baat karte hain. Aap [un ke sath session ki request](/book?therapist=saeed-anwar-64100d) bhej sakte hain.
+
+Kisi aur se, ya khatoon therapist se baat karni ho to [tamam therapists aur fees](/therapists) dekhein. Request mein sirf "niji aadat" likhna bhi kaafi hai. Therapist, waqt aur fees tay hone ke baad hi payment hoti hai.
+
+**Foran madad kab lein?**
+
+Agar koi aap ko tasveeron ya messages par blackmail kar raha hai, to paise na bhejein, saboot sambhal kar rakhein aur kisi bharosay ke shakhs ko batayein. Agar bachon ke bare mein jinsi khayalat aate hain, to kisi ko nuqsan pohanchne se pehle mahir se baat karein. Agar khud ko nuqsan pohanchane ka khayal aaye to intezar na karein: Pakistan mein 1122 par call karein, qareebi hospital ki emergency jayein, ya apne mulk ka emergency number milayein.
+
+**Aksar pooche jane wale sawalat**
+
+Porn ki aadat kitne din mein chhoot jati hai? Din muqarrar nahi hain. Kai logon ko hafte ya mahine lagte hain, aur beech mein ghalti ho sakti hai. Yeh dekhein ke waqfa barh raha hai ya nahi.
+
+Kya porn dekhne se mardana kamzori hoti hai? Tehqeeq mein is ka saaf jawab nahi hai. Stress, ghabrahat, sugar, blood pressure aur baaz dawaiyan bhi wajah ho sakti hain. Masla bar bar ho to doctor se milein, aur ishtihar wali dawaiyan na lein.
+
+Kya is ki koi dawa hai? Khaas is aadat ke liye koi dawa nahi bani. Agar sath shadeed udaasi, ghabrahat ya OCD ho to psychiatrist bata sakte hain ke dawa chahiye ya nahi.
+
+Kya ghar walon ko pata chalega? Therapist un ko nahi batata. Aap ki baat raaz rehti hai, siwaye un nadir halat ke jab kisi ki jaan ko sanjeeda khatra ho.
+
+Mera shohar porn dekhta hai, main kya karoon? Aap akele bhi therapist se baat kar sakti hain, chahe woh abhi tayyar na ho. Yeh aap ki ghalti nahi hai.`,
   },
 ];

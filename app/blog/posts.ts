@@ -51,6 +51,7 @@ export const fallbackPosts: BlogPost[] = [
     excerpt:
       "Trying to quit porn but keep going back? Learn the signs of a problem, what triggers the urge, practical steps to stop and how private online therapy can help.",
     topic: "porn-addiction",
+    translationOf: "how-to-stop-porn-addiction",
     body: `You promise yourself it was the last time. A few days later, you are tired, alone and awake at 1 am, and it happens again. Then comes the guilt. If this is your pattern, you are not the only one, and it does not mean you are a bad person. It does mean that willpower and shame on their own are not enough.
 
 This guide is for adults. It explains when pornography use becomes a problem, why it is hard to stop and what actually helps.
