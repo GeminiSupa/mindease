@@ -1,5 +1,6 @@
 import { countryName } from "../../countries";
 import {
+  readForm,
   SUPABASE_ANON_KEY,
   SUPABASE_SERVICE_ROLE_KEY,
   SUPABASE_URL,
@@ -20,7 +21,7 @@ function trimLimit(value: FormDataEntryValue | null, limit: number) {
 }
 
 export async function POST(request: Request) {
-  const formData = await request.formData();
+  const formData = await readForm(request);
   const name = trimLimit(formData.get("name"), 120);
   const email = trimLimit(formData.get("email"), 160);
   const phone = trimLimit(formData.get("phone"), 80);

@@ -1,5 +1,5 @@
 import { clientScope } from "../../_utils/client-scope";
-import { getRows, json, requireClient, serviceFetch, value, writeAuditLog } from "../../_utils/mindease";
+import { getRows, json, readBody, requireClient, serviceFetch, value, writeAuditLog } from "../../_utils/mindease";
 
 export const runtime = "nodejs";
 
@@ -20,7 +20,7 @@ export async function POST(request: Request) {
   const session = await requireClient(request);
   if (!session) return json({ error: "Please sign in again." }, 401);
   const { user, lead } = session;
-  const body = (await request.json()) as Record<string, unknown>;
+  const body = (await readBody(request)) as Record<string, unknown>;
   const type = typeof body.type === "string" && TYPES[body.type] ? body.type : "";
   const message = typeof body.message === "string" ? body.message.trim().slice(0, 2000) : "";
   if (!type) return json({ error: "Choose what your request is about." }, 400);

@@ -1,4 +1,4 @@
-import { getRows, json, readBody, requireTherapist, serviceFetch, serviceHeaders, SUPABASE_SERVICE_ROLE_KEY, SUPABASE_URL, value, writeAuditLog } from "../../_utils/mindease";
+import { getRows, json, readBody, readForm, requireTherapist, serviceFetch, serviceHeaders, SUPABASE_SERVICE_ROLE_KEY, SUPABASE_URL, value, writeAuditLog } from "../../_utils/mindease";
 
 const BUCKET = "mindease-clinical";
 const MAX_BYTES = 10 * 1024 * 1024;
@@ -29,7 +29,7 @@ export async function POST(request: Request) {
   if (!SUPABASE_SERVICE_ROLE_KEY) return json({ error: "Clinical documents are not configured." }, 500);
   const session = await requireTherapist(request);
   if (!session) return json({ error: "Therapist access required." }, 403);
-  const form = await request.formData().catch(() => new FormData());
+  const form = await readForm(request);
   const file = form.get("file");
   const caseId = String(form.get("caseId") ?? "");
   const category = ["intake", "assessment", "referral", "medical", "consent", "homework", "other"].includes(String(form.get("category"))) ? String(form.get("category")) : "other";

@@ -494,13 +494,13 @@ export default function TherapistDashboard() {
         headers: apiHeaders(session.access_token),
         body: formData,
       });
-      const body = await response.json();
+      const body = await response.json().catch(() => null);
 
       if (!response.ok) {
-        throw new Error(body?.error ?? "Upload failed.");
+        throw new Error(body?.error ?? (response.status === 413 ? "This image is too large. Choose a smaller one." : "Upload failed."));
       }
 
-      updateField("profileImageUrl", String(body.url ?? ""));
+      updateField("profileImageUrl", String(body?.url ?? ""));
       setProfileMessage({ ok: true, text: "Photo uploaded. Press Send below to send it for approval." });
     } catch (err) {
       setError(err instanceof Error ? err.message : "Upload failed.");

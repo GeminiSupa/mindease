@@ -1,5 +1,5 @@
 import { clientScope, inList } from "../../_utils/client-scope";
-import { getRows, json, requireClient, serviceFetch, value, writeAuditLog, type RecordLike } from "../../_utils/mindease";
+import { getRows, json, readBody, requireClient, serviceFetch, value, writeAuditLog, type RecordLike } from "../../_utils/mindease";
 import { paymentStatus } from "../../_utils/payments";
 import { isValidTimezone, normalizePhone } from "../../../session-utils";
 
@@ -124,7 +124,9 @@ export async function PATCH(request: Request) {
   const session = await requireClient(request);
   if (!session) return json({ error: "Please sign in again." }, 401);
   const { user, lead } = session;
-  const body = (await request.json()) as RecordLike;
+  const body = (await readBody(request)) as RecordLike;
+  // An empty or broken request would otherwise blank out the phone and emergency contact.
+  if (!Object.keys(body).length) return json({ error: "Your details did not arrive. Please try again." }, 400);
 
   const rawPhone = text(body, "phone", 40);
   const phone = rawPhone ? normalizePhone(rawPhone) : "";
